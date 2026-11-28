@@ -58,8 +58,9 @@ export function PilotStory() {
 /* ── Not for profit ─────────────────────────────────────────────────────── */
 
 /*
- * How Scorpio is run, in plain words. It is not a registered nonprofit, so the copy says "not for
- * profit" about how it is run and never "nonprofit organization", "charity" or "donate".
+ * How Scorpio is run, in plain words. It is not a registered nonprofit and has not applied for
+ * 501(c)(3) status, so the copy says "not for profit" about how it is run and never "nonprofit
+ * organization", "charity", "donate" or that an application is underway.
  */
 export function NotForProfit() {
   return (
@@ -75,8 +76,7 @@ export function NotForProfit() {
             </p>
             <p className="mt-10 max-w-xl text-pretty text-[clamp(1.05rem,1.4vw,1.2rem)] leading-[1.55] text-muted-foreground">
               Scorpio has no investors and no shareholders. Teaching with Scorpio is free. If you
-              use AI, you pay what it costs us, with no markup. Scorpio is not a registered
-              nonprofit yet; we are applying for 501(c)(3) status.
+              use AI, you pay what it costs us, with no markup.
             </p>
             <CircleLink href="/about" className="mt-10">
               Read about Scorpio
