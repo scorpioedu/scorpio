@@ -35,7 +35,14 @@ function score(t: SearchTopic, words: string[]): number {
   return s;
 }
 
-export function LessonSearch({ topics }: { topics: SearchTopic[] }) {
+export function LessonSearch({
+  topics,
+  compact = false,
+}: {
+  topics: SearchTopic[];
+  /** A shorter field, for sitting beside a heading. */
+  compact?: boolean;
+}) {
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);
   const input = useRef<HTMLInputElement>(null);
@@ -73,11 +80,18 @@ export function LessonSearch({ topics }: { topics: SearchTopic[] }) {
       </label>
       <div
         className={cn(
-          "flex h-14 items-center gap-3 rounded-2xl border border-border bg-background px-4 shadow-sm shadow-black/[0.03] transition-[border-color,box-shadow] focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-primary/10",
+          "flex items-center border border-border transition-[border-color,box-shadow,background-color] focus-within:border-primary/50",
+          compact
+            ? "h-10 gap-2.5 rounded-full bg-card px-3.5 hover:border-foreground/25 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/15"
+            : "h-14 gap-3 rounded-2xl bg-background px-4 shadow-sm shadow-black/[0.03] focus-within:ring-4 focus-within:ring-primary/10",
+          compact && open && "rounded-t-[1.25rem]",
           open && "rounded-b-none",
         )}
       >
-        <Search aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        <Search
+          aria-hidden
+          className={cn("shrink-0 text-muted-foreground", compact ? "size-4" : "size-5")}
+        />
         <input
           ref={input}
           id={`${listId}-q`}
@@ -87,10 +101,13 @@ export function LessonSearch({ topics }: { topics: SearchTopic[] }) {
           onKeyDown={(e) => {
             if (e.key === "Escape") setQuery("");
           }}
-          placeholder="Search a topic: torque, Gauss's law, 3.4…"
+          placeholder={compact ? "Search topics" : "Search a topic: torque, Gauss's law, 3.4…"}
           autoComplete="off"
           aria-controls={open ? listId : undefined}
-          className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden"
+          className={cn(
+            "h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden",
+            compact ? "text-base sm:text-sm" : "text-base",
+          )}
         />
         {query ? (
           <button
@@ -100,12 +117,12 @@ export function LessonSearch({ topics }: { topics: SearchTopic[] }) {
               input.current?.focus();
             }}
             aria-label="Clear the search"
-            className="grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className="-mr-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
             <ClickIcon icon={AnimatedX} className="size-4" aria-hidden />
           </button>
         ) : (
-          <kbd className="hidden shrink-0 rounded-md border border-border bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground sm:block">
+          <kbd className="hidden shrink-0 rounded-md border border-border px-1.5 py-px font-mono text-[0.6875rem] text-muted-foreground sm:block">
             /
           </kbd>
         )}
