@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useAdminOverview } from "@/components/admin/admin-data";
 import { AdminHeader, StatTile } from "@/components/admin/admin-shell";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
@@ -142,6 +143,7 @@ function TicketCard({
 
 export default function FeedbackAdminPage() {
   const access = useAdminAccess();
+  const overview = useAdminOverview();
   const [status, setStatus] = useState<"all" | TicketStatus>("open");
   const [category, setCategory] = useState("all");
   const [tickets, setTickets] = useState<SerialisedTicket[]>([]);
@@ -248,6 +250,7 @@ export default function FeedbackAdminPage() {
             onSaved={(u) => {
               setTickets((prev) => prev.map((p) => (p.id === u.id ? u : p)));
               void load();
+              overview.reload(); // the sidebar's open count
             }}
           />
         ))}

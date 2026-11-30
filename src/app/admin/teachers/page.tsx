@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
+import { ago } from "@/lib/admin/format";
 import { AdminHeader, StatTile } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,20 +81,6 @@ const STEPS = [
 const isPast = (iso: string | null) => !!iso && Date.parse(iso) <= Date.now();
 const withinDays = (iso: string | null, days: number) =>
   !!iso && Date.now() - Date.parse(iso) < days * DAY;
-
-/** "3h ago", "5d ago", or a date for anything older than a month. */
-function ago(iso: string | null) {
-  if (!iso) return "never";
-  const ms = Date.now() - Date.parse(iso);
-  if (ms < 60 * 60 * 1000) return `${Math.max(1, Math.round(ms / 60000))}m ago`;
-  if (ms < DAY) return `${Math.round(ms / 3600000)}h ago`;
-  if (ms < 30 * DAY) return `${Math.round(ms / DAY)}d ago`;
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
 
 function PlanBadge({ planId, pilotStatus }: { planId: string | null; pilotStatus: string | null }) {
   if (!planId) return <span className="text-muted-foreground">—</span>;
@@ -239,7 +226,7 @@ export default function AdminTeachersPage() {
                     ? data.funnel!.teachers
                     : data.funnel!.reached[prevKey];
               return (
-                <li key={step.key} className="rounded-lg border border-border/60 p-3">
+                <li key={step.key} className="rounded-lg border border-border/60 bg-card/80 p-3">
                   <div className="text-xs text-muted-foreground">{step.label}</div>
                   <div className="mt-1 text-2xl font-semibold tabular-nums">{count}</div>
                   <div className="mt-1 text-xs text-muted-foreground">
@@ -256,7 +243,7 @@ export default function AdminTeachersPage() {
         </section>
       )}
 
-      <section className="mt-8 space-y-3 rounded-lg border border-border/60 p-4">
+      <section className="mt-8 space-y-3 rounded-lg border border-border/60 bg-card/80 p-4">
         <div>
           <h2 className="text-sm font-medium">Look up a person</h2>
           <p className="text-xs text-muted-foreground">
@@ -310,7 +297,7 @@ export default function AdminTeachersPage() {
             </div>
           </div>
         </div>
-        <div className="overflow-x-auto rounded-lg border border-border/60">
+        <div className="overflow-x-auto rounded-lg border border-border/60 bg-card/80">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
               <tr>
@@ -398,7 +385,7 @@ export default function AdminTeachersPage() {
               had no invite or class code.
             </p>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-border/60">
+          <div className="overflow-x-auto rounded-lg border border-border/60 bg-card/80">
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                 <tr>

@@ -8,6 +8,7 @@ import { CircleCheckIcon as AnimatedCircleCheck } from "@animateicons/react/luci
 import { PlusIcon as AnimatedPlus } from "@animateicons/react/lucide/plus-icon";
 import { SparklesIcon as AnimatedSparkles } from "@animateicons/react/lucide/sparkles-icon";
 import { Trash2Icon as AnimatedTrash2 } from "@animateicons/react/lucide/trash-2-icon";
+import { AdminHeader } from "@/components/admin/admin-shell";
 import { useAdminAccess } from "@/lib/use-admin-access";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import {
@@ -615,14 +616,10 @@ export default function ContentReviewPage() {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-1 border-b border-border/60 pb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Content review</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">
-          AI drafts AP Physics 1 problems and a second AI call solves each one without the key. A
-          person checks every answer here before it goes live. Solve it yourself; don&apos;t approve
-          on the checker&apos;s word alone.
-        </p>
-      </div>
+      <AdminHeader
+        title="Content review"
+        description="AI drafts AP Physics 1 problems and a second AI call solves each one without the key. A person checks every answer here before it goes live. Solve it yourself; don't approve on the checker's word alone."
+      />
 
       <Card className="gap-0 py-0">
         <CardHeader className="flex flex-wrap items-end gap-3 px-5 py-4">

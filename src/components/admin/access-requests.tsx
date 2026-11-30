@@ -13,6 +13,7 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { errorMessage } from "@/lib/error-utils";
 import { inviteAuthPath } from "@/lib/onboarding-links";
 import { cn } from "@/lib/utils";
+import { useAdminOverview } from "@/components/admin/admin-data";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -254,6 +255,7 @@ function RequestRow({
 }
 
 export function AccessRequests() {
+  const overview = useAdminOverview();
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState<string | null>(null);
@@ -323,6 +325,7 @@ export function AccessRequests() {
         );
         toast.success(`Rejected ${r.name}`);
       }
+      overview.reload(); // the sidebar's waiting count
     } catch (e: unknown) {
       setError(errorMessage(e) ?? `Failed to ${action} request`);
     } finally {
@@ -412,7 +415,7 @@ export function AccessRequests() {
         </p>
       )}
 
-      <div className="rounded-lg border border-border/60">
+      <div className="rounded-lg border border-border/60 bg-card/80">
         {loading && requests.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">Loading requests…</p>
         ) : visible.length === 0 ? (

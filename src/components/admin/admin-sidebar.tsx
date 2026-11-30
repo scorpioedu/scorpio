@@ -1,0 +1,73 @@
+"use client";
+
+import { ShieldCheck } from "lucide-react";
+import { ArrowLeftIcon } from "@animateicons/react/lucide/arrow-left-icon";
+import { BadgeCheckIcon } from "@animateicons/react/lucide/badge-check-icon";
+import { ChartColumnIcon } from "@animateicons/react/lucide/chart-column-icon";
+import { ClockIcon } from "@animateicons/react/lucide/clock-icon";
+import { InboxIcon } from "@animateicons/react/lucide/inbox-icon";
+import { LayoutDashboardIcon } from "@animateicons/react/lucide/layout-dashboard-icon";
+import { MessageSquareIcon } from "@animateicons/react/lucide/message-square-icon";
+import { PresentationIcon } from "@animateicons/react/lucide/presentation-icon";
+import { SparklesIcon } from "@animateicons/react/lucide/sparkles-icon";
+import { UsersIcon } from "@animateicons/react/lucide/users-icon";
+import { AppSidebar, type AppSidebarProps, type NavSection } from "@/components/app-sidebar";
+import { useAdminOverview } from "@/components/admin/admin-data";
+
+const badge = (n: number | undefined) => (n ? (n > 99 ? "99+" : String(n)) : undefined);
+
+/** The app sidebar with the admin pages in it. The inbox rows show how much is waiting. */
+export function AdminSidebar(props: Pick<AppSidebarProps, "isCollapsed" | "onToggle">) {
+  const { data } = useAdminOverview();
+
+  const navSections: NavSection[] = [
+    { items: [{ href: "/admin", label: "Overview", icon: LayoutDashboardIcon }] },
+    {
+      label: "Users",
+      items: [
+        { href: "/admin/users/recent", label: "Recent", icon: ClockIcon },
+        { href: "/admin/users/all", label: "All users", icon: UsersIcon },
+        { href: "/admin/teachers", label: "Teachers", icon: PresentationIcon },
+        { href: "/admin/pilots", label: "Pilots", icon: SparklesIcon },
+      ],
+    },
+    {
+      label: "Inbox",
+      items: [
+        {
+          href: "/admin/access",
+          label: "Requests",
+          icon: InboxIcon,
+          badge: badge(data?.pendingAccessRequests),
+        },
+        {
+          href: "/admin/feedback",
+          label: "Tickets",
+          icon: MessageSquareIcon,
+          badge: badge(data?.tickets.open),
+        },
+      ],
+    },
+    {
+      label: "Platform",
+      items: [
+        { href: "/admin/analytics", label: "Analytics", icon: ChartColumnIcon },
+        { href: "/admin/content", label: "Content review", icon: BadgeCheckIcon },
+      ],
+    },
+    {
+      placement: "bottom",
+      items: [{ href: "/", label: "Back to Scorpio", icon: ArrowLeftIcon }],
+    },
+  ];
+
+  return (
+    <AppSidebar
+      roleLabel="Admin"
+      roleIcon={ShieldCheck}
+      tag="Admin"
+      navSections={navSections}
+      {...props}
+    />
+  );
+}
