@@ -106,7 +106,7 @@ function BreakdownTable({
   emptyText: string;
 }) {
   return (
-    <div className="rounded-lg border border-border/60">
+    <div className="rounded-lg border border-border/60 bg-card/80">
       <div className="border-b border-border/60 px-4 py-2.5 text-sm font-medium">{title}</div>
       {rows.length === 0 ? (
         <p className="px-4 py-6 text-center text-sm text-muted-foreground">{emptyText}</p>
@@ -252,7 +252,7 @@ function UsagePanel() {
 
       <div
         className={cn(
-          "rounded-lg border border-border/60 p-4 transition-opacity",
+          "rounded-lg border border-border/60 bg-card/80 p-4 transition-opacity",
           loading && "opacity-60",
         )}
       >

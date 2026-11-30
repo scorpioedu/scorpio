@@ -50,6 +50,10 @@ const SettingsDialog = dynamic(() =>
   import("@/components/settings-dialog").then((module) => module.SettingsDialog),
 );
 
+/** In a tagged workspace the open page's pill (the row's first span) and text take the accent. */
+const TAGGED_ROW =
+  "aria-[current=page]:text-primary dark:aria-[current=page]:text-accent-foreground aria-[current=page]:[&>span:first-child]:bg-primary/12";
+
 interface NavLink {
   href: string;
   label: string;
@@ -96,6 +100,8 @@ export interface AppSidebarProps {
   roleLabel: string;
   roleIcon?: React.ComponentType<{ className?: string }>;
   navSections: NavSection[];
+  /** A small label beside the wordmark, for workspaces that need telling apart (admin). */
+  tag?: string;
   isCollapsed: boolean;
   onToggle: () => void;
   sample?: {
@@ -302,6 +308,7 @@ function SidebarFooterSection({
 export function AppSidebar({
   roleLabel,
   navSections,
+  tag,
   isCollapsed,
   onToggle,
   sample,
@@ -352,6 +359,11 @@ export function AppSidebar({
             <span className="truncate text-lg font-black tracking-tight font-inter text-foreground group-data-[state=collapsed]/sidebar:hidden">
               Scorpio
             </span>
+            {tag && (
+              <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary dark:text-accent-foreground group-data-[state=collapsed]/sidebar:hidden">
+                {tag}
+              </span>
+            )}
             <MobileCloseButton />
           </div>
         </AnimatedSidebarHeader>
@@ -411,6 +423,7 @@ export function AppSidebar({
                         <NavMenuButton
                           href={sample ? undefined : item.href}
                           isActive={isActive}
+                          className={tag ? TAGGED_ROW : undefined}
                           onSelect={sample ? () => sample.onSelect(item.href) : undefined}
                           icon={item.icon}
                           badge={

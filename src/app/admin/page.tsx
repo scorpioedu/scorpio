@@ -1,50 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Search } from "lucide-react";
-import { authenticatedFetch } from "@/lib/authenticated-fetch";
-import type { UserSummary } from "@/lib/admin/summaries";
-import type { TicketSummary } from "@/lib/support/tickets";
+import { useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import { useAdminOverview } from "@/components/admin/admin-data";
 import { AdminHeader, StatTile } from "@/components/admin/admin-shell";
-import { Button } from "@/components/ui/button";
+import { LoadError, RefreshButton } from "@/components/admin/user-parts";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-
-interface Overview {
-  users: UserSummary;
-  pendingAccessRequests: number;
-  tickets: TicketSummary;
-  generatedAt: string;
-}
 
 const fmt = (n: number) => n.toLocaleString();
 
 export default function AdminOverviewPage() {
-  const [data, setData] = useState<Overview | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data, loading, error, reload } = useAdminOverview();
   const [filter, setFilter] = useState("");
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await authenticatedFetch("/api/admin/overview");
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || "Could not load overview");
-      setData(body);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load overview");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    // Initial load; the setState calls happen after the fetch resolves.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-  }, [load]);
 
   const orgs = useMemo(() => {
     const q = filter.trim().toLowerCase();
@@ -60,21 +27,11 @@ export default function AdminOverviewPage() {
         title="Overview"
         description="How many people use Scorpio, and what is waiting on you."
         actions={
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-            Refresh
-          </Button>
+          <RefreshButton loading={loading} onClick={reload} />
         }
       />
 
-      {error && (
-        <p role="alert" className="mb-6 text-sm text-destructive">
-          {error}{" "}
-          <button type="button" className="underline" onClick={() => void load()}>
-            Try again
-          </button>
-        </p>
-      )}
+      <LoadError error={error} onRetry={reload} />
 
       <section className="space-y-3">
         <h2 className="text-sm font-medium">Users</h2>
@@ -83,15 +40,25 @@ export default function AdminOverviewPage() {
             label="Total users"
             value={u ? fmt(u.total) : "—"}
             hint={u ? `+${fmt(u.newLast7d)} this week · +${fmt(u.newLast30d)} in 30 days` : " "}
+            href="/admin/users/all"
           />
-          <StatTile label="Teachers" value={u ? fmt(u.teachers) : "—"} />
-          <StatTile label="Students" value={u ? fmt(u.students) : "—"} />
+          <StatTile
+            label="Teachers"
+            value={u ? fmt(u.teachers) : "—"}
+            href="/admin/users/all?role=teacher"
+          />
+          <StatTile
+            label="Students"
+            value={u ? fmt(u.students) : "—"}
+            href="/admin/users/all?role=student"
+          />
           <StatTile
             label="Signed in this week"
             value={u ? fmt(u.activeLast7d) : "—"}
             hint={
               u && u.total ? `${Math.round((u.activeLast7d / u.total) * 100)}% of all users` : " "
             }
+            href="/admin/users/recent?by=active"
           />
         </div>
       </section>
@@ -141,7 +108,7 @@ export default function AdminOverviewPage() {
             />
           </div>
         </div>
-        <div className="overflow-x-auto rounded-lg border border-border/60">
+        <div className="overflow-x-auto rounded-lg border border-border/60 bg-card/80">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
               <tr>
