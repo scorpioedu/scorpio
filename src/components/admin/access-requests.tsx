@@ -7,7 +7,7 @@ import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-ico
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { MailIcon as AnimatedMail } from "@animateicons/react/lucide/mail-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { errorMessage } from "@/lib/error-utils";
 import { inviteAuthPath } from "@/lib/onboarding-links";

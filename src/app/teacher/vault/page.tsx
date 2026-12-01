@@ -21,7 +21,7 @@ import { useSelectedClass } from "@/contexts/selected-class-context";
 import { doc, updateDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Latex } from "@/components/latex";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   Select,
   SelectContent,

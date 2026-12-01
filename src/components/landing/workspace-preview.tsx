@@ -23,7 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RundownDialog } from "@/components/ui/rundown-dialog";
 import type { StudentPortfolio } from "@/lib/types";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BookOpen, HelpCircle, Lock, ShieldAlert, Sparkles, Users } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";

@@ -4,7 +4,7 @@
 // it. The List (roadmap rows) and the Calendar (a set's popover, a drop on a day) both call these, so
 // a change behaves the same wherever it is made. Every change shows an Undo message.
 import { useCallback, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { DEFAULT_SET_SIZE, getCurriculum, type Curriculum } from "@/data/curricula";
 import {

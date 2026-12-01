@@ -30,7 +30,7 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { EyeIcon as AnimatedEye } from "@animateicons/react/lucide/eye-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { TeacherPageHeader } from "@/components/teacher/workspace";
 import { SmartDateTimePicker } from "@/components/ui/smart-datetime-picker";
 import { QuestionsEditor } from "@/components/teacher/assignment-editor/questions-editor";

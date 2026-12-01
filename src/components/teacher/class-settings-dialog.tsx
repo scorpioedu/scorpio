@@ -10,7 +10,7 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { ArchiveIcon as AnimatedArchive } from "@animateicons/react/lucide/archive-icon";
 import { RotateCcwIcon as AnimatedRotateCcw } from "@animateicons/react/lucide/rotate-ccw-icon";
 import { Trash2Icon as AnimatedTrash2 } from "@animateicons/react/lucide/trash-2-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { apiError, undoToast } from "@/lib/undo-toast";
 import { getCurriculum } from "@/data/curricula";

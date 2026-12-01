@@ -65,7 +65,7 @@ import {
   deleteDoc,
   addDoc,
 } from "firebase/firestore";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   Activity,
   FileQuestion,

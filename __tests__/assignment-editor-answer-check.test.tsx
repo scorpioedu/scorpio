@@ -10,7 +10,7 @@ jest.mock("@/components/math-input", () => ({
   MathInputField: ({ value }: { value: string }) => <textarea defaultValue={value} />,
 }));
 jest.mock("@/lib/authenticated-fetch", () => ({ authenticatedFetch: jest.fn() }));
-jest.mock("sonner", () => ({ toast: { error: jest.fn() } }));
+jest.mock("@/lib/toast", () => ({ toast: { error: jest.fn() } }));
 
 import { QuestionsEditor } from "@/components/teacher/assignment-editor/questions-editor";
 import { AnswerCheckBadge } from "@/components/teacher/assignment-editor/answer-check-badge";

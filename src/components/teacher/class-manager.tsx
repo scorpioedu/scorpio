@@ -5,7 +5,7 @@ import { Link2, Settings2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { CirclePlusIcon as AnimatedCirclePlus } from "@animateicons/react/lucide/circle-plus-icon";
 import { RotateCcwIcon as AnimatedRotateCcw } from "@animateicons/react/lucide/rotate-ccw-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useAuth } from "@/contexts/auth-context";
 import { useSelectedClass } from "@/contexts/selected-class-context";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";

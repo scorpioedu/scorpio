@@ -9,7 +9,7 @@ import { ArrowUpIcon as AnimatedArrowUp } from "@animateicons/react/lucide/arrow
 import { PlusIcon as AnimatedPlus } from "@animateicons/react/lucide/plus-icon";
 import { Trash2Icon as AnimatedTrash2 } from "@animateicons/react/lucide/trash-2-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { Button } from "@/components/ui/button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";

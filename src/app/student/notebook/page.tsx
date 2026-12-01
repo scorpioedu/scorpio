@@ -66,7 +66,7 @@ interface Notebook {
 }
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import TurndownService from "turndown";
 import Showdown from "showdown";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";

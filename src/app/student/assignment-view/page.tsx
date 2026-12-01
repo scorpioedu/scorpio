@@ -50,7 +50,7 @@ import { SaveIcon as AnimatedSave } from "@animateicons/react/lucide/save-icon";
 import { SendIcon as AnimatedSend } from "@animateicons/react/lucide/send-icon";
 import { UploadIcon as AnimatedUpload } from "@animateicons/react/lucide/upload-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { MathInputField } from "@/components/math-input";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import "katex/dist/katex.min.css";

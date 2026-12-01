@@ -8,7 +8,7 @@
 // Or click a set and pick a date.
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { CalendarOff } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ChevronLeftIcon as AnimatedChevronLeft } from "@animateicons/react/lucide/chevron-left-icon";

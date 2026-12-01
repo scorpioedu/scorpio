@@ -22,7 +22,7 @@ import { SaveIcon as AnimatedSave } from "@animateicons/react/lucide/save-icon";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { motion, AnimatePresence } from "framer-motion";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { RaiseLogo } from "@/components/ui/raise-logo";
 import { errorMessage } from "@/lib/error-utils";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";

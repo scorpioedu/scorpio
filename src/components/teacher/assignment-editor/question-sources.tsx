@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { FileDownIcon as AnimatedFileDown } from "@animateicons/react/lucide/file-down-icon";
 import { SparklesIcon as AnimatedSparkles } from "@animateicons/react/lucide/sparkles-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { parseQuestionsManually } from "@/lib/assignment-parser";
 import { Button } from "@/components/ui/button";

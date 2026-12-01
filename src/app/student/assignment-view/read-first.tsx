@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 import { BookOpen, Check } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { apTopic } from "@/data/ap";
 import { getCurriculum } from "@/data/curricula";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";

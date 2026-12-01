@@ -10,7 +10,7 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { ArchiveIcon as AnimatedArchive } from "@animateicons/react/lucide/archive-icon";
 import { CirclePlusIcon as AnimatedCirclePlus } from "@animateicons/react/lucide/circle-plus-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
 import { ALL_CLASSES, useSelectedClass } from "@/contexts/selected-class-context";

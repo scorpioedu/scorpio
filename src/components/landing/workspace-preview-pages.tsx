@@ -55,7 +55,7 @@ import { MathInputField } from "@/components/math-input";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { parseQuestionsManually } from "@/lib/assignment-parser";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import {
   AlertCircle,
   BookOpen,

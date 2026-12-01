@@ -13,7 +13,7 @@ import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/a
 import { ChevronRightIcon as AnimatedChevronRight } from "@animateicons/react/lucide/chevron-right-icon";
 import { DownloadIcon as AnimatedDownload } from "@animateicons/react/lucide/download-icon";
 import { EyeIcon as AnimatedEye } from "@animateicons/react/lucide/eye-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
 import { useSelectedClass } from "@/contexts/selected-class-context";

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { LearningInsights, type InsightsStudent } from "@/components/teacher/learning-insights";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/contexts/auth-context";

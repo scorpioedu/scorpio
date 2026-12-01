@@ -76,7 +76,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Textarea } from "@/components/ui/textarea";
 import { Organization } from "@/lib/types";
 import { UsageAnalytics } from "@/components/admin/usage-analytics";

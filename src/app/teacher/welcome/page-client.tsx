@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Check, Link2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { PresentationIcon as AnimatedPresentation } from "@animateicons/react/lucide/presentation-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useAuth } from "@/contexts/auth-context";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { updateUserProfile } from "@/lib/firebase";

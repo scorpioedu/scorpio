@@ -21,7 +21,7 @@ import { LazyMarkdownRenderer as MarkdownRenderer } from "./lazy-markdown-render
 import { cn } from "@/lib/utils";
 import { RaiseLogo } from "./ui/raise-logo";
 import { NAV_ICONS } from "./nav-icons";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import Image from "next/image";
 
 type UserRole = "student" | "teacher";

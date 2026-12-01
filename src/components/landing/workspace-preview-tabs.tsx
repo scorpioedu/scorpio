@@ -62,7 +62,7 @@ import { UserPlusIcon as AnimatedUserPlus } from "@animateicons/react/lucide/use
 import { UsersIcon as AnimatedUsers } from "@animateicons/react/lucide/users-icon";
 import { BlockMath } from "react-katex";
 import "katex/dist/katex.min.css";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyLabel } from "@/components/ui/copy-button";

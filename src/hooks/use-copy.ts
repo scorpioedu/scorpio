@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /** Copy text. True only when the browser says it was copied. */
 export async function copyText(text: string): Promise<boolean> {
