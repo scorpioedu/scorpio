@@ -247,7 +247,7 @@ function Island({ toasts }: { toasts: readonly Toast[] }) {
       style={{ borderRadius: RADIUS }}
       // A ring, not a border: the shell's box stays exactly the content's size, so leaving content
       // is pinned where it was drawn.
-      className="pointer-events-auto relative flex touch-pan-y items-start justify-center overflow-hidden bg-popover text-popover-foreground shadow-[0_8px_24px_-8px_rgb(0_0_0/0.3)] ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="pointer-events-auto relative flex touch-pan-y items-start justify-center overflow-hidden bg-popover text-popover-foreground shadow-[0_12px_32px_-8px_rgb(0_0_0/0.45)] ring-1 ring-border outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {/* w-max keeps this at the natural size of what is shown; the shell springs toward it. */}
       <div ref={sizer} className="w-max shrink-0">

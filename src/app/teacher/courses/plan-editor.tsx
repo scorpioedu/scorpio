@@ -267,7 +267,7 @@ export function PlanEditor({
               return (
                 <Sortable key={unit} id={`u-${unit}`}>
                   {(handle) => (
-                    <div className="rounded-xl border border-border bg-card">
+                    <div className="overflow-hidden rounded-xl border border-border bg-card">
                       <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <Handle label={`Drag unit ${unit}`} {...handle} />

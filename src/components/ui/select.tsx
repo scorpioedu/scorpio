@@ -62,18 +62,19 @@ function SelectTrigger({
  * glides after the pointer and jumps after a key. It follows Radix's focus, which is the option
  * that is highlighted.
  */
-function SelectHighlight({ list }: { list: React.RefObject<HTMLDivElement | null> }) {
+function SelectHighlight() {
+  const self = React.useRef<HTMLDivElement>(null);
   const [box, setBox] = React.useState<{ top: number; height: number; glide: boolean } | null>(
     null,
   );
 
   // Before paint, so the options' stagger never starts for a list opened with a key.
   React.useLayoutEffect(() => {
-    list.current?.setAttribute("data-opened-by", openedBy);
-  }, [list]);
+    self.current?.parentElement?.setAttribute("data-opened-by", openedBy);
+  }, []);
 
   React.useEffect(() => {
-    const el = list.current;
+    const el = self.current?.parentElement;
     if (!el) return;
     let pointer = false;
     // Read as the panel opens too: the selected option may already have focus.
@@ -109,10 +110,11 @@ function SelectHighlight({ list }: { list: React.RefObject<HTMLDivElement | null
       el.removeEventListener("focusin", onFocus);
       el.removeEventListener("focusout", onBlur);
     };
-  }, [list]);
+  }, []);
 
   return (
     <div
+      ref={self}
       aria-hidden
       className={cn(
         "bg-accent pointer-events-none absolute inset-x-1 top-0 rounded-lg motion-reduce:transition-none",
@@ -133,9 +135,9 @@ function SelectContent({
   // Below the trigger, so the panel opens from the trigger's corner.
   position = "popper",
   align = "start",
+  collisionPadding = 8,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
-  const list = React.useRef<HTMLDivElement>(null);
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
@@ -149,18 +151,18 @@ function SelectContent({
         )}
         position={position}
         align={align}
+        collisionPadding={collisionPadding}
         {...props}
       >
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
-          ref={list}
           className={cn(
             "p-1",
             position === "popper" &&
               "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1",
           )}
         >
-          <SelectHighlight list={list} />
+          <SelectHighlight />
           {children}
         </SelectPrimitive.Viewport>
         <SelectScrollDownButton />

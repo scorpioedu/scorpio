@@ -17,6 +17,8 @@ function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  // Keeps the panel off the edge of a phone screen.
+  collisionPadding = 8,
   ...props
 }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
   return (
@@ -25,8 +27,9 @@ function PopoverContent({
         data-slot="popover-content"
         align={align}
         sideOffset={sideOffset}
+        collisionPadding={collisionPadding}
         className={cn(
-          "reveal-surface bg-popover text-popover-foreground z-50 w-72 rounded-xl border p-4 shadow-md outline-hidden",
+          "reveal-surface bg-popover text-popover-foreground z-50 max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto rounded-xl border p-4 shadow-md outline-hidden",
           className,
         )}
         {...props}

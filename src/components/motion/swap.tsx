@@ -156,7 +156,8 @@ export function SwapIcon({
       data-swap-icon=""
       aria-hidden
       className={cn(
-        "relative inline-grid shrink-0 place-items-center overflow-hidden [&_svg]:size-full",
+        // Each layer fills the box: in a grid the icon kept its own 24px and was cut off.
+        "relative inline-block shrink-0 overflow-hidden [&_svg]:size-full!",
         className ?? "size-4",
       )}
     >
@@ -167,7 +168,7 @@ export function SwapIcon({
           initial={reduce ? false : "initial"}
           animate="animate"
           exit={reduce ? { opacity: 0, transition: { duration: 0 } } : "exit"}
-          className="col-start-1 row-start-1 inline-flex size-full items-center justify-center"
+          className="absolute inset-0 block"
         >
           {children}
         </motion.span>
