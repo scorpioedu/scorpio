@@ -252,6 +252,7 @@ export default function AssignmentsPage() {
   }
 
   const allChecked = visible.length > 0 && visible.every((r) => selected.has(r.id));
+  const someChecked = visible.some((r) => selected.has(r.id));
 
   return (
     <div className="space-y-6">
@@ -374,7 +375,7 @@ export default function AssignmentsPage() {
                   <TableHead className="w-10 pl-4 sm:pl-5">
                     <Checkbox
                       aria-label="Select all"
-                      checked={allChecked}
+                      checked={allChecked || (someChecked ? "indeterminate" : false)}
                       onCheckedChange={(on) =>
                         setSelected(on === true ? new Set(visible.map((r) => r.id)) : new Set())
                       }

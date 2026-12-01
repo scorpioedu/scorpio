@@ -43,43 +43,10 @@ import { Input } from "@/components/ui/input";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { CompassLogo } from "@/components/ui/compass-logo";
 import { errorMessage } from "@/lib/error-utils";
-
-function ToggleSwitch({
-  checked,
-  onCheckedChange,
-  id,
-  ariaLabel,
-}: {
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-  id?: string;
-  ariaLabel?: string;
-}) {
-  return (
-    <button
-      id={id}
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={ariaLabel}
-      onClick={() => onCheckedChange(!checked)}
-      className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        checked ? "bg-primary" : "bg-muted",
-      )}
-    >
-      <span
-        className={cn(
-          "pointer-events-none inline-block size-5 transform rounded-full bg-background shadow-md ring-0 transition duration-200 ease-in-out",
-          checked ? "translate-x-5" : "translate-x-0",
-        )}
-      />
-    </button>
-  );
-}
 
 export function SettingsDialog() {
   const { ref: settingsIconRef, triggerProps: settingsIconTrigger } = useIconHover({
@@ -338,11 +305,11 @@ export function SettingsDialog() {
                           Skip the landing page and jump directly to your portal upon sign-in.
                         </p>
                       </div>
-                      <ToggleSwitch
+                      <Switch
                         id="auto-redirect-toggle"
                         checked={profile?.preferences?.autoRedirectPortal ?? true}
                         onCheckedChange={handleAutoRedirectChange}
-                        ariaLabel="Toggle Auto-Portal Redirect"
+                        aria-label="Toggle Auto-Portal Redirect"
                       />
                     </div>
                   )}
@@ -362,7 +329,7 @@ export function SettingsDialog() {
                             : "Students get an email for new assignments, a reminder the day before work is due if they haven't turned it in, and their results after you review their work."}
                         </p>
                       </div>
-                      <ToggleSwitch
+                      <Switch
                         id="assignment-emails-toggle"
                         checked={
                           role === "student"
@@ -370,7 +337,7 @@ export function SettingsDialog() {
                             : !(profile?.preferences?.disableAssignmentEmails ?? false)
                         }
                         onCheckedChange={handleAssignmentEmailsChange}
-                        ariaLabel="Toggle assignment emails"
+                        aria-label="Toggle assignment emails"
                       />
                     </div>
                   )}
@@ -389,11 +356,11 @@ export function SettingsDialog() {
                           common mistakes. Skipped in weeks with nothing to report.
                         </p>
                       </div>
-                      <ToggleSwitch
+                      <Switch
                         id="weekly-digest-toggle"
                         checked={!(profile?.preferences?.disableWeeklyDigest ?? false)}
                         onCheckedChange={handleWeeklyDigestChange}
-                        ariaLabel="Toggle weekly summary email"
+                        aria-label="Toggle weekly summary email"
                       />
                     </div>
                   )}

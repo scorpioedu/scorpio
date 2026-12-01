@@ -6,6 +6,7 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { ago } from "@/lib/admin/format";
 import { AdminHeader, StatTile } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -278,11 +279,7 @@ export default function AdminTeachersPage() {
           <h2 className="text-sm font-medium">All teachers</h2>
           <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={pilotsOnly}
-                onChange={(e) => setPilotsOnly(e.target.checked)}
-              />
+              <Checkbox checked={pilotsOnly} onCheckedChange={(on) => setPilotsOnly(on === true)} />
               Pilots only
             </label>
             <div className="relative w-full sm:w-64">
