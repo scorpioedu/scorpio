@@ -9,6 +9,8 @@ import { RefreshCwIcon as AnimatedRefreshCw } from "@animateicons/react/lucide/r
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
+import { copyText } from "@/hooks/use-copy";
 import { Card } from "@/components/ui/card";
 import {
   Dialog,
@@ -373,12 +375,9 @@ function ProfileCard({
       `Summary\n${portfolio.aiSummary || "—"}`,
     ].join("\n\n");
 
-    try {
-      await navigator.clipboard.writeText(profile);
-      toast.success("Profile copied to clipboard.");
-    } catch {
-      toast.error("Could not copy the profile.");
-    }
+    const copied = await copyText(profile);
+    if (!copied) toast.error("Could not copy the profile.");
+    return copied;
   }
 
   return (
@@ -405,9 +404,15 @@ function ProfileCard({
           </ul>
         )}
       </div>
-      <Button size="sm" variant="outline" className="cursor-pointer" onClick={copyProfile}>
-        <Share2 /> Copy profile
-      </Button>
+      <CopyButton
+        onCopy={copyProfile}
+        label="Copy profile"
+        copiedLabel="Profile copied"
+        icon={<Share2 />}
+        size="sm"
+        variant="outline"
+        className="cursor-pointer"
+      />
     </div>
   );
 }

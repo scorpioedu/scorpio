@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Link2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { PresentationIcon as AnimatedPresentation } from "@animateicons/react/lucide/presentation-icon";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
@@ -40,6 +39,7 @@ import {
 import { TeacherPageHeader } from "@/components/teacher/workspace";
 import { SpacingSelect } from "@/components/teacher/spacing-select";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -268,15 +268,6 @@ export default function WelcomeClient() {
       );
     } finally {
       setAssigning(false);
-    }
-  }
-
-  async function copy(text: string, what: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(`${what} copied.`);
-    } catch {
-      toast.error(`Could not copy the ${what.toLowerCase()}. Select the text and copy it instead.`);
     }
   }
 
@@ -550,14 +541,21 @@ export default function WelcomeClient() {
                 <code className="rounded-md border border-border bg-muted px-2.5 py-1 font-mono text-base tracking-wider">
                   {course.code}
                 </code>
-                <Button variant="outline" size="sm" onClick={() => copy(course.code, "Class code")}>
-                  <ClickIcon icon={AnimatedCopy} />
-                  Copy code
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => copy(joinUrl, "Invite link")}>
-                  <Link2 />
-                  Copy link
-                </Button>
+                <CopyButton
+                  text={course.code}
+                  label="Copy code"
+                  error="Could not copy the class code. Select the text and copy it instead."
+                  variant="outline"
+                  size="sm"
+                />
+                <CopyButton
+                  text={joinUrl}
+                  label="Copy link"
+                  icon={<Link2 />}
+                  error="Could not copy the invite link. Select the text and copy it instead."
+                  variant="outline"
+                  size="sm"
+                />
                 <Button variant="outline" size="sm" onClick={() => setProjecting(true)}>
                   <ClickIcon icon={AnimatedPresentation} />
                   Show on screen
@@ -574,10 +572,11 @@ export default function WelcomeClient() {
                 className="font-sans text-sm"
               />
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => copy(message, "Message")}>
-                  <ClickIcon icon={AnimatedCopy} />
-                  Copy message
-                </Button>
+                <CopyButton
+                  text={message}
+                  label="Copy message"
+                  error="Could not copy the message. Select the text and copy it instead."
+                />
               </div>
             </>
           ) : (

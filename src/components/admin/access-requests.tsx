@@ -5,7 +5,6 @@ import { RefreshCw, Search } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { MailIcon as AnimatedMail } from "@animateicons/react/lucide/mail-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
 import { toast } from "sonner";
@@ -15,6 +14,7 @@ import { inviteAuthPath } from "@/lib/onboarding-links";
 import { cn } from "@/lib/utils";
 import { useAdminOverview } from "@/components/admin/admin-data";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
@@ -112,11 +112,6 @@ function RequestRow({
   const [open, setOpen] = useState(r.status === "pending");
   const [confirmReject, setConfirmReject] = useState(false);
 
-  const copy = (text: string) => {
-    void navigator.clipboard.writeText(text);
-    toast.success("Code copied");
-  };
-
   return (
     <li className="px-4 py-3">
       <button
@@ -190,9 +185,12 @@ function RequestRow({
               <code className="rounded-md border border-border/60 px-2.5 py-1 font-mono text-sm tracking-widest">
                 {r.generatedCode}
               </code>
-              <Button variant="outline" size="sm" onClick={() => copy(r.generatedCode!)}>
-                <ClickIcon icon={AnimatedCopy} className="size-3.5" /> Copy
-              </Button>
+              <CopyButton
+                text={r.generatedCode}
+                iconClassName="size-3.5"
+                variant="outline"
+                size="sm"
+              />
               <Button variant="outline" size="sm" asChild>
                 <a href={inviteMailto(r)}>
                   <ClickIcon icon={AnimatedMail} className="size-3.5" />{" "}

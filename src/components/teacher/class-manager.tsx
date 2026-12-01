@@ -4,7 +4,6 @@ import { useState, type Dispatch, type ReactNode, type SetStateAction } from "re
 import { Link2, Settings2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { CirclePlusIcon as AnimatedCirclePlus } from "@animateicons/react/lucide/circle-plus-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { RotateCcwIcon as AnimatedRotateCcw } from "@animateicons/react/lucide/rotate-ccw-icon";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
@@ -12,6 +11,8 @@ import { useSelectedClass } from "@/contexts/selected-class-context";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { classInvitePath } from "@/lib/onboarding-links";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
+import { copyText } from "@/hooks/use-copy";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -44,20 +45,19 @@ export interface TeacherClass {
   studentAi?: boolean;
 }
 
+/** Copies a class's join link or code. The button that asked shows success; a failure toasts. */
 export async function copyClassInvite(course: Pick<TeacherClass, "code">, link: boolean) {
-  const text = link
-    ? new URL(classInvitePath(course.code), window.location.origin).href
-    : course.code;
-  try {
-    await navigator.clipboard.writeText(text);
-    toast.success(link ? "Student invite link copied." : "Class code copied.");
-  } catch {
+  const copied = await copyText(
+    link ? new URL(classInvitePath(course.code), window.location.origin).href : course.code,
+  );
+  if (!copied) {
     toast.error(
       link
         ? "Could not copy the link. You can still share the class code."
         : "Could not copy the class code.",
     );
   }
+  return copied;
 }
 
 function newClassCode() {
@@ -268,24 +268,27 @@ export function useClassManager({
             </p>
             <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="font-mono font-medium text-foreground/80">{c.code}</span>
-              <Button
+              <CopyButton
+                onCopy={() => copyClassInvite(c, false)}
+                label={`Copy class code for ${c.name}`}
+                copiedLabel="Code copied"
+                iconOnly
+                iconClassName="size-3"
                 variant="ghost"
                 size="icon-sm"
                 className="size-6 text-muted-foreground hover:text-foreground"
-                aria-label={`Copy class code for ${c.name}`}
-                onClick={() => copyClassInvite(c, false)}
-              >
-                <ClickIcon icon={AnimatedCopy} className="size-3" />
-              </Button>
-              <Button
+              />
+              <CopyButton
+                onCopy={() => copyClassInvite(c, true)}
+                label={`Copy student invite link for ${c.name}`}
+                copiedLabel="Link copied"
+                iconOnly
+                icon={<Link2 />}
+                iconClassName="size-3"
                 variant="ghost"
                 size="icon-sm"
                 className="size-6 text-muted-foreground hover:text-foreground"
-                aria-label={`Copy student invite link for ${c.name}`}
-                onClick={() => copyClassInvite(c, true)}
-              >
-                <Link2 className="size-3" />
-              </Button>
+              />
             </div>
           </div>
           <Button

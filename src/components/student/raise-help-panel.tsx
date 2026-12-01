@@ -3,11 +3,10 @@
 import { useEffect, useRef } from "react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowUpIcon as AnimatedArrowUp } from "@animateicons/react/lucide/arrow-up-icon";
-import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { RotateCcwIcon as AnimatedRotateCcw } from "@animateicons/react/lucide/rotate-ccw-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
 import { Button } from "@/components/ui/button";
+import { CopyLabel } from "@/components/ui/copy-button";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
@@ -161,15 +160,7 @@ export function RaiseHelpPanel({
                 onClick={() => onCopy(msg.id, msg.content)}
                 className="flex cursor-pointer items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
               >
-                {copiedMessageId === msg.id ? (
-                  <>
-                    <ClickIcon icon={AnimatedCheck} className="size-3" /> Copied
-                  </>
-                ) : (
-                  <>
-                    <ClickIcon icon={AnimatedCopy} className="size-3" /> Copy
-                  </>
-                )}
+                <CopyLabel copied={copiedMessageId === msg.id} iconClassName="size-3" />
               </button>
             </div>
           ),

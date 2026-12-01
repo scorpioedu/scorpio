@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { RaiseLogo } from "@/components/ui/raise-logo";
 import { Label } from "@/components/ui/label";
@@ -46,9 +47,7 @@ import {
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
 import { ChartColumnIcon as AnimatedChartColumn } from "@animateicons/react/lucide/chart-column-icon";
-import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
 import { ChevronRightIcon as AnimatedChevronRight } from "@animateicons/react/lucide/chevron-right-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { CreditCardIcon as AnimatedCreditCard } from "@animateicons/react/lucide/credit-card-icon";
 import { EllipsisIcon as AnimatedEllipsis } from "@animateicons/react/lucide/ellipsis-icon";
 import { GraduationCapIcon as AnimatedGraduationCap } from "@animateicons/react/lucide/graduation-cap-icon";
@@ -115,7 +114,6 @@ export default function NetworkPage() {
 
   // Invite modal state
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
-  const [copiedLink, setCopiedLink] = useState(false);
   const [inviteUrl, setInviteUrl] = useState("");
   const [creatingInvite, setCreatingInvite] = useState(false);
   const [inviteError, setInviteError] = useState("");
@@ -324,7 +322,6 @@ export default function NetworkPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not create an invite.");
       setInviteUrl(new URL(networkInvitePath(result.code), window.location.origin).href);
-      setCopiedLink(false);
     } catch (error) {
       setInviteError(
         error instanceof Error ? error.message : "Could not create an invite. Try again.",
@@ -334,22 +331,11 @@ export default function NetworkPage() {
     }
   }
 
-  async function copyInviteLink() {
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      setCopiedLink(true);
-      toast.success("Invite link copied.");
-    } catch {
-      toast.error("Couldn’t copy the invite link. Select the link to copy it manually.");
-    }
-  }
-
   function changeInviteDialog(open: boolean) {
     if (!open && creatingInvite) return;
     setInviteModalOpen(open);
     if (!open) {
       setInviteUrl("");
-      setCopiedLink(false);
       setInviteError("");
     }
   }
@@ -1560,14 +1546,12 @@ export default function NetworkPage() {
                     <Button asChild variant="outline">
                       <a href={inviteEmailDraft}>Email draft</a>
                     </Button>
-                    <Button onClick={copyInviteLink}>
-                      {copiedLink ? (
-                        <ClickIcon icon={AnimatedCheck} className="size-4" />
-                      ) : (
-                        <ClickIcon icon={AnimatedCopy} className="size-4" />
-                      )}
-                      {copiedLink ? "Link copied" : "Copy link"}
-                    </Button>
+                    <CopyButton
+                      text={inviteUrl}
+                      label="Copy link"
+                      copiedLabel="Link copied"
+                      error="Couldn’t copy the invite link. Select the link to copy it manually."
+                    />
                   </>
                 ) : (
                   <Button onClick={createInvite} disabled={creatingInvite}>

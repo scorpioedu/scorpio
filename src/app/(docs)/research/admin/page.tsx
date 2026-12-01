@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { toast } from "sonner";
 import Link from "next/link";
 import { useAdminAccess } from "@/lib/use-admin-access";
 import { withAuthenticatedResearchFetch } from "@/lib/research-admin-fetch";
@@ -86,11 +86,6 @@ export default function ResearchPage() {
     a.href = url;
     a.download = `scorpio_research_${new Date().toISOString().split("T")[0]}.csv`;
     a.click();
-  };
-
-  const copyLatex = () => {
-    navigator.clipboard.writeText(latexTables);
-    toast.success("LaTeX tables copied to clipboard!");
   };
 
   const estimate = estimateStudyCost();
@@ -363,9 +358,13 @@ export default function ResearchPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <Button onClick={copyLatex} variant="outline" className="w-full" size="lg">
-                    📋 Copy LaTeX Tables
-                  </Button>
+                  <CopyButton
+                    text={latexTables}
+                    label="Copy LaTeX Tables"
+                    variant="outline"
+                    className="w-full"
+                    size="lg"
+                  />
                   <p className="text-xs text-muted-foreground">
                     Paste directly into your Overleaf paper
                   </p>

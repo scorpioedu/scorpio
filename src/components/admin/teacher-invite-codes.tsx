@@ -4,6 +4,8 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -26,8 +28,6 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RefreshCw, Check, KeyRound, User, Clock, Tag } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
-import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { PlusIcon as AnimatedPlus } from "@animateicons/react/lucide/plus-icon";
 import { ShieldXIcon as AnimatedShieldX } from "@animateicons/react/lucide/shield-x-icon";
 import { motion, AnimatePresence } from "framer-motion";
@@ -53,7 +53,6 @@ export function TeacherInviteCodes() {
   const [label, setLabel] = useState("");
   const [pilot, setPilot] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastGenerated, setLastGenerated] = useState<string | null>(null);
 
@@ -129,12 +128,6 @@ export function TeacherInviteCodes() {
     }
   };
 
-  const copyToClipboard = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setCopiedCode(code);
-    setTimeout(() => setCopiedCode(null), 2000);
-  };
-
   const formatDate = (iso: string | null) => {
     if (!iso) return "—";
     return new Date(iso).toLocaleDateString("en-US", {
@@ -203,11 +196,10 @@ export function TeacherInviteCodes() {
                     />
                   </div>
                   <label className="flex items-start gap-2 text-sm">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       className="mt-0.5"
                       checked={pilot}
-                      onChange={(e) => setPilot(e.target.checked)}
+                      onCheckedChange={(on) => setPilot(on === true)}
                     />
                     <span>
                       Pilot code
@@ -261,22 +253,13 @@ export function TeacherInviteCodes() {
                 <span className="font-medium text-primary">New code generated:</span>
                 <code className="font-mono font-bold tracking-widest">{lastGenerated}</code>
               </div>
-              <Button
+              <CopyButton
+                text={lastGenerated}
+                iconClassName="size-3"
                 variant="ghost"
                 size="sm"
                 className="gap-1.5 h-7 text-xs"
-                onClick={() => copyToClipboard(lastGenerated)}
-              >
-                {copiedCode === lastGenerated ? (
-                  <>
-                    <ClickIcon icon={AnimatedCheck} className="h-3 w-3" /> Copied
-                  </>
-                ) : (
-                  <>
-                    <ClickIcon icon={AnimatedCopy} className="h-3 w-3" /> Copy
-                  </>
-                )}
-              </Button>
+              />
             </motion.div>
           )}
         </AnimatePresence>
@@ -350,21 +333,15 @@ export function TeacherInviteCodes() {
                         <div className="flex items-center justify-end gap-1">
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Button
+                              <CopyButton
+                                text={c.code}
+                                label="Copy code"
+                                iconOnly
+                                iconClassName="size-3.5"
                                 variant="ghost"
                                 size="sm"
                                 className="h-7 w-7 p-0"
-                                onClick={() => copyToClipboard(c.code)}
-                              >
-                                {copiedCode === c.code ? (
-                                  <ClickIcon
-                                    icon={AnimatedCheck}
-                                    className="h-3.5 w-3.5 text-green-500"
-                                  />
-                                ) : (
-                                  <ClickIcon icon={AnimatedCopy} className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
+                              />
                             </TooltipTrigger>
                             <TooltipContent>Copy code</TooltipContent>
                           </Tooltip>

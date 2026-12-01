@@ -14,6 +14,7 @@ import { useStudentAi } from "@/contexts/student-ai-context";
 import { useAuth } from "@/contexts/auth-context";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { useCopy } from "@/hooks/use-copy";
 import {
   Dialog,
   DialogContent,
@@ -498,17 +499,12 @@ function AssignmentDetailContent() {
   const [aiInput, setAiInput] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [focusedQuestionIndex, setFocusedQuestionIndex] = useState<number | null>(null);
-  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
+  const { copiedId: copiedMessageId, copy: copyMessage } = useCopy();
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [calculatorMode, setCalculatorMode] = useState<CalculatorMode>("desmos-sci");
   const [calculatorRestore, setCalculatorRestore] = useState(0);
 
-  const handleCopyMessage = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedMessageId(id);
-    toast.success("Copied");
-    setTimeout(() => setCopiedMessageId(null), 2000);
-  };
+  const handleCopyMessage = (id: string, text: string) => void copyMessage(text, id);
 
   const handleResetChat = () => {
     setAiMessages([]);

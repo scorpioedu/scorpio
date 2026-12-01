@@ -27,6 +27,7 @@ import {
 } from "@/components/prompt-kit/prompt-input";
 import { ScrollButton } from "@/components/prompt-kit/scroll-button";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardTitle } from "@/components/ui/card";
 import {
@@ -81,7 +82,6 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { ArrowUpIcon as AnimatedArrowUp } from "@animateicons/react/lucide/arrow-up-icon";
 import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { EllipsisIcon as AnimatedEllipsis } from "@animateicons/react/lucide/ellipsis-icon";
 import { MicIcon as AnimatedMic } from "@animateicons/react/lucide/mic-icon";
 import { MicOffIcon as AnimatedMicOff } from "@animateicons/react/lucide/mic-off-icon";
@@ -578,12 +578,6 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
   // Edit / Reprompt user message
   const handleEditMessage = useCallback((content: string) => {
     setPrompt(content);
-  }, []);
-
-  // Copy message to clipboard
-  const handleCopyMessage = useCallback((content: string) => {
-    navigator.clipboard.writeText(content);
-    toast.success("Copied to clipboard");
   }, []);
 
   // Keyboard shortcut: Cmd+N / Ctrl+N for new chat, Cmd+K for search
@@ -1454,15 +1448,15 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                                   )}
                                 >
                                   <MessageAction tooltip="Copy message">
-                                    <Button
-                                      aria-label="Copy message"
+                                    <CopyButton
+                                      text={message.content}
+                                      label="Copy message"
+                                      iconOnly
+                                      iconClassName="size-3.5"
                                       variant="ghost"
                                       size="icon"
                                       className="size-7 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
-                                      onClick={() => handleCopyMessage(message.content)}
-                                    >
-                                      <ClickIcon icon={AnimatedCopy} className="size-3.5" />
-                                    </Button>
+                                    />
                                   </MessageAction>
 
                                   <MessageAction tooltip="Delete message">
@@ -1500,15 +1494,15 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                                   </MessageAction>
 
                                   <MessageAction tooltip="Copy text">
-                                    <Button
-                                      aria-label="Copy message"
+                                    <CopyButton
+                                      text={message.content}
+                                      label="Copy message"
+                                      iconOnly
+                                      iconClassName="size-3.5"
                                       variant="ghost"
                                       size="icon"
                                       className="size-7 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
-                                      onClick={() => handleCopyMessage(message.content)}
-                                    >
-                                      <ClickIcon icon={AnimatedCopy} className="size-3.5" />
-                                    </Button>
+                                    />
                                   </MessageAction>
 
                                   <MessageAction tooltip="Delete prompt">
