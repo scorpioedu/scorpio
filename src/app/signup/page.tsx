@@ -7,6 +7,7 @@ import { register } from "@/lib/firebase";
 import { InviteCelebration } from "@/components/invite-celebration";
 import { AuthSplit } from "@/components/landing/auth-split";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -359,13 +360,15 @@ function SignupForm() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.3 }}
                   >
-                    <Button
+                    <StatefulButton
                       type="submit"
                       className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                       disabled={loading}
+                      state={busyState(loading)}
+                      loadingText="Creating account…"
                     >
-                      {loading ? "Creating Account..." : "Sign up as Student"}
-                    </Button>
+                      Sign up as Student
+                    </StatefulButton>
                     <p className="mt-3 text-center text-xs text-muted-foreground">
                       A teacher?{" "}
                       <Link
@@ -588,13 +591,15 @@ function SignupForm() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: 0.3 }}
                     >
-                      <Button
+                      <StatefulButton
                         type="submit"
                         className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                         disabled={loading}
+                        state={busyState(loading)}
+                        loadingText="Creating account…"
                       >
-                        {loading ? "Creating Account..." : "Sign up as Teacher"}
-                      </Button>
+                        Sign up as Teacher
+                      </StatefulButton>
                     </motion.div>
                   </motion.form>
                 )}

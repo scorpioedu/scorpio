@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { RaiseLogo } from "@/components/ui/raise-logo";
@@ -572,14 +573,14 @@ export default function NetworkPage() {
                       placeholder="Department Name"
                       autoFocus
                     />
-                    <Button
+                    <StatefulButton
                       size="sm"
                       onClick={handleRenameNetwork}
-                      disabled={updatingName}
+                      state={busyState(updatingName)}
                       className="h-9 cursor-pointer"
                     >
-                      {updatingName ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save"}
-                    </Button>
+                      Save
+                    </StatefulButton>
                     <Button
                       size="sm"
                       variant="ghost"
@@ -1554,9 +1555,14 @@ export default function NetworkPage() {
                     />
                   </>
                 ) : (
-                  <Button onClick={createInvite} disabled={creatingInvite}>
-                    {creatingInvite ? "Creating link…" : "Create invite link"}
-                  </Button>
+                  <StatefulButton
+                    onClick={createInvite}
+                    disabled={creatingInvite}
+                    state={busyState(creatingInvite)}
+                    loadingText="Creating link…"
+                  >
+                    Create invite link
+                  </StatefulButton>
                 )}
               </div>
             </DialogContent>

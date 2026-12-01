@@ -15,6 +15,7 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { mayStart, type LessonReads } from "@/lib/read-first";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { LessonDialog, useLessons, type LessonTarget } from "@/components/guide/lesson-dialog";
 
 export function ReadFirst({
@@ -163,9 +164,16 @@ export function ReadFirst({
               <Check className="size-4" aria-hidden /> Marked read
             </span>
           ) : (
-            <Button size="sm" onClick={() => markRead(t)} disabled={marking}>
-              <ClickIcon icon={AnimatedCheck} aria-hidden /> {marking ? "Saving…" : "Mark as read"}
-            </Button>
+            <StatefulButton
+              size="sm"
+              onClick={() => markRead(t)}
+              disabled={marking}
+              state={busyState(marking)}
+              loadingText="Saving…"
+              icon={<ClickIcon icon={AnimatedCheck} aria-hidden className="size-4" />}
+            >
+              Mark as read
+            </StatefulButton>
           )
         }
       />

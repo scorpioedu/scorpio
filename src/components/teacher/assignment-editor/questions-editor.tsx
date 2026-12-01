@@ -12,6 +12,7 @@ import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
 import { toast } from "sonner";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -299,16 +300,18 @@ export function QuestionsEditor({
                       {question.type === "text" ? "(optional)" : "(required for grading)"}
                     </span>
                   </Label>
-                  <Button
+                  <StatefulButton
                     type="button"
                     variant="link"
                     size="sm"
                     disabled={aiGenerating === question.id || !question.text}
                     onClick={() => handleSynthesizeRubric(question.id)}
                     className="h-auto p-0 text-xs"
+                    state={busyState(aiGenerating === question.id)}
+                    loadingText="Generating…"
                   >
-                    {aiGenerating === question.id ? "Generating…" : "Generate with AI"}
-                  </Button>
+                    Generate with AI
+                  </StatefulButton>
                 </div>
                 <Textarea
                   id={`answer-${question.id}`}

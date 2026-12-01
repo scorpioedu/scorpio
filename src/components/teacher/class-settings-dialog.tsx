@@ -18,6 +18,7 @@ import { AssignmentDefaultsFields } from "@/components/teacher/assignment-defaul
 import { resolveAssignmentDefaults, type AssignmentDefaults } from "@/lib/assignment-defaults";
 import { CourseSelect } from "@/components/teacher/course-select";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -362,10 +363,15 @@ export function ClassSettingsDialog({
                 raiseOn={value.studentAi === true}
               />
               <div className="flex justify-end">
-                <Button variant="outline" size="sm" disabled={!!busy} onClick={saveDefaults}>
-                  {busy === "defaults" && <Loader2 className="animate-spin" />} Save assignment
-                  settings
-                </Button>
+                <StatefulButton
+                  variant="outline"
+                  size="sm"
+                  disabled={!!busy}
+                  state={busyState(busy === "defaults")}
+                  onClick={saveDefaults}
+                >
+                  Save assignment settings
+                </StatefulButton>
               </div>
             </Section>
 
@@ -431,9 +437,13 @@ export function ClassSettingsDialog({
             <Button variant="outline" onClick={() => reset(false)}>
               Close
             </Button>
-            <Button onClick={save} disabled={!dirty || !!busy}>
-              {busy === "save" && <Loader2 className="animate-spin" />} Save details
-            </Button>
+            <StatefulButton
+              onClick={save}
+              disabled={!dirty || !!busy}
+              state={busyState(busy === "save")}
+            >
+              Save details
+            </StatefulButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

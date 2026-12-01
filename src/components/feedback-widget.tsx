@@ -12,6 +12,7 @@ import {
   type FeedbackKind,
 } from "@/lib/support/feedback";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
@@ -178,9 +179,14 @@ export function FeedbackWidget() {
                 {error}
               </p>
             )}
-            <Button type="submit" disabled={submitting || !text.trim()}>
-              {submitting ? "Sending…" : "Send feedback"}
-            </Button>
+            <StatefulButton
+              type="submit"
+              disabled={submitting || !text.trim()}
+              state={busyState(submitting)}
+              loadingText="Sending…"
+            >
+              Send feedback
+            </StatefulButton>
           </form>
         )}
       </DialogContent>

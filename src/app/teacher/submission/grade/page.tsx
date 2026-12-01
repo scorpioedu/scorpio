@@ -9,6 +9,7 @@ import { db, type WorkFile } from "@/lib/firebase";
 import { getAssignmentPoints } from "@/lib/assignment-points";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -459,10 +460,16 @@ export default function GradeSubmissionPage() {
             )}
             Re-grade with Raise
           </Button>
-          <Button onClick={handleSave} disabled={saving} size="sm">
-            <ClickIcon icon={AnimatedSave} className="h-4 w-4 mr-2" />
-            {saving ? "Saving..." : draftCount > 0 ? "Save and release" : "Save Grades"}
-          </Button>
+          <StatefulButton
+            onClick={handleSave}
+            disabled={saving}
+            size="sm"
+            state={busyState(saving)}
+            loadingText="Saving…"
+            icon={<ClickIcon icon={AnimatedSave} className="size-4" />}
+          >
+            {draftCount > 0 ? "Save and release" : "Save Grades"}
+          </StatefulButton>
         </div>
       </div>
 

@@ -12,6 +12,7 @@ import { login, logout } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
 import { AuthSplit } from "@/components/landing/auth-split";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -374,17 +375,15 @@ function LoginForm() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.3 }}
                   >
-                    <Button
+                    <StatefulButton
                       type="submit"
                       className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                       disabled={loading || authLoading}
+                      state={busyState(loading)}
+                      loadingText="Signing in…"
                     >
-                      {loading
-                        ? "Signing in..."
-                        : authLoading
-                          ? "Preparing..."
-                          : "Sign in as Student"}
-                    </Button>
+                      {authLoading ? "Preparing..." : "Sign in as Student"}
+                    </StatefulButton>
                   </motion.div>
                 </motion.form>
               </TabsContent>
@@ -473,17 +472,15 @@ function LoginForm() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.3 }}
                   >
-                    <Button
+                    <StatefulButton
                       type="submit"
                       className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
                       disabled={loading || authLoading}
+                      state={busyState(loading)}
+                      loadingText="Signing in…"
                     >
-                      {loading
-                        ? "Signing in..."
-                        : authLoading
-                          ? "Preparing..."
-                          : "Sign in as Teacher"}
-                    </Button>
+                      {authLoading ? "Preparing..." : "Sign in as Teacher"}
+                    </StatefulButton>
                   </motion.div>
                 </motion.form>
               </TabsContent>

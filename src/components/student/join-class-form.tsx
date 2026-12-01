@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
-import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -58,9 +58,14 @@ export function JoinClassForm({ onJoined }: { onJoined?: () => void }) {
           autoCapitalize="characters"
           autoComplete="off"
         />
-        <Button type="submit" disabled={joining || !code.trim()}>
-          {joining ? "Joining…" : "Join class"}
-        </Button>
+        <StatefulButton
+          type="submit"
+          disabled={joining || !code.trim()}
+          state={busyState(joining)}
+          loadingText="Joining…"
+        >
+          Join class
+        </StatefulButton>
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">

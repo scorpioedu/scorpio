@@ -12,6 +12,7 @@ import { useSelectedClass } from "@/contexts/selected-class-context";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { validateQuestionAnswers } from "@/lib/assignment-validation";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -441,10 +442,14 @@ function CreateAssignmentForm() {
                   <ClickIcon icon={AnimatedEye} /> Preview
                 </Button>
               </DialogTrigger>
-              <Button type="submit" disabled={loading}>
-                {loading && <Loader2 className="animate-spin" />}
-                {loading ? "Creating…" : "Create assignment"}
-              </Button>
+              <StatefulButton
+                type="submit"
+                disabled={loading}
+                state={busyState(loading)}
+                loadingText="Creating…"
+              >
+                Create assignment
+              </StatefulButton>
             </div>
           </div>
         </form>

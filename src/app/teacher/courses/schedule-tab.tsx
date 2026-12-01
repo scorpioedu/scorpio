@@ -22,6 +22,12 @@ import {
   type SchoolDayTest,
 } from "@/lib/school-calendar";
 import { Button } from "@/components/ui/button";
+import {
+  busyState,
+  saveState,
+  StatefulButton,
+  useSavedFlash,
+} from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -314,11 +320,12 @@ function MoveDatesCard({
                 {error}
               </p>
             )}
-            <Button onClick={apply} disabled={busy || changes.length === 0}>
-              {busy
-                ? "Saving…"
-                : `Move ${changes.length} due date${changes.length === 1 ? "" : "s"}`}
-            </Button>
+            <StatefulButton
+              onClick={apply}
+              disabled={busy || changes.length === 0}
+              state={busyState(busy)}
+              loadingText="Saving…"
+            >{`Move ${changes.length} due date${changes.length === 1 ? "" : "s"}`}</StatefulButton>
           </>
         )}
       </CardContent>
@@ -349,6 +356,7 @@ function DaysOffCard({
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const saved = useSavedFlash(busy, dirty);
 
   function change(next: DayOff[]) {
     setList(next);
@@ -379,7 +387,7 @@ function DaysOffCard({
       onSaved(body.daysOff ?? null);
       setList(body.daysOff ?? defaultCalendar());
       setDirty(false);
-      toast.success(daysOff === null ? "Back to the default calendar." : "Days off saved.");
+      if (daysOff === null) toast.success("Back to the default calendar.");
       // Due dates that now fall on a day off: offer to move each to the next school day.
       const now = new Date();
       const items: DatedItem[] = classAssignments
@@ -496,9 +504,14 @@ function DaysOffCard({
           </p>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => save(list)} disabled={busy || !dirty}>
-            {busy ? "Saving…" : "Save days off"}
-          </Button>
+          <StatefulButton
+            onClick={() => save(list)}
+            disabled={busy || !dirty}
+            state={saveState(busy, saved)}
+            loadingText="Saving…"
+          >
+            Save days off
+          </StatefulButton>
           {(custom || dirty) && (
             <Button variant="ghost" onClick={() => save(null)} disabled={busy}>
               Reset to the default calendar

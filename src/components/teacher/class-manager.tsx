@@ -11,6 +11,7 @@ import { useSelectedClass } from "@/contexts/selected-class-context";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { classInvitePath } from "@/lib/onboarding-links";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { copyText } from "@/hooks/use-copy";
 import { Input } from "@/components/ui/input";
@@ -238,13 +239,15 @@ export function useClassManager({
           </p>
         )}
         <DialogFooter>
-          <Button
+          <StatefulButton
             onClick={create}
             disabled={creating || !name.trim() || !code.trim()}
             className="cursor-pointer"
+            state={busyState(creating)}
+            loadingText="Creating…"
           >
-            {creating ? "Creating…" : "Create class"}
-          </Button>
+            Create class
+          </StatefulButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { doc, getDoc } from "firebase/firestore";
 import { useAuth } from "@/contexts/auth-context";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { db } from "@/lib/firebase";
 import { inviteAuthPath } from "@/lib/onboarding-links";
@@ -154,9 +155,14 @@ export function InviteActions({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => join()} disabled={joining}>
-          {joining ? "Joining…" : studentInvite ? "Join class" : "Join Network"}
-        </Button>
+        <StatefulButton
+          onClick={() => join()}
+          disabled={joining}
+          state={busyState(joining)}
+          loadingText="Joining…"
+        >
+          {studentInvite ? "Join class" : "Join Network"}
+        </StatefulButton>
         <Button asChild variant="outline">
           <Link href={destination}>
             {studentInvite ? "Go to dashboard" : "Manage your Network"}

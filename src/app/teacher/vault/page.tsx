@@ -14,6 +14,7 @@ import { Trash2Icon as AnimatedTrash2 } from "@animateicons/react/lucide/trash-2
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/auth-context";
 import { useSelectedClass } from "@/contexts/selected-class-context";
@@ -599,9 +600,16 @@ export default function TeacherVault() {
                   <ClickIcon icon={AnimatedRotateCcw} className="h-4 w-4 mr-2" />
                   Discard
                 </Button>
-                <Button size="sm" onClick={handleSave} disabled={saving} className="h-10">
-                  {saving ? "Saving..." : "Save Changes"}
-                </Button>
+                <StatefulButton
+                  size="sm"
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="h-10"
+                  state={busyState(saving)}
+                  loadingText="Saving…"
+                >
+                  Save Changes
+                </StatefulButton>
               </div>
             </div>
           </motion.div>

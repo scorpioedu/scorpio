@@ -14,6 +14,7 @@ import { useStudentAi } from "@/contexts/student-ai-context";
 import { useAuth } from "@/contexts/auth-context";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { useCopy } from "@/hooks/use-copy";
 import {
   Dialog,
@@ -1488,26 +1489,22 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
                       Save Draft
                     </Button>
                   )}
-                  <Button
+                  <StatefulButton
                     onClick={() => (blankCount > 0 ? setConfirmBlank(true) : handleSubmit())}
                     disabled={
                       submitting || (assignment.requireWorkSubmission && uploadedFiles.length === 0)
                     }
                     className="w-full sm:w-auto"
+                    state={busyState(submitting)}
+                    loadingText={
+                      Object.keys(uploadProgress).length > 0
+                        ? `Uploading… (${Math.round(Object.values(uploadProgress).reduce((a, b) => a + b, 0) / Object.keys(uploadProgress).length)}%)`
+                        : "Submitting…"
+                    }
+                    icon={<ClickIcon icon={AnimatedSend} className="size-4" />}
                   >
-                    {submitting ? (
-                      Object.keys(uploadProgress).length > 0 ? (
-                        `Uploading... (${Math.round(Object.values(uploadProgress).reduce((a, b) => a + b, 0) / Object.keys(uploadProgress).length)}%)`
-                      ) : (
-                        "Submitting..."
-                      )
-                    ) : (
-                      <>
-                        <ClickIcon icon={AnimatedSend} className="h-4 w-4 mr-2" />
-                        Submit Assignment
-                      </>
-                    )}
-                  </Button>
+                    Submit Assignment
+                  </StatefulButton>
                 </div>
               )}
             </div>

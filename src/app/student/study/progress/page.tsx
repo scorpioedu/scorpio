@@ -12,6 +12,7 @@ import { RefreshCwIcon as AnimatedRefreshCw } from "@animateicons/react/lucide/r
 import { UnlinkIcon as AnimatedUnlink } from "@animateicons/react/lucide/unlink-icon";
 import { WorkspaceHeader, WorkspaceSummary } from "@/components/ui/workspace";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
@@ -308,10 +309,16 @@ function ShareCard({
           </div>
         </div>
       ) : (
-        <Button size="sm" onClick={() => create(false)} disabled={busy}>
-          <Link2 aria-hidden />
-          {busy ? "Making link…" : "Create link"}
-        </Button>
+        <StatefulButton
+          size="sm"
+          onClick={() => create(false)}
+          disabled={busy}
+          state={busyState(busy)}
+          loadingText="Making link…"
+          icon={<Link2 aria-hidden />}
+        >
+          Create link
+        </StatefulButton>
       )}
 
       <p

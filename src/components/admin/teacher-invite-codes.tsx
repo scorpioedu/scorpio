@@ -4,6 +4,7 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -221,9 +222,14 @@ export function TeacherInviteCodes() {
                     >
                       Cancel
                     </Button>
-                    <Button onClick={handleGenerate} disabled={generating}>
-                      {generating ? "Generating…" : "Generate Code"}
-                    </Button>
+                    <StatefulButton
+                      onClick={handleGenerate}
+                      disabled={generating}
+                      state={busyState(generating)}
+                      loadingText="Generating…"
+                    >
+                      Generate Code
+                    </StatefulButton>
                   </div>
                 </div>
               </DialogContent>

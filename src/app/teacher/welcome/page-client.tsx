@@ -39,6 +39,7 @@ import {
 import { TeacherPageHeader } from "@/components/teacher/workspace";
 import { SpacingSelect } from "@/components/teacher/spacing-select";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -339,9 +340,14 @@ export default function WelcomeClient() {
                   placeholder="3"
                 />
               </div>
-              <Button type="submit" disabled={creating || noOrg || !className.trim()}>
-                {creating ? "Creating…" : "Create class"}
-              </Button>
+              <StatefulButton
+                type="submit"
+                disabled={creating || noOrg || !className.trim()}
+                state={busyState(creating)}
+                loadingText="Creating…"
+              >
+                Create class
+              </StatefulButton>
               <div className="space-y-2 sm:col-span-3">
                 <Label htmlFor="class-course">Course</Label>
                 <Select value={curriculumId} onValueChange={chooseCourse}>
@@ -510,18 +516,18 @@ export default function WelcomeClient() {
                   {course?.name}.
                 </p>
               ) : (
-                <Button
+                <StatefulButton
                   onClick={assignUnit}
                   disabled={!course || !unit || !startDate || assigning || unitSets.length === 0}
+                  state={busyState(assigning)}
+                  loadingText="Assigning…"
                 >
-                  {assigning
-                    ? "Assigning…"
-                    : unit
-                      ? unitSets.length === 1
-                        ? "Assign it to my class"
-                        : `Assign all ${unitSets.length} to my class`
-                      : "Assign unit"}
-                </Button>
+                  {unit
+                    ? unitSets.length === 1
+                      ? "Assign it to my class"
+                      : `Assign all ${unitSets.length} to my class`
+                    : "Assign unit"}
+                </StatefulButton>
               )}
             </>
           )}

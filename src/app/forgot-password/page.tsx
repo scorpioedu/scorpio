@@ -4,6 +4,7 @@ import { useState } from "react";
 import { resetPassword } from "@/lib/firebase";
 import { AuthPageNav } from "@/components/landing/auth-page-nav";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -117,23 +118,16 @@ export default function ForgotPasswordPage() {
                     </motion.div>
                   )}
 
-                  <Button
+                  <StatefulButton
                     type="submit"
                     className="w-full h-11 bg-primary text-primary-foreground hover:bg-primary/90"
                     disabled={loading}
+                    state={busyState(loading)}
+                    loadingText="Sending…"
+                    icon={<ClickIcon icon={AnimatedSend} className="size-4" />}
                   >
-                    {loading ? (
-                      <span className="flex items-center gap-2">
-                        <span className="h-4 w-4 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
-                        Sending...
-                      </span>
-                    ) : (
-                      <span className="flex items-center gap-2">
-                        <ClickIcon icon={AnimatedSend} className="h-4 w-4" />
-                        Send Reset Link
-                      </span>
-                    )}
-                  </Button>
+                    Send Reset Link
+                  </StatefulButton>
                 </motion.form>
               ) : (
                 <motion.div

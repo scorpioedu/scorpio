@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { AuthSplit } from "@/components/landing/auth-split";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -340,20 +341,15 @@ export default function RequestAccessPage() {
               </motion.div>
             )}
 
-            <Button
+            <StatefulButton
               type="submit"
               className="h-12 w-full rounded-full text-base font-semibold"
               disabled={loading}
+              state={busyState(loading)}
+              loadingText="Sending…"
             >
-              {loading ? (
-                <div className="flex items-center gap-2">
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-                  Sending…
-                </div>
-              ) : (
-                "Request access"
-              )}
-            </Button>
+              Request access
+            </StatefulButton>
 
             <div className="space-y-1.5 pt-2 text-center text-sm text-muted-foreground">
               <p>

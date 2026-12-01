@@ -3,6 +3,7 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
 import { useState, useRef, useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Rocket, Compass } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
@@ -782,13 +783,15 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                           rushil@scorpioedu.org
                         </a>
                       </span>
-                      <Button
+                      <StatefulButton
                         type="submit"
                         disabled={isSubmitting || !description.trim()}
                         className="h-8 px-4 rounded-full text-xs font-bold cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 shrink-0"
+                        state={busyState(isSubmitting)}
+                        loadingText="Sending…"
                       >
-                        {isSubmitting ? "Sending..." : "Submit"}
-                      </Button>
+                        Submit
+                      </StatefulButton>
                     </div>
                   </form>
                 )}

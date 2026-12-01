@@ -2,8 +2,8 @@
 
 // The one save pattern for multi-field edits: a bar pinned to the bottom of the page while there are
 // unsaved changes, with Discard and Save. Pages pair it with useUnsavedGuard.
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { saveState, StatefulButton, useSavedFlash } from "@/components/ui/stateful-button";
 import { cn } from "@/lib/utils";
 
 export function SaveBar({
@@ -26,7 +26,9 @@ export function SaveBar({
   note?: string;
   className?: string;
 }) {
-  if (!dirty && !saving) return null;
+  // After a save that worked the bar stays a moment to say so, then leaves.
+  const saved = useSavedFlash(saving, dirty);
+  if (!dirty && !saving && !saved) return null;
   return (
     <div
       role="region"
@@ -39,21 +41,25 @@ export function SaveBar({
       <div className="min-w-0">
         <p className="text-sm font-medium">
           <span
-            className="mr-2 inline-block size-2 rounded-full bg-amber-500 align-middle"
+            className={cn(
+              "mr-2 inline-block size-2 rounded-full align-middle transition-colors",
+              saved ? "bg-emerald-500" : "bg-amber-500",
+            )}
             aria-hidden
           />
-          {label}
+          {saved ? "All changes saved" : label}
         </p>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
+        {note && !saved && <p className="text-xs text-muted-foreground">{note}</p>}
       </div>
       <div className="flex gap-2">
-        <Button variant="ghost" size="sm" onClick={onDiscard} disabled={saving}>
-          Discard
-        </Button>
-        <Button size="sm" onClick={onSave} disabled={saving}>
-          {saving && <Loader2 className="animate-spin" />}
-          {saving ? "Saving…" : saveLabel}
-        </Button>
+        {!saved && (
+          <Button variant="ghost" size="sm" onClick={onDiscard} disabled={saving}>
+            Discard
+          </Button>
+        )}
+        <StatefulButton size="sm" onClick={onSave} state={saveState(saving, saved)}>
+          {saveLabel}
+        </StatefulButton>
       </div>
     </div>
   );

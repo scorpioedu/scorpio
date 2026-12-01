@@ -17,6 +17,7 @@ import { useSelectedClass } from "@/contexts/selected-class-context";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -326,13 +327,18 @@ export default function ResourcesPage() {
                 )}
               </div>
               <DialogFooter>
-                <Button type="submit" disabled={adding || !title || (!url && !file)}>
-                  {adding
-                    ? file && uploadProgress < 100
+                <StatefulButton
+                  type="submit"
+                  disabled={adding || !title || (!url && !file)}
+                  state={busyState(adding)}
+                  loadingText={
+                    file && uploadProgress < 100
                       ? `Uploading (${Math.round(uploadProgress)}%)…`
                       : "Adding…"
-                    : "Add Resource"}
-                </Button>
+                  }
+                >
+                  Add Resource
+                </StatefulButton>
               </DialogFooter>
             </form>
           </DialogContent>

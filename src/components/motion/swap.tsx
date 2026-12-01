@@ -46,12 +46,23 @@ const letters = (label: string) =>
     </span>
   ));
 
-/** A label that cascades into the next one, its width gliding along. Plain strings only. */
-export function SwapText({ children: label, className }: { children: string; className?: string }) {
+/**
+ * A label that cascades into the next one, its width gliding along. Plain strings only. Text that
+ * changes under the same `value` (an upload percentage) updates in place without a cascade.
+ */
+export function SwapText({
+  children: label,
+  value = label,
+  className,
+}: {
+  children: string;
+  value?: string;
+  className?: string;
+}) {
   const reduce = useReducedMotion() ?? false;
   const outer = useRef<HTMLSpanElement>(null);
   const measure = useRef<HTMLSpanElement>(null);
-  const last = useRef<number | null>(null);
+  const last = useRef<{ value: string; width: number } | null>(null);
 
   // The width is set only while it glides. At rest the hidden copy sizes the label, so a late font
   // or a zoom can never leave it clipped at an old width.
@@ -59,19 +70,24 @@ export function SwapText({ children: label, className }: { children: string; cla
     const el = outer.current;
     const width = measure.current?.offsetWidth ?? 0;
     const from = last.current;
-    last.current = width || null;
-    if (!el || reduce || !from || !width || from === width) return;
+    last.current = width ? { value, width } : null;
+    if (!el || reduce || !from || !width) return;
+    if (from.value === value || from.width === width) return;
     const clear = () => {
       el.style.width = "";
       el.style.overflow = "";
     };
     el.style.overflow = "hidden";
-    const controls = animate(el, { width: [from, width] }, { ...SPRING_SWAP, onComplete: clear });
+    const controls = animate(
+      el,
+      { width: [from.width, width] },
+      { ...SPRING_SWAP, onComplete: clear },
+    );
     return () => {
       controls.stop();
       clear();
     };
-  }, [label, reduce]);
+  }, [label, value, reduce]);
 
   return (
     <span
@@ -87,7 +103,7 @@ export function SwapText({ children: label, className }: { children: string; cla
       <span className="sr-only">{label}</span>
       <AnimatePresence initial={false}>
         <motion.span
-          key={label}
+          key={value}
           aria-hidden
           initial={reduce ? false : "initial"}
           animate="animate"
