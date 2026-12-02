@@ -26,9 +26,7 @@ export default function AdminOverviewPage() {
       <AdminHeader
         title="Overview"
         description="How many people use Scorpio, and what is waiting on you."
-        actions={
-          <RefreshButton loading={loading} onClick={reload} />
-        }
+        actions={<RefreshButton loading={loading} failed={!!error} onClick={reload} />}
       />
 
       <LoadError error={error} onRetry={reload} />

@@ -12,6 +12,7 @@ import {
   type FeedbackKind,
 } from "@/lib/support/feedback";
 import { Button } from "@/components/ui/button";
+import { WaveReveal } from "@/components/motion/wave-reveal";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -122,15 +123,22 @@ export function FeedbackWidget() {
             We read every message and aim to reply within two days.
           </DialogDescription>
         </DialogHeader>
-        {ticketId ? (
-          <div className="space-y-4" role="status">
-            <p className="text-sm">
-              Thank you. Your feedback was received. Reference:{" "}
-              <span className="font-mono">{ticketId}</span>
-            </p>
-            <Button onClick={() => setOpen(false)}>Close</Button>
-          </div>
-        ) : (
+        {/* Sending carries the thank-you in on a wave from the button. */}
+        <WaveReveal
+          revealed={ticketId !== null}
+          className="-m-1 rounded-2xl p-1"
+          revealedContent={
+            <div className="space-y-4" role="status">
+              <p className="text-sm">
+                Thank you. Your feedback was received. Reference:{" "}
+                <span className="font-mono">{ticketId}</span>
+              </p>
+              <Button className="mt-2" onClick={() => setOpen(false)}>
+                Close
+              </Button>
+            </div>
+          }
+        >
           <form onSubmit={submit} className="space-y-4">
             <div role="radiogroup" aria-label="Type of feedback" className="grid grid-cols-2 gap-2">
               {CHOICES.map((c) => (
@@ -188,7 +196,7 @@ export function FeedbackWidget() {
               Send feedback
             </StatefulButton>
           </form>
-        )}
+        </WaveReveal>
       </DialogContent>
     </Dialog>
   );

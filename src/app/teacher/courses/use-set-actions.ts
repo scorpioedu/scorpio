@@ -4,6 +4,7 @@
 // it. The List (roadmap rows) and the Calendar (a set's popover, a drop on a day) both call these, so
 // a change behaves the same wherever it is made. Every change shows an Undo message.
 import { useCallback, useState } from "react";
+import { celebrateFirst } from "@/lib/first-time";
 import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { DEFAULT_SET_SIZE, getCurriculum, type Curriculum } from "@/data/curricula";
@@ -159,6 +160,10 @@ export function useSetActions({
           : cloneSetToClass(authenticatedFetch, selected.id, item);
       });
       void rememberCount(todo[0]?.count);
+      if (todo.length && user)
+        celebrateFirst("assignments", user.uid, `first-assignment:${user.uid}`, {
+          justMade: todo.length,
+        });
       toast.success(
         todo.length ? `${target.label} assigned to ${selected.name}.` : "Nothing new to assign.",
       );

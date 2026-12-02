@@ -43,7 +43,7 @@ export function RecentUsers() {
       <AdminHeader
         title="Recent users"
         description="Who just joined Scorpio, and who has been using it, over the last 30 days."
-        actions={<RefreshButton loading={loading} onClick={reload} />}
+        actions={<RefreshButton loading={loading} failed={!!error} onClick={reload} />}
       />
       <LoadError error={error} onRetry={reload} />
 

@@ -4,6 +4,7 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -160,16 +161,7 @@ export function TeacherInviteCodes() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchCodes}
-              disabled={loading}
-              className="gap-1.5"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-              Refresh
-            </Button>
+            <RefreshButton loading={loading} failed={!!error} onClick={() => void fetchCodes()} />
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
                 <Button size="sm" className="gap-1.5">

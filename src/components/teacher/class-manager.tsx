@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { celebrateOnce, pressed } from "@/lib/confetti";
 import { Link2, Settings2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { CirclePlusIcon as AnimatedCirclePlus } from "@animateicons/react/lucide/circle-plus-icon";
@@ -106,6 +107,8 @@ export function useClassManager({
     if (!user || !name.trim() || !code.trim()) return;
     setError("");
     setCreating(true);
+    const from = pressed();
+    const firstClass = classes.length === 0;
     const trimmedCode = code.trim();
     try {
       const response = await authenticatedFetch("/api/courses", {
@@ -135,6 +138,7 @@ export function useClassManager({
       setCurriculum(null);
       setNewDefaults(null);
       toast.success("Class created.");
+      if (firstClass) celebrateOnce(`first-class:${user.uid}`, from);
       refreshClasses().catch(() => undefined);
       setDialogOpen(false);
     } catch (err) {

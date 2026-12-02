@@ -14,6 +14,7 @@ import { inviteAuthPath } from "@/lib/onboarding-links";
 import { cn } from "@/lib/utils";
 import { useAdminOverview } from "@/components/admin/admin-data";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -389,18 +390,15 @@ export function AccessRequests() {
               className="h-8 pl-8 text-sm"
             />
           </div>
-          <Button
-            variant="outline"
-            size="sm"
+          <RefreshButton
+            iconOnly
+            loading={loading}
+            failed={!!error}
             onClick={() => {
               setTouched(new Set());
               void fetchRequests();
             }}
-            disabled={loading}
-            aria-label="Refresh"
-          >
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-          </Button>
+          />
         </div>
       </div>
 

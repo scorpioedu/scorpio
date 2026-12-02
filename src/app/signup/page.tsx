@@ -21,6 +21,13 @@ import { PresentationIcon as AnimatedPresentation } from "@animateicons/react/lu
 import { motion } from "framer-motion";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { errorCode } from "@/lib/error-utils";
+import {
+  FieldError,
+  type Field,
+  fieldProblem,
+  PasswordStrength,
+  useLeftFields,
+} from "@/components/auth/field-check";
 
 export default function SignupPage() {
   return (
@@ -56,25 +63,14 @@ function SignupForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const getPasswordStrength = (pass: string) => {
-    if (!pass) return 0;
-    let strength = 0;
-    if (pass.length >= 6) strength += 1;
-    if (pass.length >= 10) strength += 1;
-    if (/[A-Z]/.test(pass)) strength += 1;
-    if (/[0-9]/.test(pass)) strength += 1;
-    if (/[^A-Za-z0-9]/.test(pass)) strength += 1;
-    return strength;
-  };
-
-  const strength = getPasswordStrength(password);
-  const strengthColor =
-    strength <= 2 ? "bg-destructive" : strength <= 4 ? "bg-yellow-500" : "bg-green-500";
-  const strengthText = strength <= 2 ? "Weak" : strength <= 4 ? "Medium" : "Strong";
+  const { left, leave, leaveAll } = useLeftFields();
+  const values = { name, email, password };
+  // A field shows its problem once it has been left, and stops the moment it is fixed.
+  const problem = (field: Field) => (left.has(field) ? fieldProblem(field, values[field]) : "");
 
   const handleSignup = async (role: "teacher" | "student") => {
-    if (!name || !email || !password) {
-      setError("Please fill in all fields");
+    if ((["name", "email", "password"] as const).some((f) => fieldProblem(f, values[f]))) {
+      leaveAll();
       return;
     }
 
@@ -238,12 +234,16 @@ function SignupForm() {
                     <Label htmlFor="student-name">Full Name</Label>
                     <Input
                       id="student-name"
+                      onBlur={() => leave("name")}
+                      aria-invalid={!!problem("name") || undefined}
+                      aria-describedby={problem("name") ? "student-name-error" : undefined}
                       placeholder="John Doe"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       aria-label="Full Name"
                       required
                     />
+                    <FieldError id="student-name-error" message={problem("name")} />
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, y: 10 }}
@@ -254,6 +254,9 @@ function SignupForm() {
                     <Label htmlFor="student-email">Email</Label>
                     <Input
                       id="student-email"
+                      onBlur={() => leave("email")}
+                      aria-invalid={!!problem("email") || undefined}
+                      aria-describedby={problem("email") ? "student-email-error" : undefined}
                       type="email"
                       placeholder="student@school.edu"
                       value={email}
@@ -261,6 +264,7 @@ function SignupForm() {
                       aria-label="Email"
                       required
                     />
+                    <FieldError id="student-email-error" message={problem("email")} />
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, y: 10 }}
@@ -272,6 +276,11 @@ function SignupForm() {
                     <div className="relative">
                       <Input
                         id="student-password"
+                        onBlur={() => leave("password")}
+                        aria-invalid={!!problem("password") || undefined}
+                        aria-describedby={
+                          problem("password") ? "student-password-error" : undefined
+                        }
                         type={showPassword ? "text" : "password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
@@ -294,27 +303,8 @@ function SignupForm() {
                         )}
                       </Button>
                     </div>
-                    {password && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        className="space-y-1"
-                      >
-                        <div className="flex h-1 w-full gap-1 overflow-hidden rounded-full bg-muted">
-                          {[1, 2, 3, 4, 5].map((i) => (
-                            <div
-                              key={i}
-                              className={`h-full flex-1 transition-colors duration-300 ${
-                                i <= strength ? strengthColor : "bg-transparent"
-                              }`}
-                            />
-                          ))}
-                        </div>
-                        <p className="text-[10px] text-muted-foreground text-right">
-                          Strength: <span className="font-medium">{strengthText}</span>
-                        </p>
-                      </motion.div>
-                    )}
+                    <FieldError id="student-password-error" message={problem("password")} />
+                    <PasswordStrength password={password} />
                   </motion.div>
                   <motion.div
                     initial={{ opacity: 0, y: 10 }}
@@ -431,12 +421,16 @@ function SignupForm() {
                       <Label htmlFor="teacher-name">Full Name</Label>
                       <Input
                         id="teacher-name"
+                        onBlur={() => leave("name")}
+                        aria-invalid={!!problem("name") || undefined}
+                        aria-describedby={problem("name") ? "teacher-name-error" : undefined}
                         placeholder="Alex Rivera"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         aria-label="Full Name"
                         required
                       />
+                      <FieldError id="teacher-name-error" message={problem("name")} />
                     </motion.div>
                     <motion.div
                       initial={{ opacity: 0, y: 10 }}
@@ -447,6 +441,9 @@ function SignupForm() {
                       <Label htmlFor="teacher-email">Email</Label>
                       <Input
                         id="teacher-email"
+                        onBlur={() => leave("email")}
+                        aria-invalid={!!problem("email") || undefined}
+                        aria-describedby={problem("email") ? "teacher-email-error" : undefined}
                         type="email"
                         placeholder="teacher@school.edu"
                         value={email}
@@ -454,6 +451,7 @@ function SignupForm() {
                         aria-label="Email"
                         required
                       />
+                      <FieldError id="teacher-email-error" message={problem("email")} />
                     </motion.div>
                     <motion.div
                       initial={{ opacity: 0, y: 10 }}
@@ -465,6 +463,11 @@ function SignupForm() {
                       <div className="relative">
                         <Input
                           id="teacher-password"
+                          onBlur={() => leave("password")}
+                          aria-invalid={!!problem("password") || undefined}
+                          aria-describedby={
+                            problem("password") ? "teacher-password-error" : undefined
+                          }
                           type={showPassword ? "text" : "password"}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
@@ -487,27 +490,8 @@ function SignupForm() {
                           )}
                         </Button>
                       </div>
-                      {password && (
-                        <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: "auto" }}
-                          className="space-y-1"
-                        >
-                          <div className="flex h-1 w-full gap-1 overflow-hidden rounded-full bg-muted">
-                            {[1, 2, 3, 4, 5].map((i) => (
-                              <div
-                                key={i}
-                                className={`h-full flex-1 transition-colors duration-300 ${
-                                  i <= strength ? strengthColor : "bg-transparent"
-                                }`}
-                              />
-                            ))}
-                          </div>
-                          <p className="text-[10px] text-muted-foreground text-right">
-                            Strength: <span className="font-medium">{strengthText}</span>
-                          </p>
-                        </motion.div>
-                      )}
+                      <FieldError id="teacher-password-error" message={problem("password")} />
+                      <PasswordStrength password={password} />
                     </motion.div>
                     <motion.div
                       initial={{ opacity: 0, y: 10 }}

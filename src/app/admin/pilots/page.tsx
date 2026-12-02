@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import type { OrganizationPilot } from "@/lib/types";
 import { AdminHeader, StatTile } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { copyText } from "@/hooks/use-copy";
 import { Input } from "@/components/ui/input";
@@ -142,12 +142,7 @@ export default function AdminPilotsPage() {
       <AdminHeader
         title="Pilots"
         description="Networks on the pilot plan: their AI budget, end date and who's in them."
-        actions={
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-            Refresh
-          </Button>
-        }
+        actions={<RefreshButton loading={loading} failed={!!error} onClick={() => void load()} />}
       />
 
       {error && (

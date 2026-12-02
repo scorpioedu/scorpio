@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { confetti, pressed } from "@/lib/confetti";
 import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
@@ -20,6 +21,7 @@ export function JoinClassForm({ onJoined }: { onJoined?: () => void }) {
     if (!code.trim()) return;
     setJoining(true);
     setError("");
+    const from = pressed();
     try {
       const response = await authenticatedFetch("/api/student/enrollment", {
         method: "POST",
@@ -32,6 +34,7 @@ export function JoinClassForm({ onJoined }: { onJoined?: () => void }) {
       }
       setCode("");
       toast.success("You’re in. Your class is loading.");
+      confetti(from);
       onJoined?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not join. Try again.");

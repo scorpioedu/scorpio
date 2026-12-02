@@ -265,17 +265,17 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
         <p>
           Change the sliders to estimate the energy used by hints or the paper a class could save.
         </p>
-        <Tabs defaultValue="student" className="pt-2">
+        <Tabs defaultValue="student" variant="underline" className="pt-2">
           <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-b border-border/60 bg-transparent p-0">
             <TabsTrigger
               value="student"
-              className="flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 pb-2 pt-0 shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              className="flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 pb-2 pt-0 shadow-none"
             >
               Student
             </TabsTrigger>
             <TabsTrigger
               value="teacher"
-              className="flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 pb-2 pt-0 shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              className="flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 pb-2 pt-0 shadow-none"
             >
               Teacher
             </TabsTrigger>

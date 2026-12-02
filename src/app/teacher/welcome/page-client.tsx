@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { celebrateOnce, pressed } from "@/lib/confetti";
+import { celebrateFirst } from "@/lib/first-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Link2 } from "lucide-react";
@@ -219,6 +221,7 @@ export default function WelcomeClient() {
     if (!user || !className.trim()) return;
     setClassError("");
     setCreating(true);
+    const from = pressed();
     const name = formatClassName(className, period).slice(0, 120);
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -231,6 +234,7 @@ export default function WelcomeClient() {
         const body = await res.json().catch(() => ({}));
         if (res.ok) {
           setCourse({ id: body.id, name, code });
+          celebrateOnce(`first-class:${user.uid}`, from);
           return;
         }
         if (body.error !== "Class code already exists")
@@ -248,6 +252,7 @@ export default function WelcomeClient() {
     if (!course || !startDate || unitSets.length === 0) return;
     setAssignError("");
     setAssigning(true);
+    const from = pressed();
     // Resume safely after a partial failure: sets already copied are not copied again, and the
     // remaining ones keep the due dates planned the first time.
     const planned = plan.length ? plan : preview;
@@ -263,6 +268,11 @@ export default function WelcomeClient() {
         },
       );
       toast.success("Unit assigned.");
+      if (user)
+        celebrateFirst("assignments", user.uid, `first-assignment:${user.uid}`, {
+          justMade: planned.length,
+          from: from,
+        });
     } catch (e) {
       setAssignError(
         `${e instanceof Error ? e.message : "Could not assign this unit."} Press Assign again to continue; sets already assigned are kept.`,

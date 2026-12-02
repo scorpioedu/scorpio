@@ -4,6 +4,7 @@
 // unsaved changes, with Discard and Save. Pages pair it with useUnsavedGuard.
 import { Button } from "@/components/ui/button";
 import { saveState, StatefulButton, useSavedFlash } from "@/components/ui/stateful-button";
+import { StatusIcon } from "@/components/motion/status-icon";
 import { cn } from "@/lib/utils";
 
 export function SaveBar({
@@ -40,13 +41,20 @@ export function SaveBar({
     >
       <div className="min-w-0">
         <p className="text-sm font-medium">
-          <span
-            className={cn(
-              "mr-2 inline-block size-2 rounded-full align-middle transition-colors",
-              saved ? "bg-emerald-500" : "bg-amber-500",
-            )}
-            aria-hidden
-          />
+          {saving || saved ? (
+            // Spins while saving and closes into a check once the save worked.
+            <StatusIcon
+              status={saved ? "success" : "syncing"}
+              size={14}
+              decorative
+              className="mr-2 inline-grid align-[-2px]"
+            />
+          ) : (
+            <span
+              className="mr-2 inline-block size-2 rounded-full bg-amber-500 align-middle"
+              aria-hidden
+            />
+          )}
           {saved ? "All changes saved" : label}
         </p>
         {note && !saved && <p className="text-xs text-muted-foreground">{note}</p>}

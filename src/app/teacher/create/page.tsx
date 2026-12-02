@@ -1,5 +1,6 @@
 "use client";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
+import { celebrateFirst } from "@/lib/first-time";
 
 import { useState, useEffect, useRef, Suspense } from "react";
 import { parseAssignmentDefaults } from "@/lib/assignment-defaults";
@@ -281,6 +282,7 @@ function CreateAssignmentForm() {
       setCreated(true);
       const { id } = await createResponse.json();
       toast.success("Assignment created");
+      if (user) celebrateFirst("assignments", user.uid, `first-assignment:${user.uid}`);
       router.push(
         typeof id === "string"
           ? `/teacher/assignment-view?id=${encodeURIComponent(id)}`

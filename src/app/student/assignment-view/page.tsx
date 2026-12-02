@@ -1,5 +1,6 @@
 "use client";
 import { isSubmissionLate, type DueDateLike } from "@/lib/due-date";
+import { celebrateFirst } from "@/lib/first-time";
 import { WorkspaceHeader } from "@/components/ui/workspace";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
@@ -813,6 +814,7 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
 
       const saved = await response.json().catch(() => ({}));
       setSubmitted(true);
+      if (user) celebrateFirst("submissions", user.uid, `first-hand-in:${user.uid}`);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       // Stay here: the dialog confirms the hand-in and shows the score when grading lands.
       if (typeof saved.id === "string") setSubmittedId(saved.id);

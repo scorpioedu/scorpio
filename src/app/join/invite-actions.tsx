@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { confettiOnArrival } from "@/lib/confetti";
 import Link from "next/link";
 import { doc, getDoc } from "firebase/firestore";
 import { useAuth } from "@/contexts/auth-context";
@@ -81,6 +82,7 @@ export function InviteActions({
       );
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not join. Try again.");
+      if (studentInvite && action === "join") confettiOnArrival();
       window.location.assign(destination);
     } catch (error) {
       setError(error instanceof Error ? error.message : "Could not join. Try again.");

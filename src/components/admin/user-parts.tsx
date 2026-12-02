@@ -1,9 +1,8 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
 import { ago } from "@/lib/admin/format";
 import type { DirectoryRole, DirectoryUser, RoleFilter } from "@/lib/admin/directory";
-import { Button } from "@/components/ui/button";
+import { RefreshButton as AnimatedRefreshButton } from "@/components/ui/refresh-button";
 import { cn } from "@/lib/utils";
 
 const HOUR = 60 * 60 * 1000;
@@ -172,13 +171,17 @@ export function RoleTabs({
   return <Segmented label="Role" value={value} options={options} onChange={onChange} />;
 }
 
-export function RefreshButton({ loading, onClick }: { loading: boolean; onClick: () => void }) {
-  return (
-    <Button variant="outline" size="sm" onClick={onClick} disabled={loading}>
-      <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-      Refresh
-    </Button>
-  );
+/** The admin pages' Refresh, which says Updated once a refresh it started has worked. */
+export function RefreshButton({
+  loading,
+  failed,
+  onClick,
+}: {
+  loading: boolean;
+  failed?: boolean;
+  onClick: () => void;
+}) {
+  return <AnimatedRefreshButton loading={loading} failed={failed} onClick={onClick} />;
 }
 
 export function LoadError({ error, onRetry }: { error: string | null; onRetry: () => void }) {
