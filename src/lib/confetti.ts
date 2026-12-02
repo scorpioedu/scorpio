@@ -22,10 +22,12 @@ const reduced = () =>
 
 /**
  * One burst of confetti: from the middle of `from` (the button that was pressed) when it is on
- * screen, otherwise from both bottom corners. Nothing happens with reduced motion.
+ * screen, otherwise from both bottom corners. Nothing happens with reduced motion. Returns a
+ * function that clears it early.
  */
-export function confetti(from?: Element | null) {
-  if (typeof document === "undefined" || reduced()) return;
+export function confetti(from?: Element | null): () => void {
+  const none = () => {};
+  if (typeof document === "undefined" || reduced()) return none;
   const width = window.innerWidth;
   const height = window.innerHeight;
   const canvas = document.createElement("canvas");
@@ -33,7 +35,7 @@ export function confetti(from?: Element | null) {
   canvas.style.cssText =
     "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:300";
   const ctx = canvas.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return none;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = width * dpr;
   canvas.height = height * dpr;
@@ -68,6 +70,7 @@ export function confetti(from?: Element | null) {
   }
 
   let frame = 0;
+  let raf = 0;
   const tick = () => {
     frame++;
     ctx.clearRect(0, 0, width, height);
@@ -86,10 +89,14 @@ export function confetti(from?: Element | null) {
       ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
       ctx.restore();
     }
-    if (frame < FRAMES) requestAnimationFrame(tick);
+    if (frame < FRAMES) raf = requestAnimationFrame(tick);
     else canvas.remove();
   };
-  requestAnimationFrame(tick);
+  raf = requestAnimationFrame(tick);
+  return () => {
+    cancelAnimationFrame(raf);
+    canvas.remove();
+  };
 }
 
 /** Confetti the first time `key` happens on this device; later calls do nothing. */
@@ -101,7 +108,7 @@ export function celebrateOnce(key: string, from?: Element | null) {
   } catch {
     // Storage blocked: celebrate anyway; at worst it happens again on another first.
   }
-  confetti(from);
+  void confetti(from);
 }
 
 /** The element the person just pressed, to start a burst from. Read it before any await. */
@@ -127,5 +134,5 @@ export function playArrivalConfetti() {
   } catch {
     return;
   }
-  setTimeout(() => confetti(), 600);
+  setTimeout(() => void confetti(), 600);
 }

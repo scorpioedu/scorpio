@@ -150,17 +150,18 @@ export function TeacherInviteCodes() {
   return (
     <Card className="border-border/60 shadow-none">
       <CardHeader>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-5 w-5 text-primary" />
-            <div>
+        {/* Wraps on a phone, so the title keeps its width instead of the buttons squeezing it. */}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 basis-64 items-start gap-2">
+            <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <div className="min-w-0">
               <CardTitle className="text-lg">Teacher Invite Codes</CardTitle>
               <CardDescription className="mt-0.5">
                 Generate single-use codes to give teachers access. Each code expires in 30 days.
               </CardDescription>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <RefreshButton loading={loading} failed={!!error} onClick={() => void fetchCodes()} />
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>

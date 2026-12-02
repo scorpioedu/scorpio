@@ -356,7 +356,9 @@ function DaysOffCard({
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const saved = useSavedFlash(busy, dirty);
+  // Reset also saves; only a save from the Save button may make that button say Saved.
+  const [resetting, setResetting] = useState(false);
+  const saved = useSavedFlash(busy && !resetting, dirty);
 
   function change(next: DayOff[]) {
     setList(next);
@@ -374,6 +376,7 @@ function DaysOffCard({
   }
 
   async function save(daysOff: DayOff[] | null) {
+    setResetting(daysOff === null);
     setBusy(true);
     setError("");
     try {

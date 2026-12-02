@@ -162,7 +162,11 @@ export function useSetActions({
       void rememberCount(todo[0]?.count);
       if (todo.length && user)
         celebrateFirst("assignments", user.uid, `first-assignment:${user.uid}`, {
-          justMade: todo.length,
+          // Restored archived copies already existed, so only fresh copies count as new.
+          justMade: todo.filter((item) => {
+            const copy = archived.get(item.key);
+            return !(copy && restoresArchived(item, copy));
+          }).length,
         });
       toast.success(
         todo.length ? `${target.label} assigned to ${selected.name}.` : "Nothing new to assign.",

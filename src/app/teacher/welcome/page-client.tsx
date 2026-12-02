@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { celebrateOnce, pressed } from "@/lib/confetti";
+import { pressed } from "@/lib/confetti";
 import { celebrateFirst } from "@/lib/first-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -234,7 +234,7 @@ export default function WelcomeClient() {
         const body = await res.json().catch(() => ({}));
         if (res.ok) {
           setCourse({ id: body.id, name, code });
-          celebrateOnce(`first-class:${user.uid}`, from);
+          celebrateFirst("courses", user.uid, `first-class:${user.uid}`, { from });
           return;
         }
         if (body.error !== "Class code already exists")

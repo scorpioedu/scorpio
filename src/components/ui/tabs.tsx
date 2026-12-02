@@ -51,16 +51,24 @@ function Tabs({
   );
 }
 
-function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
+function TabsList({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.List>) {
   return (
-    <TabsPrimitive.List
-      data-slot="tabs-list"
-      className={cn(
-        "bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-xl p-[3px]",
-        className,
-      )}
-      {...props}
-    />
+    <TabsPrimitive.List data-slot="tabs-list" asChild {...props}>
+      {/* layoutScroll: a strip that scrolls sideways still glides the indicator from the right place. */}
+      <motion.div
+        layoutScroll
+        className={cn(
+          "bg-muted text-muted-foreground inline-flex h-9 w-fit items-center justify-center rounded-xl p-[3px]",
+          className,
+        )}
+      >
+        {children}
+      </motion.div>
+    </TabsPrimitive.List>
   );
 }
 

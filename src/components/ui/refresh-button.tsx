@@ -74,6 +74,14 @@ export function RefreshButton({
     }
   }
 
+  // A press that started no load (the page had nothing to load yet) is forgotten, so a later load
+  // the page starts by itself never ends in "Updated".
+  React.useEffect(() => {
+    if (!asked || phase !== "idle") return;
+    const id = setTimeout(() => setAsked(false), 1000);
+    return () => clearTimeout(id);
+  }, [asked, phase]);
+
   React.useEffect(() => {
     if (phase === "refreshing" && !reduce) {
       let cancelled = false;
