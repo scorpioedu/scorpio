@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { saveState, StatefulButton, useSavedFlash } from "@/components/ui/stateful-button";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -65,7 +66,7 @@ interface Notebook {
 }
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import TurndownService from "turndown";
 import Showdown from "showdown";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -296,6 +297,8 @@ export default function NotebookPage() {
 
     return () => unsubscribe();
   }, [activeNotebookId, user]);
+
+  const saved = useSavedFlash(isSaving, hasUnsavedChanges);
 
   const saveNotebook = useCallback(async () => {
     if (!user || !activeNotebookId || !hasUnsavedChanges) return;
@@ -629,9 +632,16 @@ export default function NotebookPage() {
               Raise help
             </Button>
           )}
-          <Button size="sm" onClick={saveNotebook} disabled={!hasUnsavedChanges || isSaving}>
-            <ClickIcon icon={AnimatedSave} /> {isSaving ? "Saving…" : "Save"}
-          </Button>
+          <StatefulButton
+            size="sm"
+            onClick={saveNotebook}
+            disabled={!hasUnsavedChanges || isSaving}
+            state={saveState(isSaving, saved)}
+            loadingText="Saving…"
+            icon={<ClickIcon icon={AnimatedSave} className="size-4" />}
+          >
+            Save
+          </StatefulButton>
         </div>
       </div>
 

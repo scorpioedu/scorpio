@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
+import { confetti } from "@/lib/confetti";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
@@ -21,90 +22,10 @@ const COPY: Record<Kind, { eyebrow: string; title: string; body: string }> = {
   },
 };
 
-const COLORS = ["#7c3aed", "#a78bfa", "#c4b5fd", "#8b5cf6", "#ddd6fe", "#6d28d9"];
-
-type Piece = {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  w: number;
-  h: number;
-  rot: number;
-  vr: number;
-  color: string;
-};
-
+/** One burst while the dialog opens. */
 function Confetti() {
-  const ref = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = ref.current;
-    if (!canvas || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const dpr = window.devicePixelRatio || 1;
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    canvas.width = width * dpr;
-    canvas.height = height * dpr;
-    ctx.scale(dpr, dpr);
-
-    const pieces: Piece[] = [];
-    const burst = (originX: number, dir: number) => {
-      for (let i = 0; i < 70; i++) {
-        const angle = -Math.PI / 2 + dir * (0.15 + Math.random() * 0.7);
-        const speed = 9 + Math.random() * 10;
-        pieces.push({
-          x: originX,
-          y: height * 0.85,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          w: 5 + Math.random() * 5,
-          h: 3 + Math.random() * 4,
-          rot: Math.random() * Math.PI,
-          vr: (Math.random() - 0.5) * 0.4,
-          color: COLORS[Math.floor(Math.random() * COLORS.length)],
-        });
-      }
-    };
-    burst(width * 0.1, 1);
-    burst(width * 0.9, -1);
-
-    let frame = 0;
-    let raf = 0;
-    const tick = () => {
-      frame++;
-      ctx.clearRect(0, 0, width, height);
-      for (const p of pieces) {
-        p.vy += 0.28;
-        p.vx *= 0.99;
-        p.vy *= 0.99;
-        p.x += p.vx;
-        p.y += p.vy;
-        p.rot += p.vr;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.globalAlpha = Math.max(0, Math.min(1, 1 - (frame - 120) / 60));
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-        ctx.restore();
-      }
-      if (frame < 180) raf = requestAnimationFrame(tick);
-      else ctx.clearRect(0, 0, width, height);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  return (
-    <canvas
-      ref={ref}
-      aria-hidden
-      className="pointer-events-none fixed inset-0 z-[60] h-full w-full"
-    />
-  );
+  useEffect(() => confetti(), []);
+  return null;
 }
 
 export function InviteCelebration({ kind, code }: { kind: Kind; code: string }) {

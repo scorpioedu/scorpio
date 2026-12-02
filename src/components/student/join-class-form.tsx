@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { confetti, pressed } from "@/lib/confetti";
+import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
-import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 
 /**
@@ -20,6 +21,7 @@ export function JoinClassForm({ onJoined }: { onJoined?: () => void }) {
     if (!code.trim()) return;
     setJoining(true);
     setError("");
+    const from = pressed();
     try {
       const response = await authenticatedFetch("/api/student/enrollment", {
         method: "POST",
@@ -32,6 +34,7 @@ export function JoinClassForm({ onJoined }: { onJoined?: () => void }) {
       }
       setCode("");
       toast.success("You’re in. Your class is loading.");
+      confetti(from);
       onJoined?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not join. Try again.");
@@ -58,9 +61,14 @@ export function JoinClassForm({ onJoined }: { onJoined?: () => void }) {
           autoCapitalize="characters"
           autoComplete="off"
         />
-        <Button type="submit" disabled={joining || !code.trim()}>
-          {joining ? "Joining…" : "Join class"}
-        </Button>
+        <StatefulButton
+          type="submit"
+          disabled={joining || !code.trim()}
+          state={busyState(joining)}
+          loadingText="Joining…"
+        >
+          Join class
+        </StatefulButton>
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">

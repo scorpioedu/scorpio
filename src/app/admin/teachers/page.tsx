@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { ago } from "@/lib/admin/format";
 import { AdminHeader, StatTile } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -170,12 +172,7 @@ export default function AdminTeachersPage() {
       <AdminHeader
         title="Teachers"
         description="Everyone teaching on Scorpio, their network and plan, and when they were last in the app."
-        actions={
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-            Refresh
-          </Button>
-        }
+        actions={<RefreshButton loading={loading} failed={!!error} onClick={() => void load()} />}
       />
 
       {error && (
@@ -278,11 +275,7 @@ export default function AdminTeachersPage() {
           <h2 className="text-sm font-medium">All teachers</h2>
           <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={pilotsOnly}
-                onChange={(e) => setPilotsOnly(e.target.checked)}
-              />
+              <Checkbox checked={pilotsOnly} onCheckedChange={(on) => setPilotsOnly(on === true)} />
               Pilots only
             </label>
             <div className="relative w-full sm:w-64">

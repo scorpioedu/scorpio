@@ -10,7 +10,7 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { ArchiveIcon as AnimatedArchive } from "@animateicons/react/lucide/archive-icon";
 import { CirclePlusIcon as AnimatedCirclePlus } from "@animateicons/react/lucide/circle-plus-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
 import { ALL_CLASSES, useSelectedClass } from "@/contexts/selected-class-context";
@@ -252,6 +252,7 @@ export default function AssignmentsPage() {
   }
 
   const allChecked = visible.length > 0 && visible.every((r) => selected.has(r.id));
+  const someChecked = visible.some((r) => selected.has(r.id));
 
   return (
     <div className="space-y-6">
@@ -317,45 +318,6 @@ export default function AssignmentsPage() {
           )}
         </CardHeader>
 
-        {selectedRows.length > 0 && (
-          <div
-            role="region"
-            aria-label="Selected assignments"
-            className="flex flex-wrap items-center gap-3 border-t bg-primary/5 px-4 py-2.5 text-sm sm:px-5"
-          >
-            <span className="font-medium">{selectedRows.length} selected</span>
-            <span className="text-muted-foreground">Move due dates</span>
-            <Select value={shiftBy} onValueChange={setShiftBy}>
-              <SelectTrigger size="sm" aria-label="Move by" className="w-40">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {[-7, -3, -2, -1, 1, 2, 3, 7].map((n) => (
-                  <SelectItem key={n} value={String(n)}>
-                    {Math.abs(n)} day{Math.abs(n) === 1 ? "" : "s"} {n > 0 ? "later" : "earlier"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button size="sm" variant="outline" onClick={shiftSelected}>
-              Move
-            </Button>
-            {status !== "archived" && (
-              <Button size="sm" variant="ghost" onClick={archiveSelected}>
-                <ClickIcon icon={AnimatedArchive} /> Archive
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="ghost"
-              className="ml-auto"
-              onClick={() => setSelected(new Set())}
-            >
-              <ClickIcon icon={AnimatedX} /> Clear
-            </Button>
-          </div>
-        )}
-
         <CardContent className="border-t p-0">
           {!rows || visible.length === 0 ? (
             <div role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">
@@ -374,7 +336,7 @@ export default function AssignmentsPage() {
                   <TableHead className="w-10 pl-4 sm:pl-5">
                     <Checkbox
                       aria-label="Select all"
-                      checked={allChecked}
+                      checked={allChecked || (someChecked ? "indeterminate" : false)}
                       onCheckedChange={(on) =>
                         setSelected(on === true ? new Set(visible.map((r) => r.id)) : new Set())
                       }
@@ -474,6 +436,46 @@ export default function AssignmentsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Below the table and pinned, so selecting a row never moves the rows. */}
+      {selectedRows.length > 0 && (
+        <div
+          role="region"
+          aria-label="Selected assignments"
+          className="sticky bottom-20 z-30 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card/95 px-4 py-2.5 text-sm shadow-lg backdrop-blur sm:px-5"
+        >
+          <span className="font-medium">{selectedRows.length} selected</span>
+          <span className="text-muted-foreground">Move due dates</span>
+          <Select value={shiftBy} onValueChange={setShiftBy}>
+            <SelectTrigger size="sm" aria-label="Move by" className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[-7, -3, -2, -1, 1, 2, 3, 7].map((n) => (
+                <SelectItem key={n} value={String(n)}>
+                  {Math.abs(n)} day{Math.abs(n) === 1 ? "" : "s"} {n > 0 ? "later" : "earlier"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button size="sm" variant="outline" onClick={shiftSelected}>
+            Move
+          </Button>
+          {status !== "archived" && (
+            <Button size="sm" variant="ghost" onClick={archiveSelected}>
+              <ClickIcon icon={AnimatedArchive} /> Archive
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto"
+            onClick={() => setSelected(new Set())}
+          >
+            <ClickIcon icon={AnimatedX} /> Clear
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

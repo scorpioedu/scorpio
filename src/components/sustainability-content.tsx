@@ -1,10 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { ClickIcon } from "@/components/ui/click-icon";
-import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
-import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Slider } from "@/components/ui/slider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -13,7 +10,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { toast } from "sonner";
 import { DocHeader, DocSection, DocList } from "@/components/docs-prose";
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
@@ -67,8 +63,6 @@ export default function SustainabilityContent() {
   const [teacherStudentCount, setTeacherStudentCount] = useState<number>(60);
   const [teacherAssignmentsPerSemester, setTeacherAssignmentsPerSemester] = useState<number>(16);
 
-  const [copiedDisclosure, setCopiedDisclosure] = useState(false);
-
   // Student metrics calculations (Accurate empirical data based on Gemini 3.8 Flash on Google TPUs)
   // Avg Scorpio Socratic hint: ~0.20 Wh = 720 Joules of energy (approx 60-80 output tokens)
   // Traditional 1 sheet of 20lb paper: ~16 Wh of manufacturing energy, ~10 L of water (EPN data)
@@ -118,13 +112,6 @@ Scorpio runs its model on Google Cloud TPUs and keeps hints short to limit the a
 For a class of ${teacherStudentCount} students, moving ${teacherAssignmentsPerSemester} three-page assignments online could save ${teacherMetrics.sheetsSaved} sheets per semester. The calculator estimates that this could save about ${teacherMetrics.waterSavedGallons} gallons of water used in paper manufacturing.
 
 Scorpio prioritizes reducing energy and paper use. We plan to support long-term carbon removal once we are consistently profitable.`;
-
-  const copyDisclosure = () => {
-    navigator.clipboard.writeText(districtDisclosureText);
-    setCopiedDisclosure(true);
-    toast.success("Environmental disclosure copied to clipboard!");
-    setTimeout(() => setCopiedDisclosure(false), 2500);
-  };
 
   return (
     <article className="w-full pb-20">
@@ -278,17 +265,17 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
         <p>
           Change the sliders to estimate the energy used by hints or the paper a class could save.
         </p>
-        <Tabs defaultValue="student" className="pt-2">
+        <Tabs defaultValue="student" variant="underline" className="pt-2">
           <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-b border-border/60 bg-transparent p-0">
             <TabsTrigger
               value="student"
-              className="flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 pb-2 pt-0 shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              className="flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 pb-2 pt-0 shadow-none"
             >
               Student
             </TabsTrigger>
             <TabsTrigger
               value="teacher"
-              className="flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 pb-2 pt-0 shadow-none data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+              className="flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 pb-2 pt-0 shadow-none"
             >
               Teacher
             </TabsTrigger>
@@ -377,22 +364,12 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
                     Copy a summary of the estimates for your syllabus or district review.
                   </p>
                 </div>
-                <Button
+                <CopyButton
+                  text={districtDisclosureText}
                   variant="outline"
                   size="sm"
-                  onClick={copyDisclosure}
                   className="shrink-0 gap-2"
-                >
-                  {copiedDisclosure ? (
-                    <>
-                      <ClickIcon icon={AnimatedCheck} className="h-4 w-4" /> Copied
-                    </>
-                  ) : (
-                    <>
-                      <ClickIcon icon={AnimatedCopy} className="h-4 w-4" /> Copy
-                    </>
-                  )}
-                </Button>
+                />
               </div>
               <pre className="overflow-x-auto whitespace-pre-wrap rounded-md border border-border/60 bg-muted/30 p-4 font-mono text-xs leading-relaxed text-muted-foreground">
                 {districtDisclosureText}

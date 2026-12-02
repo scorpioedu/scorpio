@@ -4,7 +4,7 @@
 // arrows / keyboard), tick Skip, then save. Sets never leave their unit. After saving, assigned sets
 // can be re-dated so their due dates follow the new order.
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowDownIcon as AnimatedArrowDown } from "@animateicons/react/lucide/arrow-down-icon";
 import { ArrowUpIcon as AnimatedArrowUp } from "@animateicons/react/lucide/arrow-up-icon";
@@ -268,7 +268,7 @@ export function PlanEditor({
                 <Sortable key={unit} id={`u-${unit}`}>
                   {(handle) => (
                     <div className="rounded-xl border border-border bg-card">
-                      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/40 px-3 py-2">
+                      <div className="flex items-center justify-between gap-2 rounded-t-xl border-b border-border bg-muted/40 px-3 py-2">
                         <span className="flex min-w-0 items-center gap-1.5">
                           <Handle label={`Drag unit ${unit}`} {...handle} />
                           <span className="min-w-0 break-words text-sm font-semibold">
@@ -307,7 +307,9 @@ export function PlanEditor({
                         onDragEnd={onSetDrag(keys)}
                       >
                         <SortableContext items={keys} strategy={verticalListSortingStrategy}>
-                          <ul className="divide-y divide-border text-sm">
+                          {/* The last row rounds off with the card, without clipping rows dragged
+                              past its edge. */}
+                          <ul className="divide-y divide-border text-sm [&>li:last-child>div]:rounded-b-xl">
                             {keys.map((key, si) => {
                               const skipped = plan.skipped.includes(key);
                               const due = assigned.find((a) => a.key === key)?.due;

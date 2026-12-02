@@ -532,6 +532,62 @@
   }
 }
 
+/* Floating panels (popover, select) open from the corner nearest their trigger and fold back into
+   it: the clip moves, so text and borders keep their size. The end of the clip reaches past the box
+   so it never cuts the shadow. Motion from beui.dev/components/motion/popover/morph. */
+.reveal-surface {
+  --reveal-from: inset(0 46% 92% 46% round 16px);
+  --reveal-to: inset(-24px -24px -24px -24px round 24px);
+}
+.reveal-surface[data-side="bottom"][data-align="start"] { --reveal-from: inset(0 92% 92% 0 round 16px); }
+.reveal-surface[data-side="bottom"][data-align="end"] { --reveal-from: inset(0 0 92% 92% round 16px); }
+.reveal-surface[data-side="top"] { --reveal-from: inset(92% 46% 0 46% round 16px); }
+.reveal-surface[data-side="top"][data-align="start"] { --reveal-from: inset(92% 92% 0 0 round 16px); }
+.reveal-surface[data-side="top"][data-align="end"] { --reveal-from: inset(92% 0 0 92% round 16px); }
+.reveal-surface[data-side="right"] { --reveal-from: inset(46% 92% 46% 0 round 16px); }
+.reveal-surface[data-side="left"] { --reveal-from: inset(46% 0 46% 92% round 16px); }
+.reveal-surface[data-state="open"] {
+  animation: reveal-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal-surface[data-state="closed"] {
+  animation: reveal-out 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  pointer-events: none;
+}
+@keyframes reveal-in {
+  from { clip-path: var(--reveal-from); opacity: 0; }
+  15% { opacity: 1; }
+  to { clip-path: var(--reveal-to); }
+}
+@keyframes reveal-out {
+  from { clip-path: var(--reveal-to); }
+  85% { opacity: 1; }
+  to { clip-path: var(--reveal-from); opacity: 0; }
+}
+
+/* Options drop in one after another. Past the eighth they share a delay, so a long list is quick. */
+.reveal-item {
+  animation: reveal-item 200ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: 230ms;
+}
+.reveal-item:nth-of-type(1) { animation-delay: 20ms; }
+.reveal-item:nth-of-type(2) { animation-delay: 50ms; }
+.reveal-item:nth-of-type(3) { animation-delay: 80ms; }
+.reveal-item:nth-of-type(4) { animation-delay: 110ms; }
+.reveal-item:nth-of-type(5) { animation-delay: 140ms; }
+.reveal-item:nth-of-type(6) { animation-delay: 170ms; }
+.reveal-item:nth-of-type(7) { animation-delay: 200ms; }
+/* Opened with a key: the options are there at once. */
+[data-opened-by="key"] .reveal-item { animation: none; }
+@keyframes reveal-item {
+  from { opacity: 0; transform: translateY(-6px); filter: blur(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-surface { --reveal-from: none; --reveal-to: none; }
+  .reveal-surface[data-state] { animation-duration: 120ms; }
+  .reveal-item { animation: none; }
+}
+
 /* Theme transition */
 html {
   transition: background-color 0.2s ease, color 0.2s ease;

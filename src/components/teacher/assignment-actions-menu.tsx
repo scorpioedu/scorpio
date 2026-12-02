@@ -11,7 +11,7 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { EllipsisIcon as AnimatedEllipsis } from "@animateicons/react/lucide/ellipsis-icon";
 import { ExternalLinkIcon as AnimatedExternalLink } from "@animateicons/react/lucide/external-link-icon";
 import { PencilIcon as AnimatedPencil } from "@animateicons/react/lucide/pencil-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";

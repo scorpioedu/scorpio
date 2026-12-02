@@ -39,7 +39,6 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
 import { ArrowUpRightIcon as AnimatedArrowUpRight } from "@animateicons/react/lucide/arrow-up-right-icon";
 import { ChartColumnIcon as AnimatedChartColumn } from "@animateicons/react/lucide/chart-column-icon";
-import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
 import { CircleQuestionMarkIcon as AnimatedCircleQuestionMark } from "@animateicons/react/lucide/circle-question-mark-icon";
 import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { CreditCardIcon as AnimatedCreditCard } from "@animateicons/react/lucide/credit-card-icon";
@@ -63,9 +62,11 @@ import { UserPlusIcon as AnimatedUserPlus } from "@animateicons/react/lucide/use
 import { UsersIcon as AnimatedUsers } from "@animateicons/react/lucide/users-icon";
 import { BlockMath } from "react-katex";
 import "katex/dist/katex.min.css";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CopyLabel } from "@/components/ui/copy-button";
+import { useCopy } from "@/hooks/use-copy";
 import {
   Card,
   CardContent,
@@ -155,8 +156,9 @@ export function NetworkPage({
   const [addTeacherOpen, setAddTeacherOpen] = useState(false);
   const [newTeacherName, setNewTeacherName] = useState("");
   const [newTeacherEmail, setNewTeacherEmail] = useState("");
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [copiedId, setCopiedId] = useState(false);
+  const { copiedId: copiedWhat, copy } = useCopy();
+  const copiedLink = copiedWhat === "link";
+  const copiedId = copiedWhat === "id";
 
   // Quotas & Numerical Controls state
   const [spentDollars] = useState(4.28);
@@ -191,23 +193,8 @@ export function NetworkPage({
     budgetCapDollars > 0 ? Math.min((spentDollars / budgetCapDollars) * 100, 100) : 0;
   const budgetRemaining = Math.max(budgetCapDollars - spentDollars, 0);
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard?.writeText(inviteUrl);
-    } catch {}
-    setCopiedLink(true);
-    toast.success("Invite link copied.");
-    setTimeout(() => setCopiedLink(false), 2500);
-  };
-
-  const copyId = async () => {
-    try {
-      await navigator.clipboard?.writeText(orgId);
-    } catch {}
-    setCopiedId(true);
-    toast.success("Department ID copied.");
-    setTimeout(() => setCopiedId(false), 2500);
-  };
+  const copyLink = () => void copy(inviteUrl, "link");
+  const copyId = () => void copy(orgId, "id");
 
   const getTypeIcon = (type: string) => {
     switch (type) {
@@ -591,14 +578,7 @@ export function NetworkPage({
                         aria-label="Copy invite link"
                         onClick={copyLink}
                       >
-                        {copiedLink ? (
-                          <ClickIcon
-                            icon={AnimatedCheck}
-                            className="h-3.5 w-3.5 text-emerald-500"
-                          />
-                        ) : (
-                          <ClickIcon icon={AnimatedCopy} className="h-3.5 w-3.5" />
-                        )}
+                        <CopyLabel copied={copiedLink} iconOnly iconClassName="size-3.5" />
                       </Button>
                     </div>
                     <div className="flex gap-2">
@@ -606,12 +586,12 @@ export function NetworkPage({
                         className="flex-1 h-9 text-xs font-bold cursor-pointer gap-2"
                         onClick={copyLink}
                       >
-                        {copiedLink ? (
-                          <ClickIcon icon={AnimatedCheck} className="h-3.5 w-3.5" />
-                        ) : (
-                          <ClickIcon icon={AnimatedCopy} className="h-3.5 w-3.5" />
-                        )}
-                        {copiedLink ? "Copied!" : "Copy Link"}
+                        <CopyLabel
+                          copied={copiedLink}
+                          label="Copy Link"
+                          copiedLabel="Copied!"
+                          iconClassName="size-3.5"
+                        />
                       </Button>
                       <Button
                         variant="outline"
@@ -1631,11 +1611,7 @@ export function NetworkPage({
                     className="h-7 w-7 shrink-0 cursor-pointer"
                     onClick={copyLink}
                   >
-                    {copiedLink ? (
-                      <ClickIcon icon={AnimatedCheck} className="h-3.5 w-3.5 text-emerald-500" />
-                    ) : (
-                      <ClickIcon icon={AnimatedCopy} className="h-3.5 w-3.5" />
-                    )}
+                    <CopyLabel copied={copiedLink} iconOnly iconClassName="size-3.5" />
                   </Button>
                 </div>
               </div>
@@ -1652,11 +1628,7 @@ export function NetworkPage({
                     className="h-7 w-7 shrink-0 cursor-pointer"
                     onClick={copyId}
                   >
-                    {copiedId ? (
-                      <ClickIcon icon={AnimatedCheck} className="h-3.5 w-3.5 text-emerald-500" />
-                    ) : (
-                      <ClickIcon icon={AnimatedCopy} className="h-3.5 w-3.5" />
-                    )}
+                    <CopyLabel copied={copiedId} iconOnly iconClassName="size-3.5" />
                   </Button>
                 </div>
               </div>

@@ -4,6 +4,10 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
+import { CopyButton } from "@/components/ui/copy-button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -26,8 +30,6 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RefreshCw, Check, KeyRound, User, Clock, Tag } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
-import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { PlusIcon as AnimatedPlus } from "@animateicons/react/lucide/plus-icon";
 import { ShieldXIcon as AnimatedShieldX } from "@animateicons/react/lucide/shield-x-icon";
 import { motion, AnimatePresence } from "framer-motion";
@@ -53,7 +55,6 @@ export function TeacherInviteCodes() {
   const [label, setLabel] = useState("");
   const [pilot, setPilot] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastGenerated, setLastGenerated] = useState<string | null>(null);
 
@@ -129,12 +130,6 @@ export function TeacherInviteCodes() {
     }
   };
 
-  const copyToClipboard = (code: string) => {
-    navigator.clipboard.writeText(code);
-    setCopiedCode(code);
-    setTimeout(() => setCopiedCode(null), 2000);
-  };
-
   const formatDate = (iso: string | null) => {
     if (!iso) return "—";
     return new Date(iso).toLocaleDateString("en-US", {
@@ -155,27 +150,19 @@ export function TeacherInviteCodes() {
   return (
     <Card className="border-border/60 shadow-none">
       <CardHeader>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-5 w-5 text-primary" />
-            <div>
+        {/* Wraps on a phone, so the title keeps its width instead of the buttons squeezing it. */}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-1 basis-64 items-start gap-2">
+            <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+            <div className="min-w-0">
               <CardTitle className="text-lg">Teacher Invite Codes</CardTitle>
               <CardDescription className="mt-0.5">
                 Generate single-use codes to give teachers access. Each code expires in 30 days.
               </CardDescription>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchCodes}
-              disabled={loading}
-              className="gap-1.5"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-              Refresh
-            </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <RefreshButton loading={loading} failed={!!error} onClick={() => void fetchCodes()} />
             <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
               <DialogTrigger asChild>
                 <Button size="sm" className="gap-1.5">
@@ -203,11 +190,10 @@ export function TeacherInviteCodes() {
                     />
                   </div>
                   <label className="flex items-start gap-2 text-sm">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       className="mt-0.5"
                       checked={pilot}
-                      onChange={(e) => setPilot(e.target.checked)}
+                      onCheckedChange={(on) => setPilot(on === true)}
                     />
                     <span>
                       Pilot code
@@ -229,9 +215,14 @@ export function TeacherInviteCodes() {
                     >
                       Cancel
                     </Button>
-                    <Button onClick={handleGenerate} disabled={generating}>
-                      {generating ? "Generating…" : "Generate Code"}
-                    </Button>
+                    <StatefulButton
+                      onClick={handleGenerate}
+                      disabled={generating}
+                      state={busyState(generating)}
+                      loadingText="Generating…"
+                    >
+                      Generate Code
+                    </StatefulButton>
                   </div>
                 </div>
               </DialogContent>
@@ -261,22 +252,13 @@ export function TeacherInviteCodes() {
                 <span className="font-medium text-primary">New code generated:</span>
                 <code className="font-mono font-bold tracking-widest">{lastGenerated}</code>
               </div>
-              <Button
+              <CopyButton
+                text={lastGenerated}
+                iconClassName="size-3"
                 variant="ghost"
                 size="sm"
                 className="gap-1.5 h-7 text-xs"
-                onClick={() => copyToClipboard(lastGenerated)}
-              >
-                {copiedCode === lastGenerated ? (
-                  <>
-                    <ClickIcon icon={AnimatedCheck} className="h-3 w-3" /> Copied
-                  </>
-                ) : (
-                  <>
-                    <ClickIcon icon={AnimatedCopy} className="h-3 w-3" /> Copy
-                  </>
-                )}
-              </Button>
+              />
             </motion.div>
           )}
         </AnimatePresence>
@@ -350,21 +332,15 @@ export function TeacherInviteCodes() {
                         <div className="flex items-center justify-end gap-1">
                           <Tooltip>
                             <TooltipTrigger asChild>
-                              <Button
+                              <CopyButton
+                                text={c.code}
+                                label="Copy code"
+                                iconOnly
+                                iconClassName="size-3.5"
                                 variant="ghost"
                                 size="sm"
                                 className="h-7 w-7 p-0"
-                                onClick={() => copyToClipboard(c.code)}
-                              >
-                                {copiedCode === c.code ? (
-                                  <ClickIcon
-                                    icon={AnimatedCheck}
-                                    className="h-3.5 w-3.5 text-green-500"
-                                  />
-                                ) : (
-                                  <ClickIcon icon={AnimatedCopy} className="h-3.5 w-3.5" />
-                                )}
-                              </Button>
+                              />
                             </TooltipTrigger>
                             <TooltipContent>Copy code</TooltipContent>
                           </Tooltip>

@@ -3,13 +3,12 @@
 import { useState, useEffect } from "react";
 import { Search, PackageOpen } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
-import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { LayoutGridIcon as AnimatedLayoutGrid } from "@animateicons/react/lucide/layout-grid-icon";
 import { ListIcon as AnimatedList } from "@animateicons/react/lucide/list-icon";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { WorkspaceHeader } from "@/components/ui/workspace";
 import {
@@ -23,7 +22,6 @@ import { useAuth } from "@/contexts/auth-context";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { Latex } from "@/components/latex";
-import { toast } from "sonner";
 
 interface Formula {
   id: string;
@@ -287,7 +285,6 @@ export default function Vault() {
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchCourse() {
@@ -303,13 +300,6 @@ export default function Vault() {
     }
     fetchCourse();
   }, [profile?.courseId]);
-
-  const handleCopy = (formula: Formula) => {
-    navigator.clipboard.writeText(formula.formula || formula.latex);
-    setCopiedId(formula.id);
-    toast.success(`${formula.name} copied to clipboard!`);
-    setTimeout(() => setCopiedId(null), 2000);
-  };
 
   const allFormulas = [...FORMULAS, ...customFormulas];
 
@@ -410,20 +400,14 @@ export default function Vault() {
                   <div className="min-w-0 flex-1 overflow-x-auto py-3 text-center">
                     <Latex math={formula.latex} />
                   </div>
-                  <Button
+                  <CopyButton
+                    text={formula.formula || formula.latex}
+                    label={`Copy ${formula.name}`}
+                    copiedLabel={`Copied ${formula.name}`}
+                    iconOnly
                     variant="ghost"
                     size="icon-sm"
-                    onClick={() => handleCopy(formula)}
-                    aria-label={
-                      copiedId === formula.id ? `Copied ${formula.name}` : `Copy ${formula.name}`
-                    }
-                  >
-                    {copiedId === formula.id ? (
-                      <ClickIcon icon={AnimatedCheck} />
-                    ) : (
-                      <ClickIcon icon={AnimatedCopy} />
-                    )}
-                  </Button>
+                  />
                 </div>
                 <div className="space-y-1">
                   {formula.variables &&
@@ -460,20 +444,14 @@ export default function Vault() {
               <Badge variant="outline" className="capitalize">
                 {formula.category}
               </Badge>
-              <Button
+              <CopyButton
+                text={formula.formula || formula.latex}
+                label={`Copy ${formula.name}`}
+                copiedLabel={`Copied ${formula.name}`}
+                iconOnly
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => handleCopy(formula)}
-                aria-label={
-                  copiedId === formula.id ? `Copied ${formula.name}` : `Copy ${formula.name}`
-                }
-              >
-                {copiedId === formula.id ? (
-                  <ClickIcon icon={AnimatedCheck} />
-                ) : (
-                  <ClickIcon icon={AnimatedCopy} />
-                )}
-              </Button>
+              />
             </li>
           ))}
         </ul>

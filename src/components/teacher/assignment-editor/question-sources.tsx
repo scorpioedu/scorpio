@@ -6,10 +6,11 @@ import { Loader2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { FileDownIcon as AnimatedFileDown } from "@animateicons/react/lucide/file-down-icon";
 import { SparklesIcon as AnimatedSparkles } from "@animateicons/react/lucide/sparkles-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { parseQuestionsManually } from "@/lib/assignment-parser";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -256,14 +257,15 @@ export function QuestionSources({
             </div>
           </div>
           <DialogFooter>
-            <Button
+            <StatefulButton
               onClick={handleAiGenerate}
-              disabled={aiLoading || !aiTopic}
+              disabled={!aiTopic}
+              state={busyState(aiLoading)}
+              loadingText="Generating…"
               className="w-full sm:w-auto"
             >
-              {aiLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Generate Questions
-            </Button>
+            </StatefulButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { pressed } from "@/lib/confetti";
+import { celebrateFirst } from "@/lib/first-time";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Link2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { PresentationIcon as AnimatedPresentation } from "@animateicons/react/lucide/presentation-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useAuth } from "@/contexts/auth-context";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { updateUserProfile } from "@/lib/firebase";
@@ -40,6 +41,8 @@ import {
 import { TeacherPageHeader } from "@/components/teacher/workspace";
 import { SpacingSelect } from "@/components/teacher/spacing-select";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -218,6 +221,7 @@ export default function WelcomeClient() {
     if (!user || !className.trim()) return;
     setClassError("");
     setCreating(true);
+    const from = pressed();
     const name = formatClassName(className, period).slice(0, 120);
     try {
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -230,6 +234,7 @@ export default function WelcomeClient() {
         const body = await res.json().catch(() => ({}));
         if (res.ok) {
           setCourse({ id: body.id, name, code });
+          celebrateFirst("courses", user.uid, `first-class:${user.uid}`, { from });
           return;
         }
         if (body.error !== "Class code already exists")
@@ -247,6 +252,7 @@ export default function WelcomeClient() {
     if (!course || !startDate || unitSets.length === 0) return;
     setAssignError("");
     setAssigning(true);
+    const from = pressed();
     // Resume safely after a partial failure: sets already copied are not copied again, and the
     // remaining ones keep the due dates planned the first time.
     const planned = plan.length ? plan : preview;
@@ -262,21 +268,17 @@ export default function WelcomeClient() {
         },
       );
       toast.success("Unit assigned.");
+      if (user)
+        celebrateFirst("assignments", user.uid, `first-assignment:${user.uid}`, {
+          justMade: planned.length,
+          from: from,
+        });
     } catch (e) {
       setAssignError(
         `${e instanceof Error ? e.message : "Could not assign this unit."} Press Assign again to continue; sets already assigned are kept.`,
       );
     } finally {
       setAssigning(false);
-    }
-  }
-
-  async function copy(text: string, what: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success(`${what} copied.`);
-    } catch {
-      toast.error(`Could not copy the ${what.toLowerCase()}. Select the text and copy it instead.`);
     }
   }
 
@@ -348,9 +350,14 @@ export default function WelcomeClient() {
                   placeholder="3"
                 />
               </div>
-              <Button type="submit" disabled={creating || noOrg || !className.trim()}>
-                {creating ? "Creating…" : "Create class"}
-              </Button>
+              <StatefulButton
+                type="submit"
+                disabled={creating || noOrg || !className.trim()}
+                state={busyState(creating)}
+                loadingText="Creating…"
+              >
+                Create class
+              </StatefulButton>
               <div className="space-y-2 sm:col-span-3">
                 <Label htmlFor="class-course">Course</Label>
                 <Select value={curriculumId} onValueChange={chooseCourse}>
@@ -519,18 +526,18 @@ export default function WelcomeClient() {
                   {course?.name}.
                 </p>
               ) : (
-                <Button
+                <StatefulButton
                   onClick={assignUnit}
                   disabled={!course || !unit || !startDate || assigning || unitSets.length === 0}
+                  state={busyState(assigning)}
+                  loadingText="Assigning…"
                 >
-                  {assigning
-                    ? "Assigning…"
-                    : unit
-                      ? unitSets.length === 1
-                        ? "Assign it to my class"
-                        : `Assign all ${unitSets.length} to my class`
-                      : "Assign unit"}
-                </Button>
+                  {unit
+                    ? unitSets.length === 1
+                      ? "Assign it to my class"
+                      : `Assign all ${unitSets.length} to my class`
+                    : "Assign unit"}
+                </StatefulButton>
               )}
             </>
           )}
@@ -550,14 +557,21 @@ export default function WelcomeClient() {
                 <code className="rounded-md border border-border bg-muted px-2.5 py-1 font-mono text-base tracking-wider">
                   {course.code}
                 </code>
-                <Button variant="outline" size="sm" onClick={() => copy(course.code, "Class code")}>
-                  <ClickIcon icon={AnimatedCopy} />
-                  Copy code
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => copy(joinUrl, "Invite link")}>
-                  <Link2 />
-                  Copy link
-                </Button>
+                <CopyButton
+                  text={course.code}
+                  label="Copy code"
+                  error="Could not copy the class code. Select the text and copy it instead."
+                  variant="outline"
+                  size="sm"
+                />
+                <CopyButton
+                  text={joinUrl}
+                  label="Copy link"
+                  icon={<Link2 />}
+                  error="Could not copy the invite link. Select the text and copy it instead."
+                  variant="outline"
+                  size="sm"
+                />
                 <Button variant="outline" size="sm" onClick={() => setProjecting(true)}>
                   <ClickIcon icon={AnimatedPresentation} />
                   Show on screen
@@ -574,10 +588,11 @@ export default function WelcomeClient() {
                 className="font-sans text-sm"
               />
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => copy(message, "Message")}>
-                  <ClickIcon icon={AnimatedCopy} />
-                  Copy message
-                </Button>
+                <CopyButton
+                  text={message}
+                  label="Copy message"
+                  error="Could not copy the message. Select the text and copy it instead."
+                />
               </div>
             </>
           ) : (

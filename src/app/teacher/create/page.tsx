@@ -1,5 +1,6 @@
 "use client";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
+import { celebrateFirst } from "@/lib/first-time";
 
 import { useState, useEffect, useRef, Suspense } from "react";
 import { parseAssignmentDefaults } from "@/lib/assignment-defaults";
@@ -12,6 +13,7 @@ import { useSelectedClass } from "@/contexts/selected-class-context";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { validateQuestionAnswers } from "@/lib/assignment-validation";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,7 +31,7 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { EyeIcon as AnimatedEye } from "@animateicons/react/lucide/eye-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { TeacherPageHeader } from "@/components/teacher/workspace";
 import { SmartDateTimePicker } from "@/components/ui/smart-datetime-picker";
 import { QuestionsEditor } from "@/components/teacher/assignment-editor/questions-editor";
@@ -280,6 +282,7 @@ function CreateAssignmentForm() {
       setCreated(true);
       const { id } = await createResponse.json();
       toast.success("Assignment created");
+      if (user) celebrateFirst("assignments", user.uid, `first-assignment:${user.uid}`);
       router.push(
         typeof id === "string"
           ? `/teacher/assignment-view?id=${encodeURIComponent(id)}`
@@ -441,10 +444,14 @@ function CreateAssignmentForm() {
                   <ClickIcon icon={AnimatedEye} /> Preview
                 </Button>
               </DialogTrigger>
-              <Button type="submit" disabled={loading}>
-                {loading && <Loader2 className="animate-spin" />}
-                {loading ? "Creating…" : "Create assignment"}
-              </Button>
+              <StatefulButton
+                type="submit"
+                disabled={loading}
+                state={busyState(loading)}
+                loadingText="Creating…"
+              >
+                Create assignment
+              </StatefulButton>
             </div>
           </div>
         </form>

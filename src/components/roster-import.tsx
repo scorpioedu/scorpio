@@ -3,7 +3,8 @@
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Upload, FileText, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
+import { Upload, FileText, CheckCircle2, AlertCircle } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { UploadIcon as AnimatedUpload } from "@animateicons/react/lucide/upload-icon";
 import { collection, doc, writeBatch, serverTimestamp } from "firebase/firestore";
@@ -200,20 +201,15 @@ export function RosterImport() {
           <Button variant="ghost" onClick={() => setOpen(false)} disabled={importing}>
             Cancel
           </Button>
-          <Button
+          <StatefulButton
             disabled={!file || data.length === 0 || importing || !!success}
             onClick={handleImport}
             className="gap-2"
+            state={busyState(importing)}
+            loadingText="Importing…"
           >
-            {importing ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                Importing...
-              </>
-            ) : (
-              "Start Import"
-            )}
-          </Button>
+            Start Import
+          </StatefulButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -5,7 +5,7 @@ import { Copy, FileCode, Image as ImageIcon, Share2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
 import { DownloadIcon as AnimatedDownload } from "@animateicons/react/lucide/download-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { render } from "@/lib/diagram";
 import {
   exportFilename,

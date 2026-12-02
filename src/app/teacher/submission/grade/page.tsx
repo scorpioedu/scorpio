@@ -9,6 +9,7 @@ import { db, type WorkFile } from "@/lib/firebase";
 import { getAssignmentPoints } from "@/lib/assignment-points";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,7 +22,7 @@ import { SaveIcon as AnimatedSave } from "@animateicons/react/lucide/save-icon";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { motion, AnimatePresence } from "framer-motion";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { RaiseLogo } from "@/components/ui/raise-logo";
 import { errorMessage } from "@/lib/error-utils";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
@@ -459,10 +460,16 @@ export default function GradeSubmissionPage() {
             )}
             Re-grade with Raise
           </Button>
-          <Button onClick={handleSave} disabled={saving} size="sm">
-            <ClickIcon icon={AnimatedSave} className="h-4 w-4 mr-2" />
-            {saving ? "Saving..." : draftCount > 0 ? "Save and release" : "Save Grades"}
-          </Button>
+          <StatefulButton
+            onClick={handleSave}
+            disabled={saving}
+            size="sm"
+            state={busyState(saving)}
+            loadingText="Saving…"
+            icon={<ClickIcon icon={AnimatedSave} className="size-4" />}
+          >
+            {draftCount > 0 ? "Save and release" : "Save Grades"}
+          </StatefulButton>
         </div>
       </div>
 

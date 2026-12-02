@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -54,8 +55,8 @@ export function SetupChecklist({
   className?: string;
   classId?: string;
   onCreateClass: () => void;
-  onCopyLink: () => void;
-  onCopyCode: () => void;
+  onCopyLink: () => Promise<boolean>;
+  onCopyCode: () => Promise<boolean>;
   /** Shown only when every step is done. */
   onDismiss: () => void;
 }) {
@@ -118,12 +119,19 @@ export function SetupChecklist({
         : "No one has joined yet. Send the link, or put the code on the board.",
       actions: (
         <>
-          <Button size="sm" onClick={onCopyLink}>
-            Copy student invite link
-          </Button>
-          <Button size="sm" variant="outline" onClick={onCopyCode}>
-            Copy class code
-          </Button>
+          <CopyButton
+            size="sm"
+            onCopy={onCopyLink}
+            label="Copy student invite link"
+            copiedLabel="Link copied"
+          />
+          <CopyButton
+            size="sm"
+            variant="outline"
+            onCopy={onCopyCode}
+            label="Copy class code"
+            copiedLabel="Code copied"
+          />
         </>
       ),
     },

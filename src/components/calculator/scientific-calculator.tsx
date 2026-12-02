@@ -7,16 +7,14 @@ import "@afixt/a11y-calc/style.css";
 import { Calculator as CalcIcon } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ChartLineIcon as AnimatedChartLine } from "@animateicons/react/lucide/chart-line-icon";
-import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { ExternalLinkIcon as AnimatedExternalLink } from "@animateicons/react/lucide/external-link-icon";
 import { LayersIcon as AnimatedLayers } from "@animateicons/react/lucide/layers-icon";
 import { Maximize2Icon as AnimatedMaximize2 } from "@animateicons/react/lucide/maximize-2-icon";
 import { Minimize2Icon as AnimatedMinimize2 } from "@animateicons/react/lucide/minimize-2-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 
 // ─── Physics Constants Reference ───────────────────────────────────────────────
 
@@ -218,15 +216,7 @@ export function ScientificCalculator({
     setIsMinimized(false);
   }
   const [isExpanded, setIsExpanded] = useState(false);
-  const [copiedSymbol, setCopiedSymbol] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
-
-  const handleCopyConstant = (constant: PhysicsConstant) => {
-    navigator.clipboard.writeText(constant.value);
-    setCopiedSymbol(constant.symbol);
-    toast.success(`Copied ${constant.symbol} (${constant.displayValue}) to clipboard`);
-    setTimeout(() => setCopiedSymbol(null), 2000);
-  };
 
   if (!isOpen) return null;
 
@@ -556,24 +546,14 @@ export function ScientificCalculator({
                         </p>
                       </div>
 
-                      <Button
+                      <CopyButton
+                        text={c.value}
+                        label="Copy Value"
+                        iconClassName="size-3"
                         size="sm"
                         variant="outline"
                         className="h-7 text-xs font-medium cursor-pointer shrink-0 hover:bg-primary hover:text-primary-foreground transition-all gap-1.5"
-                        onClick={() => handleCopyConstant(c)}
-                      >
-                        {copiedSymbol === c.symbol ? (
-                          <>
-                            <ClickIcon icon={AnimatedCheck} className="h-3 w-3 text-emerald-500" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <ClickIcon icon={AnimatedCopy} className="h-3 w-3" />
-                            <span>Copy Value</span>
-                          </>
-                        )}
-                      </Button>
+                      />
                     </div>
                   ))}
                 </div>

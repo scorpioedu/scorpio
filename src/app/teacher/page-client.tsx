@@ -496,8 +496,8 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
           className={firstClass?.name}
           classId={firstClass?.id}
           onCreateClass={classManager.openCreate}
-          onCopyLink={() => firstClass && copyClassInvite(firstClass, true)}
-          onCopyCode={() => firstClass && copyClassInvite(firstClass, false)}
+          onCopyLink={async () => !!firstClass && copyClassInvite(firstClass, true)}
+          onCopyCode={async () => !!firstClass && copyClassInvite(firstClass, false)}
           onDismiss={() => saveSetupState("done")}
         />
       ) : null}

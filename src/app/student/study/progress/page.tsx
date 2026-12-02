@@ -8,11 +8,12 @@ import Link from "next/link";
 import { Link2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { RefreshCwIcon as AnimatedRefreshCw } from "@animateicons/react/lucide/refresh-cw-icon";
 import { UnlinkIcon as AnimatedUnlink } from "@animateicons/react/lucide/unlink-icon";
 import { WorkspaceHeader, WorkspaceSummary } from "@/components/ui/workspace";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -259,16 +260,6 @@ function ShareCard({
       setStatus({ text: "Sharing is off. The link no longer works." });
     });
 
-  const copy = async () => {
-    if (!url) return;
-    try {
-      await navigator.clipboard.writeText(url);
-      setStatus({ text: "Link copied." });
-    } catch {
-      setStatus({ text: "Could not copy. Select the link and copy it yourself.", error: true });
-    }
-  };
-
   return (
     <section
       aria-labelledby="study-share"
@@ -300,10 +291,13 @@ function ShareCard({
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" onClick={copy} disabled={busy}>
-              <ClickIcon icon={AnimatedCopy} aria-hidden />
-              Copy link
-            </Button>
+            <CopyButton
+              text={url}
+              label="Copy link"
+              error="Could not copy. Select the link and copy it yourself."
+              size="sm"
+              disabled={busy}
+            />
             <Button size="sm" variant="outline" onClick={() => create(true)} disabled={busy}>
               <ClickIcon icon={AnimatedRefreshCw} aria-hidden />
               Make a new link
@@ -315,10 +309,16 @@ function ShareCard({
           </div>
         </div>
       ) : (
-        <Button size="sm" onClick={() => create(false)} disabled={busy}>
-          <Link2 aria-hidden />
-          {busy ? "Making link…" : "Create link"}
-        </Button>
+        <StatefulButton
+          size="sm"
+          onClick={() => create(false)}
+          disabled={busy}
+          state={busyState(busy)}
+          loadingText="Making link…"
+          icon={<Link2 aria-hidden />}
+        >
+          Create link
+        </StatefulButton>
       )}
 
       <p

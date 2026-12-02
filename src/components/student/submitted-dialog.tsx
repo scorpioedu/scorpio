@@ -3,10 +3,22 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { doc, onSnapshot } from "firebase/firestore";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { StatusIcon } from "@/components/motion/status-icon";
 import { db } from "@/lib/firebase";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+
+/** The "Turned in" mark: the ring closes and the check draws as the dialog opens. */
+function StatusIconIn({ className }: { className?: string }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setShown(true), 150);
+    return () => clearTimeout(id);
+  }, []);
+  return (
+    <StatusIcon status={shown ? "success" : "syncing"} size={40} decorative className={className} />
+  );
+}
 
 export type SubmissionOutcome =
   | { state: "grading" }
@@ -81,7 +93,7 @@ export function SubmittedDialog({
         onInteractOutside={(e) => e.preventDefault()}
       >
         <div className="space-y-5 py-2 text-center">
-          <CheckCircle2 className="mx-auto size-10 text-green-600" aria-hidden />
+          <StatusIconIn className="mx-auto" />
           <div className="space-y-1.5">
             <DialogTitle className="text-xl">Turned in</DialogTitle>
             <DialogDescription className="break-words text-base">
@@ -96,7 +108,7 @@ export function SubmittedDialog({
           >
             {outcome.state === "grading" && (
               <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin" aria-hidden />
+                <StatusIcon status="syncing" size={16} decorative />
                 Grading your answers. This usually takes under a minute.
               </p>
             )}

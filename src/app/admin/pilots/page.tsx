@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw } from "lucide-react";
-import { ClickIcon } from "@/components/ui/click-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import type { OrganizationPilot } from "@/lib/types";
 import { AdminHeader, StatTile } from "@/components/admin/admin-shell";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
+import { CopyButton } from "@/components/ui/copy-button";
+import { copyText } from "@/hooks/use-copy";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -142,12 +142,7 @@ export default function AdminPilotsPage() {
       <AdminHeader
         title="Pilots"
         description="Networks on the pilot plan: their AI budget, end date and who's in them."
-        actions={
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
-            Refresh
-          </Button>
-        }
+        actions={<RefreshButton loading={loading} failed={!!error} onClick={() => void load()} />}
       />
 
       {error && (
@@ -264,17 +259,13 @@ export default function AdminPilotsPage() {
 
 function CopyLink({ path }: { path: string }) {
   return (
-    <Button
+    <CopyButton
+      text={() => `${window.location.origin}${path}`}
+      label="Copy link"
+      iconClassName="size-3.5"
       variant="outline"
       size="sm"
-      onClick={() => {
-        void navigator.clipboard.writeText(`${window.location.origin}${path}`);
-        toast.success("Invite link copied");
-      }}
-    >
-      <ClickIcon icon={AnimatedCopy} className="size-3.5" />
-      Copy link
-    </Button>
+    />
   );
 }
 
@@ -610,11 +601,11 @@ function InvitePilot({ data, onCreated }: { data: PilotsData; onCreated: () => P
       });
       const url = `${window.location.origin}${res.link}`;
       setLink(url);
-      await navigator.clipboard.writeText(url).catch(() => {});
+      const copied = await copyText(url);
       toast.success(
-        res.reused
-          ? "This teacher already had a pilot invite; link copied"
-          : "Pilot invite created; link copied",
+        `${res.reused ? "This teacher already had a pilot invite" : "Pilot invite created"}${
+          copied ? "; link copied" : ". Copy the link below."
+        }`,
       );
       await onCreated();
     } catch (e) {

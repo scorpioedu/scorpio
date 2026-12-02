@@ -7,6 +7,8 @@ import { TeacherPageHeader } from "@/components/teacher/workspace";
 import { SectionTabs, sectionForPath } from "@/components/teacher/section-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CopyLabel } from "@/components/ui/copy-button";
+import { useCopy } from "@/hooks/use-copy";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
@@ -21,13 +23,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RundownDialog } from "@/components/ui/rundown-dialog";
 import type { StudentPortfolio } from "@/lib/types";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BookOpen, HelpCircle, Lock, ShieldAlert, Sparkles, Users } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
-import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
 import { CirclePlusIcon as AnimatedCirclePlus } from "@animateicons/react/lucide/circle-plus-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { FileUpIcon as AnimatedFileUp } from "@animateicons/react/lucide/file-up-icon";
 import { LockIcon as AnimatedLock } from "@animateicons/react/lucide/lock-icon";
 import { Trash2Icon as AnimatedTrash2 } from "@animateicons/react/lucide/trash-2-icon";
@@ -111,7 +111,7 @@ export function WorkspacePreview() {
   const [createClassOpen, setCreateClassOpen] = React.useState(false);
   const [newClassName, setNewClassName] = React.useState("");
   const [newClassCode, setNewClassCode] = React.useState("");
-  const [copiedCode, setCopiedCode] = React.useState<string | null>(null);
+  const { copiedId: copiedCode, copy: copyCode } = useCopy();
   const [courseToDelete, setCourseToDelete] = React.useState<PreviewCourse | null>(null);
 
   const viewportRef = React.useRef<HTMLDivElement>(null);
@@ -175,15 +175,6 @@ export function WorkspacePreview() {
     setCourses((prev) => prev.filter((c) => c.id !== courseToDelete.id));
     setCourseToDelete(null);
     toast.success("Class removed.");
-  };
-
-  const handleCopyCode = (code: string) => {
-    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(code);
-    }
-    setCopiedCode(code);
-    toast.success("Class code copied to clipboard.");
-    setTimeout(() => setCopiedCode(null), 1800);
   };
 
   // Gradebook handlers
@@ -589,24 +580,15 @@ export function WorkspacePreview() {
                           <div className="flex items-center justify-between gap-2 pt-0.5">
                             <button
                               type="button"
-                              onClick={() => handleCopyCode(course.code)}
+                              onClick={() => void copyCode(course.code, course.code)}
                               className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/40 px-2 py-1 text-xs font-mono text-foreground hover:bg-muted transition-colors cursor-pointer"
                               title="Copy class code"
                             >
-                              {copiedCode === course.code ? (
-                                <>
-                                  <ClickIcon
-                                    icon={AnimatedCheck}
-                                    className="h-3 w-3 text-emerald-600"
-                                  />
-                                  Copied
-                                </>
-                              ) : (
-                                <>
-                                  {course.code}
-                                  <ClickIcon icon={AnimatedCopy} className="h-3 w-3 opacity-60" />
-                                </>
-                              )}
+                              <CopyLabel
+                                copied={copiedCode === course.code}
+                                label={course.code}
+                                iconClassName="size-3"
+                              />
                             </button>
                             <div className="flex items-center gap-2">
                               {(course.restrictedFormulaIds?.length ?? 0) > 0 && (

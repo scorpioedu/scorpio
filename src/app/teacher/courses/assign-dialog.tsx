@@ -22,6 +22,7 @@ import { LessonDialog, useLessons, type LessonTarget } from "@/components/guide/
 import { parseDateInput } from "@/lib/first-run";
 import type { SchoolDayTest } from "@/lib/school-calendar";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -309,9 +310,12 @@ export function AssignDialog({
               Edit problems first
             </Button>
           )}
-          <Button onClick={() => onConfirm(plan)} disabled={busy || plan.length === 0}>
-            {busy ? "Assigning…" : `Assign ${plan.length} set${plan.length === 1 ? "" : "s"}`}
-          </Button>
+          <StatefulButton
+            onClick={() => onConfirm(plan)}
+            disabled={busy || plan.length === 0}
+            state={busyState(busy)}
+            loadingText="Assigning…"
+          >{`Assign ${plan.length} set${plan.length === 1 ? "" : "s"}`}</StatefulButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -1,4 +1,4 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 /**
  * A success toast with an Undo button. `undo` runs the reverse change; its own failure is reported

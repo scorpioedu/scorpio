@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Lightbulb, RefreshCw } from "lucide-react";
+import { Lightbulb } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { useAuth } from "@/contexts/auth-context";
@@ -12,6 +12,7 @@ import { TeacherPageHeader, TeacherSummary } from "@/components/teacher/workspac
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
@@ -257,10 +258,12 @@ export default function TeacherInsightsPage() {
         <Button variant="outline" size="sm" asChild>
           <Link href="/teacher/courses">By unit in Course</Link>
         </Button>
-        <Button variant="ghost" size="sm" onClick={load} disabled={loading}>
-          <RefreshCw className={loading ? "animate-spin" : ""} />
-          Refresh
-        </Button>
+        <RefreshButton
+          variant="ghost"
+          loading={loading}
+          failed={!!error}
+          onClick={() => void load()}
+        />
       </TeacherPageHeader>
 
       <Card className="min-w-0 gap-0 py-0">

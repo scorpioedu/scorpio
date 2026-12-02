@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { ClickIcon } from "@/components/ui/click-icon";
-import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
-import { CopyIcon as AnimatedCopy } from "@animateicons/react/lucide/copy-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import {
   Card,
   CardAction,
@@ -38,7 +37,6 @@ const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0
 /** Teacher Home card: a personal request-access link and how the invitations are going. */
 export function InviteColleagueCard() {
   const [info, setInfo] = useState<ReferralInfo | null>(null);
-  const [copied, setCopied] = useState(false);
   // Read once on mount; the card itself only appears after its link loads, so the server's
   // render (nothing) always matches.
   const [closed, setClosed] = useState(isClosed);
@@ -73,17 +71,6 @@ export function InviteColleagueCard() {
     toast("Invite card closed", { action: { label: "Undo", onClick: () => remember(false) } });
   };
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(info.link);
-      setCopied(true);
-      toast.success("Invite link copied");
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error("Could not copy. Select the link and copy it by hand.");
-    }
-  };
-
   return (
     <Card className="shadow-none">
       <CardHeader>
@@ -110,14 +97,15 @@ export function InviteColleagueCard() {
           <code className="min-w-0 flex-1 truncate rounded-md border border-border/60 px-2.5 py-1.5 text-sm">
             {info.link}
           </code>
-          <Button variant="outline" size="sm" onClick={copy}>
-            {copied ? (
-              <ClickIcon icon={AnimatedCheck} className="size-3.5" />
-            ) : (
-              <ClickIcon icon={AnimatedCopy} className="size-3.5" />
-            )}
-            Copy link
-          </Button>
+          <CopyButton
+            text={info.link}
+            label="Copy link"
+            copiedLabel="Link copied"
+            error="Could not copy. Select the link and copy it by hand."
+            iconClassName="size-3.5"
+            variant="outline"
+            size="sm"
+          />
         </div>
         <p className="text-sm text-muted-foreground tabular-nums">
           {info.stats.invited} requested access · {info.stats.activated} got results ·{" "}

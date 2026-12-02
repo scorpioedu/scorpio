@@ -70,7 +70,7 @@ export function AllUsers() {
       <AdminHeader
         title="All users"
         description="Everyone with a Scorpio account: teachers, students, and people who never finished signing up."
-        actions={<RefreshButton loading={loading} onClick={reload} />}
+        actions={<RefreshButton loading={loading} failed={!!error} onClick={reload} />}
       />
       <LoadError error={error} onRetry={reload} />
 

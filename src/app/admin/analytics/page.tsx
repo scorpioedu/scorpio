@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { DownloadIcon as AnimatedDownload } from "@animateicons/react/lucide/download-icon";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
@@ -10,6 +9,7 @@ import { AdminHeader, StatTile } from "@/components/admin/admin-shell";
 import { AICostCalculator } from "@/components/admin/ai-cost-calculator";
 import CostComparisonChart from "@/components/admin/cost-comparison-chart";
 import { Button } from "@/components/ui/button";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import {
   Select,
   SelectContent,
@@ -220,9 +220,7 @@ function UsagePanel() {
           >
             <ClickIcon icon={AnimatedDownload} className="size-3.5" /> CSV
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} /> Refresh
-          </Button>
+          <RefreshButton loading={loading} failed={!!error} onClick={() => void load()} />
         </div>
       </div>
 

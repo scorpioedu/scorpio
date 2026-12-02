@@ -13,7 +13,7 @@ import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/a
 import { ChevronRightIcon as AnimatedChevronRight } from "@animateicons/react/lucide/chevron-right-icon";
 import { DownloadIcon as AnimatedDownload } from "@animateicons/react/lucide/download-icon";
 import { EyeIcon as AnimatedEye } from "@animateicons/react/lucide/eye-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
 import { useSelectedClass } from "@/contexts/selected-class-context";
@@ -36,6 +36,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -475,7 +476,7 @@ function AssignmentHub() {
                 : "Assign it to bring it back with the work students handed in."}
             </span>
           </p>
-          <Button
+          <StatefulButton
             disabled={dirty || saving || assigningNow}
             title={dirty ? "Save or discard your changes first" : undefined}
             onClick={async () => {
@@ -490,9 +491,11 @@ function AssignmentHub() {
                 setAssigningNow(false);
               }
             }}
+            state={busyState(assigningNow)}
+            loadingText="Assigning…"
           >
-            {assigningNow ? "Assigning…" : className ? `Assign to ${className}` : "Restore"}
-          </Button>
+            {className ? `Assign to ${className}` : "Restore"}
+          </StatefulButton>
         </div>
       )}
 

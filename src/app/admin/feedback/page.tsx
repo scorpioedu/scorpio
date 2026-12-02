@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAdminOverview } from "@/components/admin/admin-data";
 import { AdminHeader, StatTile } from "@/components/admin/admin-shell";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Loader2 } from "lucide-react";
 import { useAdminAccess } from "@/lib/use-admin-access";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";

@@ -1,14 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { BarChart3, CircleDot, Lightbulb, Loader2, Search, Share2, Users } from "lucide-react";
+import { BarChart3, CircleDot, Lightbulb, Search, Share2, Users } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowUpRightIcon as AnimatedArrowUpRight } from "@animateicons/react/lucide/arrow-up-right-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { RefreshCwIcon as AnimatedRefreshCw } from "@animateicons/react/lucide/refresh-cw-icon";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { busyState, StatefulButton } from "@/components/ui/stateful-button";
+import { CopyButton } from "@/components/ui/copy-button";
+import { copyText } from "@/hooks/use-copy";
 import { Card } from "@/components/ui/card";
 import {
   Dialog,
@@ -296,20 +299,18 @@ function StudentProfileRow({
               {updated && (
                 <p className="mr-auto text-xs text-muted-foreground">Updated {updated}</p>
               )}
-              <Button
+              <StatefulButton
                 size="sm"
                 variant={portfolio ? "outline" : "default"}
                 className="cursor-pointer"
                 disabled={updatingStudentId !== null}
                 onClick={() => onUpdate(student.id)}
+                state={busyState(updating)}
+                loadingText="Updating…"
+                icon={<ClickIcon icon={AnimatedRefreshCw} className="size-4" />}
               >
-                {updating ? (
-                  <Loader2 className="animate-spin" />
-                ) : (
-                  <ClickIcon icon={AnimatedRefreshCw} />
-                )}
-                {updating ? "Updating…" : portfolio ? "Refresh profile" : "Generate portfolio"}
-              </Button>
+                {portfolio ? "Refresh profile" : "Generate portfolio"}
+              </StatefulButton>
             </div>
           )}
         </DialogContent>
@@ -373,12 +374,9 @@ function ProfileCard({
       `Summary\n${portfolio.aiSummary || "—"}`,
     ].join("\n\n");
 
-    try {
-      await navigator.clipboard.writeText(profile);
-      toast.success("Profile copied to clipboard.");
-    } catch {
-      toast.error("Could not copy the profile.");
-    }
+    const copied = await copyText(profile);
+    if (!copied) toast.error("Could not copy the profile.");
+    return copied;
   }
 
   return (
@@ -405,9 +403,15 @@ function ProfileCard({
           </ul>
         )}
       </div>
-      <Button size="sm" variant="outline" className="cursor-pointer" onClick={copyProfile}>
-        <Share2 /> Copy profile
-      </Button>
+      <CopyButton
+        onCopy={copyProfile}
+        label="Copy profile"
+        copiedLabel="Profile copied"
+        icon={<Share2 />}
+        size="sm"
+        variant="outline"
+        className="cursor-pointer"
+      />
     </div>
   );
 }
