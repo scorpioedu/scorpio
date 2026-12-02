@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { PlaneLanding } from "lucide-react";
 import { useIconHover } from "@animateicons/react";
 import { LeafIcon } from "@animateicons/react/lucide/leaf-icon";
 import { MenuIcon } from "@animateicons/react/lucide/menu-icon";
@@ -14,7 +12,6 @@ import { XIcon } from "@animateicons/react/lucide/x-icon";
 import type { AnimatedIcon } from "@/components/nav-animated-icons";
 import { CompassLogo } from "@/components/ui/compass-logo";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/auth-context";
 import {
   AnimatedSidebar,
@@ -232,8 +229,7 @@ function SidebarFooterSection({
   roleLabel: string;
   isCollapsed: boolean;
 }) {
-  const { profile, role, user } = useAuth();
-  const autoRedirect = profile?.preferences?.autoRedirectPortal ?? true;
+  const { profile, user } = useAuth();
 
   const displayName = profile?.displayName || user?.displayName || "";
   const email = user?.email || profile?.email || "";
@@ -256,29 +252,6 @@ function SidebarFooterSection({
 
   return (
     <AnimatedSidebarFooter className="gap-2.5 border-t border-border/30 p-3">
-      {/* Landing page link for non-student roles. Hidden while Auto-Portal Redirect is on (the
-          default): the landing page would send them straight back, and Settings is where to change it. */}
-      {role !== "student" && !autoRedirect && (
-        <TooltipProvider>
-          <Tooltip delayDuration={0}>
-            <TooltipTrigger asChild>
-              <Link
-                href="/"
-                className="flex h-10 w-full items-center gap-3 rounded-xl px-3 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors group-data-[state=collapsed]/sidebar:justify-center"
-              >
-                <PlaneLanding className="size-4.5 shrink-0" />
-                <span className="truncate group-data-[state=collapsed]/sidebar:hidden">
-                  Landing Page
-                </span>
-              </Link>
-            </TooltipTrigger>
-            <TooltipContent side="right" className="text-xs font-medium">
-              Visit Landing Page
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      )}
-
       {/* User profile card */}
       <div className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-muted/40 group-data-[state=collapsed]/sidebar:justify-center">
         <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary text-xs font-bold border border-primary/20">

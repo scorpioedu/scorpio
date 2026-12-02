@@ -588,6 +588,31 @@
   .reveal-item { animation: none; }
 }
 
+/* Button labels that roll to their next text one letter at a time (components/motion/swap.tsx).
+   CSS rather than script, so a skipped or paused animation still ends with every letter shown. */
+.swap-letter {
+  display: inline-block;
+  white-space: pre;
+}
+.swap-in .swap-letter {
+  animation: swap-letter-in 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i) * 25ms);
+}
+.swap-out .swap-letter {
+  animation: swap-letter-out 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation-delay: calc(var(--i) * 12ms);
+}
+@keyframes swap-letter-in {
+  from { opacity: 0; transform: translateY(105%); filter: blur(3px); }
+}
+@keyframes swap-letter-out {
+  to { opacity: 0; transform: translateY(-105%); filter: blur(3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swap-in .swap-letter { animation: none; }
+  .swap-out { display: none; }
+}
+
 /* Theme transition */
 html {
   transition: background-color 0.2s ease, color 0.2s ease;
