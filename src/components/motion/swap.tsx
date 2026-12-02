@@ -3,30 +3,18 @@
 // without their own button so they work inside ours.
 
 import { animate, AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { EASE_OUT, SPRING_SWAP } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
-// Cascade rolls the label one letter at a time, left to right. The leaving and landing strings
-// overlap as separate layers, so letter widths never jitter.
-const STAGGER = 0.025;
 const BLUR = "blur(3px)";
-
-const LETTER: Variants = {
-  initial: { opacity: 0, y: "105%", filter: BLUR },
-  animate: (delay: number = 0) => ({
-    opacity: 1,
-    y: "0%",
-    filter: "blur(0px)",
-    transition: { ...SPRING_SWAP, delay },
-  }),
-  exit: (delay: number = 0) => ({
-    opacity: 0,
-    y: "-105%",
-    filter: BLUR,
-    transition: { duration: 0.16, ease: EASE_OUT, delay: delay * 0.5 },
-  }),
-};
 
 const ICON: Variants = {
   initial: { opacity: 0, y: 12, filter: BLUR },
@@ -39,16 +27,22 @@ const ICON: Variants = {
   },
 };
 
+/** How long the old label takes to roll away, after which it is removed. */
+const LEAVE_MS = 450;
+
 const letters = (label: string) =>
   label.split("").map((char, index) => (
-    <span key={index} className="inline-block whitespace-pre">
+    <span key={index} className="swap-letter" style={{ "--i": index } as CSSProperties}>
       {char}
     </span>
   ));
 
 /**
- * A label that cascades into the next one, its width gliding along. Plain strings only. Text that
- * changes under the same `value` (an upload percentage) updates in place without a cascade.
+ * A label that cascades into the next one, letter by letter, its width gliding along. Plain
+ * strings only. Text that changes under the same `value` (an upload percentage) updates in place.
+ *
+ * The letters move with CSS animations, not script: a browser that skips or pauses them still
+ * ends with every letter shown, so a label can never be left with letters missing.
  */
 export function SwapText({
   children: label,
@@ -63,6 +57,22 @@ export function SwapText({
   const outer = useRef<HTMLSpanElement>(null);
   const measure = useRef<HTMLSpanElement>(null);
   const last = useRef<{ value: string; width: number } | null>(null);
+  const [shown, setShown] = useState({ label, value });
+  const [leaving, setLeaving] = useState<{ label: string; value: string } | null>(null);
+  const [moved, setMoved] = useState(false);
+  if (value !== shown.value) {
+    setLeaving(shown);
+    setShown({ label, value });
+    setMoved(true);
+  } else if (label !== shown.label) {
+    setShown({ label, value });
+  }
+
+  useEffect(() => {
+    if (!leaving) return;
+    const id = setTimeout(() => setLeaving(null), LEAVE_MS);
+    return () => clearTimeout(id);
+  }, [leaving]);
 
   // The width is set only while it glides. At rest the hidden copy sizes the label, so a late font
   // or a zoom can never leave it clipped at an old width.
@@ -83,8 +93,11 @@ export function SwapText({
       { width: [from.width, width] },
       { ...SPRING_SWAP, onComplete: clear },
     );
+    // Whatever happens to the animation, the label is back at its natural width soon after.
+    const safety = setTimeout(clear, 900);
     return () => {
       controls.stop();
+      clearTimeout(safety);
       clear();
     };
   }, [label, value, reduce]);
@@ -97,42 +110,22 @@ export function SwapText({
       style={{ clipPath: "inset(0 -999px)" }}
     >
       <span ref={measure} aria-hidden className="invisible inline-block whitespace-nowrap">
-        {letters(label)}
+        {letters(shown.label)}
       </span>
       {/* Letters are decorative fragments; readers get the whole label. */}
-      <span className="sr-only">{label}</span>
-      <AnimatePresence initial={false}>
-        <motion.span
-          key={value}
-          aria-hidden
-          initial={reduce ? false : "initial"}
-          animate="animate"
-          exit={reduce ? { opacity: 0, transition: { duration: 0 } } : "exit"}
-          className="absolute left-0 top-0 inline-block whitespace-pre"
-        >
-          {label.split("").map((char, index) =>
-            reduce ? (
-              <span key={index} className="inline-block whitespace-pre">
-                {char}
-              </span>
-            ) : (
-              <motion.span
-                key={index}
-                custom={index * STAGGER}
-                variants={LETTER}
-                // Own states: a label that swaps away and straight back re-enters mid-exit, and
-                // only owned targets are restored.
-                initial="initial"
-                animate="animate"
-                exit="exit"
-                className="inline-block whitespace-pre"
-              >
-                {char}
-              </motion.span>
-            ),
-          )}
-        </motion.span>
-      </AnimatePresence>
+      <span className="sr-only">{shown.label}</span>
+      {leaving ? (
+        <span key={`out-${leaving.value}`} aria-hidden className="swap-out absolute left-0 top-0">
+          {letters(leaving.label)}
+        </span>
+      ) : null}
+      <span
+        key={`in-${shown.value}`}
+        aria-hidden
+        className={cn("absolute left-0 top-0", moved && "swap-in")}
+      >
+        {letters(shown.label)}
+      </span>
     </span>
   );
 }
