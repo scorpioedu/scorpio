@@ -312,6 +312,12 @@ export const registerBody = z.object({
   code: z.string().nullish(), // length/"/" checks stay in the route ("Invalid code")
 });
 
+// ─── POST /api/auth/email-code ─────────────────────────────────────────────
+// With sign-up details it stores them; without, it uses the stored ones. A code is sent when none is
+// usable, or when `resend` asks for a new one.
+export const emailCodeBody = registerBody.partial().extend({ resend: z.boolean().optional() });
+export const emailCodeVerifyBody = z.object({ otp: z.string().regex(/^\d{6}$/) });
+
 // ─── POST /api/auth/session ────────────────────────────────────────────────
 // The client also sends role/organizationId; they are ignored (roles come from the server profile).
 export const sessionBody = z.object({ idToken: z.string().min(1).max(10000) });

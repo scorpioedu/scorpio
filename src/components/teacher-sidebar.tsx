@@ -2,12 +2,13 @@
 
 import { Presentation } from "lucide-react";
 import { NAV_ANIMATED_ICONS } from "./nav-animated-icons";
+import { CLEAR_CHROME } from "./chrome-look";
 import { AppSidebar, type AppSidebarProps, type NavSection } from "./app-sidebar";
 
 // Five pages for the teaching loop, then Raise; department and sustainability sit at the bottom.
 // `match` lists the routes each page groups, so the item stays active on them
 // (the in-page tabs for those groups live in components/teacher/section-tabs.tsx).
-const navSections: NavSection[] = [
+export const teacherNavSections: NavSection[] = [
   {
     items: [
       { href: "/teacher", label: "Home", icon: NAV_ANIMATED_ICONS.home },
@@ -50,15 +51,18 @@ export function TeacherSidebar({
   isCollapsed,
   onToggle,
   sample,
-}: Pick<AppSidebarProps, "isCollapsed" | "onToggle" | "sample">) {
+  collapseInTopBar,
+}: Pick<AppSidebarProps, "isCollapsed" | "onToggle" | "sample" | "collapseInTopBar">) {
   return (
     <AppSidebar
       roleLabel="Teacher"
       roleIcon={Presentation}
-      navSections={navSections}
+      navSections={teacherNavSections}
       isCollapsed={isCollapsed}
       onToggle={onToggle}
       sample={sample}
+      collapseInTopBar={collapseInTopBar}
+      clear={CLEAR_CHROME && !sample}
     />
   );
 }

@@ -4,6 +4,7 @@ import { GraduationCap } from "lucide-react";
 import { AppSidebar, NavSection } from "./app-sidebar";
 import { NAV_ANIMATED_ICONS } from "./nav-animated-icons";
 import { useStudentAi } from "@/contexts/student-ai-context";
+import { CLEAR_CHROME } from "./chrome-look";
 
 // Five pages, one question each: what now (Home), what's due (Assignments), how did I do
 // (Grades), my study tools (Study), help if I want it (Raise, only when the teacher has turned it
@@ -78,6 +79,8 @@ export function StudentSidebar({
       navSections={aiOn ? studentNavSections : studentNavSectionsNoAi}
       isCollapsed={isCollapsed}
       onToggle={onToggle}
+      collapseInTopBar
+      clear={CLEAR_CHROME}
     />
   );
 }

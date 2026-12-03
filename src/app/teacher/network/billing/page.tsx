@@ -1,5 +1,6 @@
 "use client";
 
+import { AppLoader } from "@/components/ui/app-loader";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/auth-context";
@@ -173,10 +174,7 @@ export default function BillingPage() {
 
   if (loading || authLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[50vh] gap-3">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-sm font-medium text-muted-foreground">Loading AI credit...</p>
-      </div>
+      <AppLoader fullScreen={false} label="Loading AI credit" />
     );
   }
 

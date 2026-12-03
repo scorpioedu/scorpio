@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   classInvitePath,
@@ -8,7 +8,8 @@ import {
   networkInvitePath,
   studyNextPath,
 } from "@/lib/onboarding-links";
-import { login, logout } from "@/lib/firebase";
+import { login } from "@/lib/firebase";
+import { FinishSignup } from "@/components/auth/finish-signup";
 import { useAuth } from "@/contexts/auth-context";
 import { AuthSplit } from "@/components/landing/auth-split";
 import { Button } from "@/components/ui/button";
@@ -84,13 +85,19 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [recoveryEmail, setRecoveryEmail] = useState("");
-  const [recoveryRole, setRecoveryRole] = useState<"student" | "teacher">("student");
-  const [recoveryAccessCode, setRecoveryAccessCode] = useState("");
-  const [isRecovering] = useState(false);
-
-  // An empty field falls back to the signed-in account's email.
-  const recoveryEmailValue = recoveryEmail || user?.email || "";
+  const finishSignup = useCallback(
+    (joined: "teacher" | "student") => {
+      window.location.href =
+        joined === "teacher"
+          ? teacherInvite
+            ? networkInvitePath(teacherInvite)
+            : "/teacher"
+          : classCode
+            ? classInvitePath(classCode)
+            : (studyNext ?? "/student");
+    },
+    [teacherInvite, classCode, studyNext],
+  );
 
   const handleLogin = async (role: "teacher" | "student") => {
     console.log(`[Login] Starting login for role: ${role}`);
@@ -143,7 +150,7 @@ function LoginForm() {
     } catch (err: unknown) {
       console.error("[Login] Detailed Error:", err);
       const message = errorMessage(err);
-      // The password was right but the profile is unfinished: the Account Recovery screen that
+      // The password was right but sign-up is unfinished: the "Finish signing up" step that
       // appears says what to do, so don't also claim the password was wrong.
       if (message === "Complete registration first") setError("");
       else setError(loginErrorText(err));
@@ -151,112 +158,11 @@ function LoginForm() {
     }
   };
 
-  const handleLogout = async () => {
-    await logout();
-  };
-
-  const handleRecovery = async () => {
-    if (!recoveryEmailValue) {
-      setError("Please enter your email");
-      return;
-    }
-
-    setError(
-      "For account recovery, contact rushil@scorpioedu.org. Roles cannot be restored from this browser.",
-    );
-  };
+  // Signed in with no profile: the sign-up code was never entered.
   if (user && role === null) {
     return (
       <AuthSplit>
-        <div>
-          <h1 className="font-semibold text-3xl tracking-tight">Account recovery</h1>
-          <p className="mt-2 mb-6 text-sm text-muted-foreground">
-            Profile setup was interrupted. Complete it now to continue.
-          </p>
-          <div className="space-y-4">
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs rounded-md mb-4"
-              >
-                {error}
-              </motion.div>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="rec-email" className="text-sm font-medium">
-                Account Email
-              </Label>
-              <Input
-                id="rec-email"
-                type="email"
-                placeholder="Enter your email"
-                value={recoveryEmailValue}
-                onChange={(e) => setRecoveryEmail(e.target.value)}
-                disabled={loading}
-              />
-            </div>
-
-            <div className="space-y-3">
-              <Label className="text-sm font-medium">Account Role</Label>
-              <Tabs
-                defaultValue="student"
-                onValueChange={(v) => setRecoveryRole(v as "student" | "teacher")}
-                className="w-full"
-              >
-                <TabsList className="grid w-full grid-cols-2 bg-muted/30 p-1">
-                  <TabsTrigger value="student" className="flex items-center gap-2 cursor-pointer">
-                    <ClickIcon icon={AnimatedGraduationCap} className="h-4 w-4" />
-                    Student
-                  </TabsTrigger>
-                  <TabsTrigger value="teacher" className="flex items-center gap-2 cursor-pointer">
-                    <ClickIcon icon={AnimatedPresentation} className="h-4 w-4" />
-                    Teacher
-                  </TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-
-            {recoveryRole === "teacher" && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="space-y-2 pt-2"
-              >
-                <Label htmlFor="rec-code" className="text-sm font-medium">
-                  Teacher Access Code
-                </Label>
-                <Input
-                  id="rec-code"
-                  type="password"
-                  placeholder="Enter required access code"
-                  value={recoveryAccessCode}
-                  onChange={(e) => setRecoveryAccessCode(e.target.value)}
-                  disabled={loading}
-                />
-              </motion.div>
-            )}
-
-            <div className="pt-4 flex flex-col gap-3">
-              <Button
-                className="w-full h-11 bg-primary text-primary-foreground hover:bg-primary/90"
-                onClick={handleRecovery}
-                disabled={loading}
-              >
-                {loading && isRecovering ? "Setting up profile..." : "Finalize Profile"}
-              </Button>
-              <Button
-                variant="ghost"
-                className="w-full text-muted-foreground hover:text-foreground transition-colors py-2 h-auto"
-                onClick={handleLogout}
-                disabled={loading}
-              >
-                Sign Out & Start Over
-              </Button>
-            </div>
-          </div>
-        </div>
+        <FinishSignup signUpPath={signUpPath} onVerified={finishSignup} />
       </AuthSplit>
     );
   }

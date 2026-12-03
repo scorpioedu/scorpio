@@ -658,7 +658,7 @@ export default function GradeSubmissionPage() {
 
         {/* Sidebar (Right) */}
         <div className="space-y-6">
-          <div className="sticky top-6 space-y-6">
+          <div className="sticky top-6 space-y-6 md:top-20">
             <Card className="shadow-lg border-primary/10">
               <CardHeader className="pb-2">
                 <CardTitle className="text-xs uppercase tracking-wider text-muted-foreground">

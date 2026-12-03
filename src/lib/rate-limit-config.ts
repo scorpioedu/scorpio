@@ -48,12 +48,18 @@ export const RATE_LIMITS = {
   support: { windowMs: MINUTE, maxRequests: 5, onError: "open" },
   session: { windowMs: MINUTE, maxRequests: 60, onError: "open" },
   register: { windowMs: MINUTE, maxRequests: 20, onError: "open" },
+  // Sign-up codes. Sending mails an address the caller has not proven is theirs, and checking is a
+  // brute-force target, so all fail closed. The send route also has a per-IP cap (emailCodeIp).
+  emailCodeSend: { windowMs: 60 * MINUTE, maxRequests: 12, onError: "closed" },
+  emailCodeVerify: { windowMs: MINUTE, maxRequests: 20, onError: "closed" },
   write: { windowMs: MINUTE, maxRequests: 120, onError: "open" },
   insights: { windowMs: MINUTE, maxRequests: 30, onError: "open" },
 
   // Unauthenticated routes, per trusted client IP.
   teacherCode: { windowMs: MINUTE, maxRequests: 30, onError: "closed", noIp: 600 },
   requestAccess: { windowMs: MINUTE, maxRequests: 20, onError: "closed", noIp: 600 },
+  // A whole school signs up behind one IP, so this is far above one class.
+  emailCodeIp: { windowMs: 60 * MINUTE, maxRequests: 300, onError: "closed", noIp: 2000 },
   githubStats: { windowMs: MINUTE, maxRequests: 30, onError: "open", noIp: "skip" },
   // Study practice: open to visitors (per IP) and students (per uid). Answers reveal keys, so a
   // generous human pace but not a scrape.

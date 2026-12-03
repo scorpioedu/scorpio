@@ -4,7 +4,7 @@ jest.mock('../../src/lib/firebase-admin',()=>{
  const admin=jest.requireActual<typeof import('firebase-admin')>('firebase-admin');
  if(!process.env.FIRESTORE_EMULATOR_HOST)throw new Error('Emulator required');
  if(!admin.apps.length)admin.initializeApp({projectId:'demo-scorpio-security'});
- return {adminDb:admin.firestore(),adminFieldWithValue:admin.firestore.FieldValue,adminAuth:{verifyIdToken:async(token:string)=>({uid:token,email:`${token}@example.test`,auth_time:Math.floor(Date.now()/1000)}),deleteUser:jest.fn(async()=>undefined)}};
+ return {adminDb:admin.firestore(),adminFieldWithValue:admin.firestore.FieldValue,adminAuth:{verifyIdToken:async(token:string)=>({uid:token,email:`${token}@example.test`,email_verified:true,auth_time:Math.floor(Date.now()/1000)}),deleteUser:jest.fn(async()=>undefined)}};
 });
 import { POST as register } from '../../src/app/api/auth/register/route';
 import { POST as createAssignment, GET as teacherAssignment } from '../../src/app/api/assignments/route';

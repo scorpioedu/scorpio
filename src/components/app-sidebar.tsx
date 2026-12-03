@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { useIconHover } from "@animateicons/react";
 import { LeafIcon } from "@animateicons/react/lucide/leaf-icon";
 import { MenuIcon } from "@animateicons/react/lucide/menu-icon";
@@ -11,6 +12,8 @@ import { PanelLeftOpenIcon } from "@animateicons/react/lucide/panel-left-open-ic
 import { XIcon } from "@animateicons/react/lucide/x-icon";
 import type { AnimatedIcon } from "@/components/nav-animated-icons";
 import { CompassLogo } from "@/components/ui/compass-logo";
+import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
 import {
@@ -33,6 +36,7 @@ import {
   AnimatedSidebarRail,
   AnimatedSidebarTrigger,
   useAnimatedSidebar,
+  useRailTooltip,
 } from "@/components/motion/animated-sidebar";
 
 const SustainabilityContent = dynamic(() => import("@/components/sustainability-content"), {
@@ -79,6 +83,16 @@ export interface NavSection {
   placement?: "bottom";
 }
 
+/**
+ * The clear look (see components/chrome-look.ts): a thin, lightly blurred see-through panel, and a
+ * current page marked by a faint tint with a hairline edge instead of a solid grey pill.
+ */
+const CLEAR_PANEL = cn(
+  "h-dvh border-border/30 bg-background/40 backdrop-blur-md",
+  "[&_[data-slot=sidebar-active]]:bg-foreground/[0.06] [&_[data-slot=sidebar-active]]:ring-1",
+  "[&_[data-slot=sidebar-active]]:ring-inset [&_[data-slot=sidebar-active]]:ring-foreground/[0.08]",
+);
+
 const ROOT_ROUTES = new Set(["/teacher", "/student", "/admin"]);
 
 function routeMatches(path: string, href: string): boolean {
@@ -93,6 +107,21 @@ function isNavLinkActive(item: NavLink | NavChild, path: string | null): boolean
   return "children" in item && !!item.children?.some((child) => isNavLinkActive(child, path));
 }
 
+/**
+ * The name of the page showing at `path`: the open child page if there is one, otherwise the nav
+ * item it belongs to. Null when the path is not in the nav.
+ */
+export function activeNavLabel(sections: NavSection[], path: string | null): string | null {
+  for (const section of sections) {
+    for (const item of section.items) {
+      if ("dialog" in item || !isNavLinkActive(item, path)) continue;
+      const child = item.children?.find((c) => isNavLinkActive(c, path));
+      return child?.label ?? item.label;
+    }
+  }
+  return null;
+}
+
 export interface AppSidebarProps {
   roleLabel: string;
   roleIcon?: React.ComponentType<{ className?: string }>;
@@ -105,6 +134,10 @@ export interface AppSidebarProps {
     activeHref: string;
     onSelect: (href: string) => void;
   };
+  /** The page's top bar has the collapse button, so the footer leaves it out. */
+  collapseInTopBar?: boolean;
+  /** No fill of its own: the page's surface shows through, with a hairline edge (desktop only). */
+  clear?: boolean;
 }
 
 /**
@@ -222,12 +255,73 @@ function SustainabilityDialogItem({ label }: { label: string }) {
   );
 }
 
+/**
+ * The profile row in the sidebar footer, which opens Settings. Folded to the icon rail it is just
+ * the avatar, named in a tooltip. The Settings code loads the first time it is opened.
+ */
+function ProfileSettingsButton({
+  initials,
+  name,
+  email,
+  isCollapsed,
+}: {
+  initials: string;
+  name: string;
+  email: string;
+  isCollapsed: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const tip = useRailTooltip(isCollapsed);
+  return (
+    <>
+      <Tooltip {...tip}>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={`Settings for ${name}`}
+            onClick={() => {
+              setLoaded(true);
+              setOpen(true);
+            }}
+            className="group/profile flex w-full cursor-pointer items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[state=collapsed]/sidebar:justify-center"
+          >
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-xs font-bold text-primary">
+              {initials}
+            </span>
+            <span className="min-w-0 flex-1 group-data-[state=collapsed]/sidebar:hidden">
+              <span className="block truncate text-sm font-semibold leading-tight text-foreground">
+                {name}
+              </span>
+              {email && (
+                <span className="block truncate text-xs text-muted-foreground">{email}</span>
+              )}
+            </span>
+            <ChevronRight
+              aria-hidden="true"
+              className="size-4 shrink-0 text-muted-foreground transition-transform group-hover/profile:translate-x-0.5 group-data-[state=collapsed]/sidebar:hidden"
+            />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="right" sideOffset={10}>
+          Settings
+          <span className="block opacity-70">{name}</span>
+        </TooltipContent>
+      </Tooltip>
+      {loaded && <SettingsDialog open={open} onOpenChange={setOpen} />}
+    </>
+  );
+}
+
 function SidebarFooterSection({
   roleLabel,
   isCollapsed,
+  collapseInTopBar,
 }: {
   roleLabel: string;
   isCollapsed: boolean;
+  collapseInTopBar?: boolean;
 }) {
   const { profile, user } = useAuth();
 
@@ -252,28 +346,40 @@ function SidebarFooterSection({
 
   return (
     <AnimatedSidebarFooter className="gap-2.5 border-t border-border/30 p-3">
-      {/* User profile card */}
-      <div className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-muted/40 group-data-[state=collapsed]/sidebar:justify-center">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary text-xs font-bold border border-primary/20">
-          {initials}
-        </span>
-        <div className="min-w-0 flex-1 group-data-[state=collapsed]/sidebar:hidden">
-          <p className="truncate text-sm font-semibold text-foreground leading-tight">
-            {displayName || roleLabel}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">
-            {email || `${roleLabel.toLowerCase()}@scorpio.edu`}
-          </p>
-        </div>
-      </div>
+      {/* With the collapse button in the top bar, the profile row itself opens Settings. */}
+      {collapseInTopBar ? (
+        <ProfileSettingsButton
+          initials={initials}
+          name={displayName || roleLabel}
+          email={email}
+          isCollapsed={isCollapsed}
+        />
+      ) : (
+        <>
+          {/* User profile card */}
+          <div className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-muted/40 group-data-[state=collapsed]/sidebar:justify-center">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary text-xs font-bold border border-primary/20">
+              {initials}
+            </span>
+            <div className="min-w-0 flex-1 group-data-[state=collapsed]/sidebar:hidden">
+              <p className="truncate text-sm font-semibold text-foreground leading-tight">
+                {displayName || roleLabel}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {email || `${roleLabel.toLowerCase()}@scorpio.edu`}
+              </p>
+            </div>
+          </div>
 
-      {/* Control row: Settings & Collapse Toggle */}
-      <div className="flex items-center justify-between pt-1 border-t border-border/20 group-data-[state=collapsed]/sidebar:flex-col group-data-[state=collapsed]/sidebar:gap-2">
-        <div className="flex items-center gap-1 group-data-[state=collapsed]/sidebar:flex-col">
-          <SettingsDialog />
-        </div>
-        <CollapseTrigger isCollapsed={isCollapsed} />
-      </div>
+          {/* Control row: Settings & Collapse Toggle */}
+          <div className="flex items-center justify-between pt-1 border-t border-border/20 group-data-[state=collapsed]/sidebar:flex-col group-data-[state=collapsed]/sidebar:gap-2">
+            <div className="flex items-center gap-1 group-data-[state=collapsed]/sidebar:flex-col">
+              <SettingsDialog />
+            </div>
+            <CollapseTrigger isCollapsed={isCollapsed} />
+          </div>
+        </>
+      )}
     </AnimatedSidebarFooter>
   );
 }
@@ -285,6 +391,8 @@ export function AppSidebar({
   isCollapsed,
   onToggle,
   sample,
+  collapseInTopBar,
+  clear,
 }: AppSidebarProps) {
   const pathname = usePathname();
   const currentPath = sample ? sample.activeHref : pathname;
@@ -320,7 +428,9 @@ export function AppSidebar({
         panelClassName={
           sample
             ? "static h-full border-border/40 bg-card"
-            : "h-dvh border-border/40 bg-card/60 backdrop-blur-xl"
+            : clear
+              ? CLEAR_PANEL
+              : "h-dvh border-border/40 bg-card/60 backdrop-blur-xl"
         }
       >
         {/* Minimal, clean top header without slop */}
@@ -351,7 +461,7 @@ export function AppSidebar({
                 <AnimatedSidebarGroupLabel>{section.label}</AnimatedSidebarGroupLabel>
               )}
               <AnimatedSidebarGroupContent>
-                <AnimatedSidebarMenu>
+                <AnimatedSidebarMenu pillClassName={clear ? "bg-foreground/[0.04]" : undefined}>
                   {section.items.map((item) => {
                     if ("dialog" in item) {
                       return <SustainabilityDialogItem key={item.dialog} label={item.label} />;
@@ -380,7 +490,13 @@ export function AppSidebar({
                                   href={sample ? undefined : child.href}
                                   isActive={isNavLinkActive(child, currentPath)}
                                   onSelect={sample ? () => sample.onSelect(child.href) : undefined}
-                                  className="text-sm"
+                                  className={cn(
+                                    "text-sm",
+                                    clear &&
+                                      (isNavLinkActive(child, currentPath)
+                                        ? "bg-foreground/[0.06]"
+                                        : "hover:bg-foreground/[0.04]"),
+                                  )}
                                 >
                                   {child.label}
                                 </AnimatedSidebarMenuSubButton>
@@ -437,7 +553,11 @@ export function AppSidebar({
             </div>
           </AnimatedSidebarFooter>
         ) : (
-          <SidebarFooterSection roleLabel={roleLabel} isCollapsed={isCollapsed} />
+          <SidebarFooterSection
+            roleLabel={roleLabel}
+            isCollapsed={isCollapsed}
+            collapseInTopBar={collapseInTopBar}
+          />
         )}
 
         <AnimatedSidebarRail />

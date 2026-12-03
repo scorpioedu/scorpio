@@ -3,9 +3,11 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { inviteAuthPath, STUDY_HOME, studyNextPath } from "@/lib/onboarding-links";
-import { register } from "@/lib/firebase";
+import { register, startSession } from "@/lib/firebase";
+import { VerifyEmailStep } from "@/components/auth/verify-email-step";
 import { InviteCelebration } from "@/components/invite-celebration";
 import { AuthSplit } from "@/components/landing/auth-split";
+import { LineLoader } from "@/components/ui/line-loader";
 import { Button } from "@/components/ui/button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
@@ -31,9 +33,20 @@ import {
 
 export default function SignupPage() {
   return (
-    <Suspense fallback={<p className="p-8">Loading sign up…</p>}>
+    <Suspense fallback={<SignupShell />}>
       <SignupForm />
     </Suspense>
+  );
+}
+
+/** Shown until `useSearchParams` resolves: the real heading, with the form's room held. */
+function SignupShell() {
+  return (
+    <AuthSplit side="left" wide>
+      <h1 className="font-semibold text-4xl tracking-tight">Join Scorpio.</h1>
+      <p className="mt-2 mb-8 text-sm text-muted-foreground">Create your account to get started.</p>
+      <LineLoader className="min-h-[420px]" />
+    </AuthSplit>
   );
 }
 
@@ -62,6 +75,17 @@ function SignupForm() {
   );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Set once the code is on its way: the form gives place to the code step.
+  const [sent, setSent] = useState<{ email: string; resendInSeconds: number } | null>(null);
+
+  // A student who joined no class has nothing on Home yet, so they start in Study (or the Study
+  // page a link asked for).
+  const enter = (role: "teacher" | "student") => {
+    router.refresh();
+    router.push(
+      role === "teacher" ? "/teacher" : (studyNext ?? (classCode.trim() ? "/student" : STUDY_HOME)),
+    );
+  };
 
   const { left, leave, leaveAll } = useLeftFields();
   const values = { name, email, password };
@@ -135,31 +159,16 @@ function SignupForm() {
     }
 
     try {
-      const userCredential = await register(
+      const result = await register(
         email,
         password,
         role,
         name,
         (role === "teacher" ? accessCode : classCode).trim(),
       );
-      const idToken = await userCredential.user.getIdToken();
-
-      const sessionResponse = await fetch("/api/auth/session", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken }),
-      });
-      if (!sessionResponse.ok)
-        throw new Error("Your account was created. Please sign in to continue.");
-
-      router.refresh();
-      // A student who joined no class has nothing on Home yet, so they start in Study (or the Study
-      // page a link asked for).
-      router.push(
-        role === "teacher"
-          ? "/teacher"
-          : (studyNext ?? (classCode.trim() ? "/student" : STUDY_HOME)),
-      );
+      if (result.status === "sent") return setSent(result);
+      await startSession();
+      enter(result.role);
     } catch (err: unknown) {
       console.error(err);
       if (errorCode(err) === "auth/email-already-in-use") {
@@ -175,6 +184,13 @@ function SignupForm() {
       setLoading(false);
     }
   };
+
+  if (sent)
+    return (
+      <AuthSplit side="left" wide>
+        <VerifyEmailStep {...sent} onVerified={enter} onStartOver={() => setSent(null)} />
+      </AuthSplit>
+    );
 
   return (
     <AuthSplit side="left" wide>
