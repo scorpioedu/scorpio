@@ -27,7 +27,7 @@ beforeAll(async () => {
  });
 },30000);
 afterAll(async()=>{await env.cleanup()});
-const db = (id: string, extra?: { email: string }) => env.authenticatedContext(id, extra).firestore();
+const db = (id: string, extra?: { email: string; email_verified?: boolean }) => env.authenticatedContext(id, extra).firestore();
 const fx = (id: string) => env.authenticatedContext(id).storage();
 const bytes = (s: string) => new TextEncoder().encode(s);
 
@@ -94,7 +94,8 @@ describe('users (D-005)', () => {
   await assertSucceeds(setDoc(doc(db('sa'),'users/sa'),{preferences:{autoRedirectPortal:true}},{merge:true}));
  });
  test('user may set email only to their verified auth email', async () => {
-  const s = db('sa',{email:'sa@example.test'});
+  const s = db('sa',{email:'sa@example.test',email_verified:true});
+  await assertFails(updateDoc(doc(db('sa',{email:'new@example.test',email_verified:false}),'users/sa'),{email:'new@example.test'}));
   await assertSucceeds(updateDoc(doc(s,'users/sa'),{email:'sa@example.test'}));
   await assertFails(updateDoc(doc(s,'users/sa'),{email:'victim@example.test'}));
   await assertFails(updateDoc(doc(db('sa'),'users/sa'),{email:'victim@example.test'}));

@@ -21,6 +21,7 @@ jest.mock('../../src/lib/firebase-admin', () => {
       verifyIdToken: async (token: string) => ({
         uid: token,
         email: `${token}@example.test`,
+        email_verified: true,
         auth_time: Math.floor(Date.now() / 1000),
         // RT-06: platform admins are identified by the `admin: true` custom claim, not a shared secret.
         ...(token === 'e2e-admin-root' ? { admin: true } : {}),

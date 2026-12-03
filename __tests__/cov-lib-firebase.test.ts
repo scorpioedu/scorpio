@@ -209,33 +209,60 @@ describe('auth helpers', () => {
   let fetchMock: jest.Mock;
   beforeEach(() => { fetchMock = jest.fn(); g.fetch = fetchMock; });
 
-  it('register creates the user, calls the register API with the id token and returns the credential', async () => {
-    const credential = { user: { getIdToken: jest.fn().mockResolvedValue('tok') } };
-    mockCreateUser.mockResolvedValue(credential);
-    fetchMock.mockResolvedValue(okResponse());
-    const out = await load().register('a@b.c', 'pw', 'teacher', 'Ann', 'CODE');
-    expect(out).toBe(credential);
+  const newUser = () => ({ getIdToken: jest.fn().mockResolvedValue('tok') });
+  const sent = { status: 'sent', email: 'a@b.c', resendInSeconds: 60 };
+  const taken = Object.assign(new Error('taken'), { code: 'auth/email-already-in-use' });
+  /** The helpers read the signed-in user off auth, as the SDK sets it on create or sign-in. */
+  const signsIn = (mock: jest.Mock, user = newUser()) => {
+    mock.mockImplementation(async () => { mockAuth.currentUser = { uid: 'u', ...user }; return { user }; });
+    return user;
+  };
+  afterEach(() => { mockAuth.currentUser = null; });
+
+  it('register creates the sign-in account and asks for a code with a refreshed token', async () => {
+    const user = signsIn(mockCreateUser);
+    fetchMock.mockResolvedValue(okResponse(sent));
+    expect(await load().register('a@b.c', 'pw', 'teacher', 'Ann', 'CODE')).toEqual(sent);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/auth/register');
+    expect(url).toBe('/api/auth/email-code');
     expect(init.headers.Authorization).toBe('Bearer tok');
     expect(JSON.parse(init.body)).toEqual({ role: 'teacher', name: 'Ann', code: 'CODE' });
+    expect(user.getIdToken).toHaveBeenCalledWith(true);
   });
 
   it('register rolls back the new auth user and surfaces the API error', async () => {
-    const credential = { user: { getIdToken: jest.fn().mockResolvedValue('tok') } };
-    mockCreateUser.mockResolvedValue(credential);
+    const user = signsIn(mockCreateUser);
     mockDeleteUser.mockResolvedValue(undefined);
     fetchMock.mockResolvedValue(failResponse({ error: 'Bad code' }));
     await expect(load().register('a@b.c', 'pw', 'student', 'Bo')).rejects.toThrow('Bad code');
-    expect(mockDeleteUser).toHaveBeenCalledWith(credential.user);
+    expect(mockDeleteUser).toHaveBeenCalledWith(user);
   });
 
   it('register uses a default message and tolerates a failing rollback', async () => {
-    const credential = { user: { getIdToken: jest.fn().mockResolvedValue('tok') } };
-    mockCreateUser.mockResolvedValue(credential);
+    signsIn(mockCreateUser);
     mockDeleteUser.mockRejectedValue(new Error('cannot delete'));
     fetchMock.mockResolvedValue(failResponse({}));
     await expect(load().register('a@b.c', 'pw', 'student', 'Bo')).rejects.toThrow('Registration failed');
+  });
+
+  it('register resumes an unfinished sign-up with the same password and never deletes that account', async () => {
+    mockCreateUser.mockRejectedValue(taken);
+    signsIn(mockSignIn);
+    mockDeleteUser.mockClear();
+    mockSignOut.mockResolvedValue(undefined);
+    fetchMock.mockResolvedValueOnce(okResponse(sent));
+    expect(await load().register('a@b.c', 'pw', 'student', 'Bo')).toEqual(sent);
+    fetchMock.mockResolvedValue(failResponse({ error: 'Profile already exists; sign in instead' }));
+    await expect(load().register('a@b.c', 'pw', 'student', 'Bo')).rejects.toThrow('Profile already exists');
+    expect(mockSignOut).toHaveBeenCalled();
+    expect(mockDeleteUser).not.toHaveBeenCalled();
+  });
+
+  it('register reports the address as taken when the password does not match', async () => {
+    mockCreateUser.mockRejectedValue(taken);
+    mockSignIn.mockRejectedValue(new Error('wrong password'));
+    await expect(load().register('a@b.c', 'pw', 'student', 'Bo')).rejects.toBe(taken);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('login delegates to signInWithEmailAndPassword', async () => {

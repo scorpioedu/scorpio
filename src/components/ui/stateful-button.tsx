@@ -12,7 +12,10 @@ import { cn } from "@/lib/utils";
 
 export type ButtonState = "idle" | "loading" | "success";
 
-/** An icon slot that opens and closes its own width, so the label never jumps. */
+/**
+ * An icon slot that opens and closes its own width, so the label never jumps. The parent
+ * AnimatePresence's `custom` says whether to close at once (after a failure).
+ */
 function IconSlot({ children }: { children: React.ReactNode }) {
   const reduce = useReducedMotion() ?? false;
   const hidden = reduce
@@ -21,6 +24,12 @@ function IconSlot({ children }: { children: React.ReactNode }) {
   return (
     <motion.span
       aria-hidden
+      variants={{
+        exit: (instant: boolean) => ({
+          ...hidden,
+          transition: reduce || instant ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT },
+        }),
+      }}
       initial={hidden}
       animate={{
         opacity: 1,
@@ -30,10 +39,7 @@ function IconSlot({ children }: { children: React.ReactNode }) {
         filter: "blur(0px)",
         transition: reduce ? { duration: 0 } : SPRING_SWAP,
       }}
-      exit={{
-        ...hidden,
-        transition: reduce ? { duration: 0 } : { duration: 0.16, ease: EASE_OUT },
-      }}
+      exit="exit"
       className="inline-grid shrink-0 place-items-center overflow-hidden"
     >
       {children}
@@ -63,6 +69,14 @@ export function StatefulButton({
   icon?: React.ReactNode;
 }) {
   const label = state === "loading" ? loadingText : state === "success" ? successText : children;
+  // Loading straight back to idle means the action failed: the label returns at once, without
+  // rolling, so a failure doesn't look like progress.
+  const [previous, setPrevious] = React.useState(state);
+  const [failed, setFailed] = React.useState(false);
+  if (previous !== state) {
+    setPrevious(state);
+    setFailed(previous === "loading" && state === "idle");
+  }
   return (
     <Button
       {...props}
@@ -72,7 +86,7 @@ export function StatefulButton({
       className={cn(className, state === "success" && "disabled:opacity-100")}
     >
       <span aria-live="polite" className="inline-flex items-center justify-center">
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={false} custom={failed}>
           {state === "loading" ? (
             <IconSlot key="loading">
               <Loader2 className="animate-spin" />
@@ -86,7 +100,9 @@ export function StatefulButton({
           ) : null}
         </AnimatePresence>
         {/* Progress inside one state (an upload percentage) updates in place. */}
-        <SwapText value={state === "loading" ? "loading" : label}>{label}</SwapText>
+        <SwapText value={state === "loading" ? "loading" : label} instant={failed}>
+          {label}
+        </SwapText>
       </span>
     </Button>
   );

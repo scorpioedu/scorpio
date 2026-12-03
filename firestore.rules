@@ -32,7 +32,8 @@ service cloud.firestore {
         (id == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','email','lastLoginAt','preferences','appearance','photoURL','theme']) &&
           // D-005: Cloud Functions mail to users/{uid}.email, so it may only be set to the verified auth email.
           (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email']) ||
-            request.resource.data.get('email', null) == request.auth.token.get('email', null))) ||
+            (request.resource.data.get('email', null) == request.auth.token.get('email', null) &&
+              request.auth.token.get('email_verified', false) == true))) ||
         (teacher() && resource.data.get('teacherId', null) == request.auth.uid &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teacherId','courseId','organizationId']) &&
           request.resource.data.teacherId == null && request.resource.data.courseId == null && request.resource.data.organizationId == null));

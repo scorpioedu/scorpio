@@ -683,3 +683,67 @@ html {
     transform: none;
   }
 }
+
+/* LineLoader: light runs along each field line, one after another, fading in and out at the ends. */
+.line-flow {
+  stroke-dasharray: 0.28 1;
+  stroke-dashoffset: 0.28;
+  opacity: 0;
+  animation:
+    line-flow 1.5s cubic-bezier(0.77, 0, 0.175, 1) infinite,
+    line-ends 1.5s linear infinite;
+}
+@keyframes line-flow {
+  from {
+    stroke-dashoffset: 0.28;
+  }
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+/* A pulse is invisible where it enters and leaves its line, so it never pops in or cuts off. */
+@keyframes line-ends {
+  0% {
+    opacity: 0;
+  }
+  25%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .line-flow {
+    animation: none;
+    stroke-dasharray: none;
+    opacity: 0.55;
+  }
+}
+
+/* AppLoader: wait a beat before showing, then turn slowly. */
+.app-loader {
+  display: inline-flex;
+  opacity: 0;
+  animation: app-loader-in 0.6s ease-out 0.3s forwards;
+}
+.app-loader-spin {
+  animation: app-loader-spin 6s linear infinite;
+}
+@keyframes app-loader-in {
+  to {
+    opacity: 0.6;
+  }
+}
+@keyframes app-loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-loader-spin {
+    animation: none;
+  }
+}

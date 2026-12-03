@@ -725,7 +725,7 @@ describe("POST /api/teacher/network/portfolio", () => {
 // ---------------------------------------------------------------------------------------------------------------
 describe("POST /api/auth/register", () => {
   beforeEach(() => {
-    mockVerifyIdToken.mockResolvedValue({ uid: "u1", email: "u1@school.test" });
+    mockVerifyIdToken.mockResolvedValue({ uid: "u1", email: "u1@school.test", email_verified: true });
     mockDb.seed("courses/c1", { code: "PHYS101", name: "Physics", teacherId: "t1" });
     mockDb.seed("users/t1", { role: "teacher", organizationId: "org1" });
   });
@@ -736,6 +736,13 @@ describe("POST /api/auth/register", () => {
     const res = await register(req({ role: "student", name: "A" }, false));
     expect(res.status).toBe(401);
     expect(await json(res)).toEqual({ error: "Authentication required" });
+  });
+
+  test("403 for an unverified address and nothing is written", async () => {
+    mockVerifyIdToken.mockResolvedValue({ uid: "u1", email: "u1@school.test" });
+    const res = await call({ role: "student", name: "A" });
+    expect(res.status).toBe(403);
+    expect(mockDb.writes).toEqual([]);
   });
 
   test("429 from the limiter is returned as is and nothing is written", async () => {

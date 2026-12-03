@@ -1,4 +1,6 @@
 "use client";
+import { LineLoader } from "@/components/ui/line-loader";
+import { AppLoader } from "@/components/ui/app-loader";
 import { networkInvitePath } from "@/lib/onboarding-links";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
@@ -539,12 +541,7 @@ export default function NetworkPage() {
 
   if (loading || authLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-muted-foreground font-medium animate-pulse text-lg">
-          Connecting to Department Network...
-        </p>
-      </div>
+      <AppLoader fullScreen={false} label="Loading your department" />
     );
   }
 
@@ -862,10 +859,7 @@ export default function NetworkPage() {
             </div>
           </div>
         ) : !organization ? (
-          <div className="flex flex-col items-center justify-center min-h-[40vh] gap-4">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <p className="text-muted-foreground font-medium">Retrieving department details...</p>
-          </div>
+          <LineLoader label="Loading department details…" className="min-h-[40vh]" />
         ) : (
           /* ─── 3 Clean, Focused Tabs ───────────────────────────── */
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">

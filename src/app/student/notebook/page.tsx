@@ -1,4 +1,5 @@
 "use client";
+import { LineLoader } from "@/components/ui/line-loader";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { defaultNotebookId } from "@/lib/notebook-ids";
 
@@ -36,7 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
-import { Loader2, PenLine, Trash2, BookMarked, Lock, Crown } from "lucide-react";
+import { PenLine, Trash2, BookMarked, Lock, Crown } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { EllipsisVerticalIcon as AnimatedEllipsisVertical } from "@animateicons/react/lucide/ellipsis-vertical-icon";
 import { EyeIcon as AnimatedEye } from "@animateicons/react/lucide/eye-icon";
@@ -803,12 +804,7 @@ export default function NotebookPage() {
           <div className="flex-1 overflow-hidden relative">
             {loading ? (
               <div className="h-full w-full flex items-center justify-center bg-muted backdrop-blur-sm">
-                <div className="text-center space-y-4">
-                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mx-auto" />
-                  <p className="text-[10px] font-black uppercase text-muted-foreground tracking-[0.3em]">
-                    Loading notebooks…
-                  </p>
-                </div>
+                <LineLoader label="Loading notebooks…" />
               </div>
             ) : isEditing ? (
               editorMode === "rich-text" ? (

@@ -322,6 +322,54 @@ export async function convertFilesToBase64(files: File[]): Promise<WorkFile[]> {
 }
 
 // Auth functions
+export type SignupResult =
+  | { status: "sent"; email: string; resendInSeconds: number }
+  | { status: "registered"; role: "teacher" | "student" };
+
+/** An error from the sign-up code routes. `needsDetails`: there is nothing stored to resume. */
+export class SignupError extends Error {
+  constructor(
+    message: string,
+    readonly needsDetails = false,
+  ) {
+    super(message);
+    this.name = "SignupError";
+  }
+}
+
+async function postSignup(path: string, body: unknown): Promise<SignupResult> {
+  const user = auth.currentUser;
+  if (!user) throw new SignupError("Your sign-up session ended. Start again.");
+  const response = await fetch(path, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      // Refreshed, so an address verified a moment ago (code or password reset) counts.
+      Authorization: `Bearer ${await user.getIdToken(true)}`,
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new SignupError(data.error || "Registration failed", !!data.needsDetails);
+  return data;
+}
+
+/** Sends a sign-up code if no usable one is out. Without details it resumes the stored sign-up. */
+export const requestEmailCode = (details?: {
+  role: "teacher" | "student";
+  name: string;
+  code?: string;
+}) => postSignup("/api/auth/email-code", details ?? {});
+
+/** Replaces the code with a new one (after the resend cooldown). */
+export const resendEmailCode = () => postSignup("/api/auth/email-code", { resend: true });
+
+export const verifyEmailCode = (otp: string) => postSignup("/api/auth/email-code/verify", { otp });
+
+/**
+ * Creates the sign-in account and emails its code; the profile is created once the code is entered.
+ * Someone who left before entering it can submit the form again with the same password.
+ */
 export const register = async (
   email: string,
   password: string,
@@ -329,22 +377,42 @@ export const register = async (
   name: string,
   code?: string,
 ) => {
-  const credential = await createUserWithEmailAndPassword(auth, email, password);
+  let created = true;
+  let credential;
   try {
-    const response = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${await credential.user.getIdToken()}`,
-      },
-      body: JSON.stringify({ role, name, code }),
-    });
-    if (!response.ok) throw new Error((await response.json()).error || "Registration failed");
-    return credential;
+    credential = await createUserWithEmailAndPassword(auth, email, password);
   } catch (error) {
-    await deleteUser(credential.user).catch(() => {});
+    if ((error as { code?: string }).code !== "auth/email-already-in-use") throw error;
+    credential = await signInWithEmailAndPassword(auth, email, password).catch(() => {
+      throw error;
+    });
+    created = false;
+  }
+  try {
+    return await requestEmailCode({ role, name, code });
+  } catch (error) {
+    if (created) await deleteUser(credential.user).catch(() => {});
+    else await signOut(auth).catch(() => {});
     throw error;
   }
+};
+
+/** Abandons a sign-up that has no profile yet, freeing the address (e.g. after a typo). */
+export const cancelSignup = async () => {
+  const user = auth.currentUser;
+  if (!user) return;
+  await deleteUser(user).catch(() => signOut(auth));
+};
+
+/** Sets the session cookie once the profile exists, with a token that carries the verified email. */
+export const startSession = async () => {
+  const idToken = await auth.currentUser?.getIdToken(true);
+  const response = await fetch("/api/auth/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken }),
+  });
+  if (!response.ok) throw new Error("Your account was created. Please sign in to continue.");
 };
 
 export const login = async (email: string, password: string) => {
