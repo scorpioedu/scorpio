@@ -47,10 +47,13 @@ const letters = (label: string) =>
 export function SwapText({
   children: label,
   value = label,
+  instant = false,
   className,
 }: {
   children: string;
   value?: string;
+  /** Change to the new label at once, with no roll and no width glide. */
+  instant?: boolean;
   className?: string;
 }) {
   const reduce = useReducedMotion() ?? false;
@@ -61,9 +64,9 @@ export function SwapText({
   const [leaving, setLeaving] = useState<{ label: string; value: string } | null>(null);
   const [moved, setMoved] = useState(false);
   if (value !== shown.value) {
-    setLeaving(shown);
+    setLeaving(instant ? null : shown);
     setShown({ label, value });
-    setMoved(true);
+    setMoved(!instant);
   } else if (label !== shown.label) {
     setShown({ label, value });
   }
@@ -81,7 +84,7 @@ export function SwapText({
     const width = measure.current?.offsetWidth ?? 0;
     const from = last.current;
     last.current = width ? { value, width } : null;
-    if (!el || reduce || !from || !width) return;
+    if (!el || reduce || instant || !from || !width) return;
     if (from.value === value || from.width === width) return;
     const clear = () => {
       el.style.width = "";
@@ -100,7 +103,7 @@ export function SwapText({
       clearTimeout(safety);
       clear();
     };
-  }, [label, value, reduce]);
+  }, [label, value, reduce, instant]);
 
   return (
     <span

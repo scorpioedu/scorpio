@@ -268,6 +268,25 @@ export function WaveReveal({
   const t = useMotionValue(0);
   const fade = useMotionValue(1);
   const scale = useMotionValue(1);
+  // The box takes the height of the screen that shows, not the taller of the two, and glides
+  // to the new screen's height when a wave swaps them.
+  const height = useMotionValue<number | "auto">("auto");
+  const heightsRef = useRef<[number, number]>([0, 0]);
+  const targetRef = useRef(target);
+  const glidingRef = useRef(false);
+  useLayoutEffect(() => {
+    targetRef.current = target;
+  });
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => {
+      layerRefs.current.forEach((node, index) => {
+        if (node) heightsRef.current[index] = node.offsetHeight;
+      });
+      if (!glidingRef.current) height.set(heightsRef.current[targetRef.current ? 1 : 0] || "auto");
+    });
+    layerRefs.current.forEach((node) => node && observer.observe(node));
+    return () => observer.disconnect();
+  }, [height]);
 
   const progress = useTransform(() => clamp01((t.get() - GATHER_S) / travel.get()));
   const front = useTransform(() => WAVE_EASE(progress.get()));
@@ -472,11 +491,24 @@ export function WaveReveal({
     if (!stage) return;
     const rect = stage.getBoundingClientRect();
     const width = stage.offsetWidth;
-    const height = stage.offsetHeight;
+    const nextHeight = heightsRef.current[run.target ? 1 : 0];
+    // The wave must cover whichever screen is taller while the box changes size.
+    const stageHeight = Math.max(stage.offsetHeight, nextHeight);
+    let glide: ReturnType<typeof animate> | undefined;
+    if (nextHeight && nextHeight !== stage.offsetHeight) {
+      glidingRef.current = true;
+      height.set(stage.offsetHeight);
+      glide = animate(height, nextHeight, {
+        ...(reduce ? { duration: 0 } : { duration: GATHER_S + duration * 0.5, ease: EASE_OUT }),
+        onComplete: () => {
+          glidingRef.current = false;
+        },
+      });
+    }
     const zoom = rect.width > 0 ? width / rect.width : 1;
 
     let x = type === "horizontal" ? 0 : width / 2;
-    let y = type === "vertical" ? height : height / 2;
+    let y = type === "vertical" ? stageHeight : stageHeight / 2;
     const source = sourceRef?.current;
     const press = pressRef.current;
     if (type !== "center" && source) {
@@ -495,8 +527,8 @@ export function WaveReveal({
     for (const [cx, cy] of [
       [0, 0],
       [width, 0],
-      [0, height],
-      [width, height],
+      [0, stageHeight],
+      [width, stageHeight],
     ]) {
       far = Math.max(far, Math.hypot((cx - x) / arcX, (cy - y) / arcY));
     }
@@ -526,7 +558,7 @@ export function WaveReveal({
     if (canvas) {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+      canvas.height = Math.round(stageHeight * dpr);
     }
 
     // Hand focus to the incoming screen when it was in the outgoing one.
@@ -547,7 +579,11 @@ export function WaveReveal({
         ease: "linear",
         onComplete: finish,
       });
-      return () => crossfade.stop();
+      return () => {
+        crossfade.stop();
+        glide?.stop();
+        glidingRef.current = false;
+      };
     }
 
     t.set(0);
@@ -566,9 +602,27 @@ export function WaveReveal({
     return () => {
       pull.stop();
       clock.stop();
+      glide?.stop();
+      glidingRef.current = false;
       scale.set(1);
     };
-  }, [run, type, sourceRef, duration, reduce, ox, oy, ax, ay, reach, travel, t, fade, scale]);
+  }, [
+    run,
+    type,
+    sourceRef,
+    duration,
+    reduce,
+    ox,
+    oy,
+    ax,
+    ay,
+    reach,
+    travel,
+    t,
+    fade,
+    scale,
+    height,
+  ]);
 
   const layer = (index: 0 | 1, content: ReactNode) => {
     const isTarget = (index === 1) === target;
@@ -583,7 +637,8 @@ export function WaveReveal({
         }}
         aria-hidden={isTarget ? undefined : true}
         inert={!isTarget}
-        className={cn("[grid-area:1/1]", !visible && "invisible")}
+        // Only the screen that shows sizes the box; the other sits on top of it, out of flow.
+        className={cn(isTarget ? "relative" : "absolute inset-x-0 top-0", !visible && "invisible")}
         style={{ maskImage: mask, WebkitMaskImage: mask, opacity }}
       >
         {content}
@@ -603,14 +658,14 @@ export function WaveReveal({
       }}
       {...props}
     >
-      <div
+      <motion.div
         ref={stageRef}
-        className="grid"
-        style={{ filter: distort ? `url(#${filterId})` : undefined }}
+        className="relative"
+        style={{ height, filter: distort ? `url(#${filterId})` : undefined }}
       >
         {layer(0, children)}
         {layer(1, revealedContent)}
-      </div>
+      </motion.div>
 
       {wave ? (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit]">
