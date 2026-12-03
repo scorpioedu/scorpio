@@ -1,1 +1,4 @@
-export { WorkspaceHeader as TeacherPageHeader, WorkspaceSummary as TeacherSummary } from "@/components/ui/workspace";
+export {
+  WorkspaceHeader as TeacherPageHeader,
+  WorkspaceSummary as TeacherSummary,
+} from "@/components/ui/workspace";

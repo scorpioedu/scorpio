@@ -1,19 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  User,
-  LogOut,
-  Palette,
-  Info,
-  RotateCcwKey,
-  Mails,
-  Shield,
-  FileText,
-  Mail,
-  Trash2,
-  ExternalLink,
-} from "lucide-react";
+import { ChevronRight, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useIconHover } from "@animateicons/react";
 import { SlidersHorizontalIcon } from "@animateicons/react/lucide/sliders-horizontal-icon";
@@ -40,82 +28,49 @@ import {
   updateUserProfile,
 } from "@/lib/firebase";
 import { Input } from "@/components/ui/input";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/lib/toast";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
 import { CompassLogo } from "@/components/ui/compass-logo";
 import { errorMessage } from "@/lib/error-utils";
 
-export function SettingsDialog() {
+/**
+ * The Settings modal: Account, Appearance and About. Uncontrolled it brings its own icon button;
+ * pass `open` and `onOpenChange` to open it from elsewhere (the sidebar's profile row), and it
+ * renders no button of its own.
+ */
+export function SettingsDialog({
+  open: openProp,
+  onOpenChange,
+}: { open?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
   const { ref: settingsIconRef, triggerProps: settingsIconTrigger } = useIconHover({
     trigger: "click",
   });
   const { user, role, profile } = useAuth();
   const router = useRouter();
 
-  const [open, setOpen] = React.useState(false);
+  const [ownOpen, setOwnOpen] = React.useState(false);
+  const controlled = openProp !== undefined;
+  const open = controlled ? openProp : ownOpen;
+  const setOpen = (next: boolean) => {
+    if (!controlled) setOwnOpen(next);
+    onOpenChange?.(next);
+  };
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
   const [newEmail, setNewEmail] = React.useState("");
   const [emailChangeOpen, setEmailChangeOpen] = React.useState(false);
-  const [alertMessage, setAlertMessage] = React.useState("");
-  const [alertType, setAlertType] = React.useState<"success" | "error">("success");
 
-  const handleAutoRedirectChange = async (checked: boolean) => {
+  /** Saves one preference and says whether it worked. */
+  const savePreferences = async (preferences: Record<string, boolean>) => {
     if (!user) return;
     try {
       await updateUserProfile(user.uid, {
-        preferences: {
-          ...profile?.preferences,
-          autoRedirectPortal: checked,
-        },
+        preferences: { ...profile?.preferences, ...preferences },
       });
-      setAlertMessage("Account settings updated.");
-      setAlertType("success");
-      setTimeout(() => setAlertMessage(""), 3000);
+      toast.success("Saved.");
     } catch (error) {
       console.error("Error updating preferences:", error);
-      setAlertMessage("Failed to update settings.");
-      setAlertType("error");
-    }
-  };
-
-  const handleWeeklyDigestChange = async (checked: boolean) => {
-    if (!user) return;
-    try {
-      await updateUserProfile(user.uid, {
-        preferences: { ...profile?.preferences, disableWeeklyDigest: !checked },
-      });
-      setAlertMessage("Account settings updated.");
-      setAlertType("success");
-      setTimeout(() => setAlertMessage(""), 3000);
-    } catch (error) {
-      console.error("Error updating preferences:", error);
-      setAlertMessage("Failed to update settings.");
-      setAlertType("error");
-    }
-  };
-
-  const handleAssignmentEmailsChange = async (checked: boolean) => {
-    if (!user) return;
-    try {
-      await updateUserProfile(user.uid, {
-        preferences: {
-          ...profile?.preferences,
-          // Teachers turn off emails to their students; students turn off emails to themselves.
-          ...(role === "student"
-            ? { disableStudentEmails: !checked }
-            : { disableAssignmentEmails: !checked }),
-        },
-      });
-      setAlertMessage("Account settings updated.");
-      setAlertType("success");
-      setTimeout(() => setAlertMessage(""), 3000);
-    } catch (error) {
-      console.error("Error updating preferences:", error);
-      setAlertMessage("Failed to update settings.");
-      setAlertType("error");
+      toast.error("Couldn't save that. Try again.");
     }
   };
 
@@ -127,24 +82,14 @@ export function SettingsDialog() {
 
   const handleDeleteAccount = async () => {
     if (!user) return;
-
     try {
-      setAlertMessage("Deleting account and data...");
-      setAlertType("success");
-
       await deleteFullAccount(user.uid, role || "student");
-
-      setAlertMessage("Account deleted successfully. Goodbye.");
-      toast.success("Account deleted successfully.");
-      setTimeout(() => {
-        router.push("/signup");
-        setOpen(false);
-      }, 2000);
+      toast.success("Account deleted.");
+      setOpen(false);
+      router.push("/signup");
     } catch (error: unknown) {
       console.error("Error deleting account:", error);
-      setAlertMessage(`Failed to delete account: ${errorMessage(error)}`);
-      setAlertType("error");
-      toast.error(`Failed to delete account: ${errorMessage(error)}`);
+      toast.error(`Couldn't delete your account: ${errorMessage(error)}`);
     }
   };
 
@@ -168,13 +113,9 @@ export function SettingsDialog() {
     if (!user?.email) return;
     try {
       await resetPassword(user.email);
-      setAlertMessage("Password reset email sent! Check your inbox.");
-      setAlertType("success");
-      setTimeout(() => setAlertMessage(""), 5000);
-    } catch (error) {
-      setAlertMessage("Failed to send password reset email.");
-      setAlertType("error");
-      setTimeout(() => setAlertMessage(""), 5000);
+      toast.success("Reset link sent. Check your inbox.");
+    } catch {
+      toast.error("Couldn't send the reset link. Try again.");
     }
   };
 
@@ -182,362 +123,235 @@ export function SettingsDialog() {
     if (!newEmail.trim()) return;
     try {
       await changeEmail(newEmail);
-      setAlertMessage("Email updated successfully!");
-      setAlertType("success");
+      toast.success("Check your new inbox to confirm the change.");
       setEmailChangeOpen(false);
       setNewEmail("");
-      setTimeout(() => setAlertMessage(""), 5000);
-    } catch (error) {
-      setAlertMessage("Failed to update email. Please try again.");
-      setAlertType("error");
-      setTimeout(() => setAlertMessage(""), 5000);
+    } catch {
+      toast.error("Couldn't change your email. Try again.");
     }
   };
 
+  const studentRole = role === "student";
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-9 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-          aria-label="Open settings"
-          {...settingsIconTrigger}
-        >
-          <SlidersHorizontalIcon ref={settingsIconRef} size={18} />
-        </Button>
-      </DialogTrigger>
+      {!controlled && (
+        <DialogTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-9 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+            aria-label="Open settings"
+            {...settingsIconTrigger}
+          >
+            <SlidersHorizontalIcon ref={settingsIconRef} size={18} />
+          </Button>
+        </DialogTrigger>
+      )}
 
-      <DialogContent className="sm:max-w-2xl max-h-[85vh] p-0 gap-0 overflow-hidden rounded-2xl border border-border/50 bg-background/95 backdrop-blur-xl shadow-2xl">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b border-border/40">
-          <div className="flex items-center justify-between">
-            <div>
-              <DialogTitle className="text-xl font-bold tracking-tight text-foreground">
-                Settings
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                Manage your profile, visual preferences, and workspace settings.
-              </DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
-
-        <Tabs defaultValue="account" className="flex flex-col min-h-0 flex-1">
-          <div className="px-6 pt-3 pb-2 border-b border-border/30 bg-muted/20">
-            <TabsList className="grid w-full grid-cols-3 h-10 p-1 bg-muted/60 rounded-xl">
-              <TabsTrigger
-                value="account"
-                className="flex items-center gap-2 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-xs cursor-pointer"
-              >
-                <User className="size-3.5" />
-                <span>Account</span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="appearance"
-                className="flex items-center gap-2 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-xs cursor-pointer"
-              >
-                <Palette className="size-3.5" />
-                <span>Appearance</span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="about"
-                className="flex items-center gap-2 text-xs font-semibold rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-xs cursor-pointer"
-              >
-                <Info className="size-3.5" />
-                <span>About</span>
-              </TabsTrigger>
+      <DialogContent
+        aria-describedby={undefined}
+        className="flex max-h-[85vh] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-[min(85vh,44rem)] sm:max-w-xl"
+      >
+        <Tabs defaultValue="account" variant="underline" className="flex min-h-0 flex-1 flex-col">
+          <div className="border-b border-border/50 px-6 pt-5">
+            <DialogTitle className="text-lg font-semibold tracking-tight">Settings</DialogTitle>
+            <TabsList className="mt-3 h-auto gap-4 rounded-none bg-transparent p-0">
+              {(
+                [
+                  ["account", "Account"],
+                  ["appearance", "Appearance"],
+                  ["about", "About"],
+                ] as const
+              ).map(([tab, label]) => (
+                <TabsTrigger
+                  key={tab}
+                  value={tab}
+                  className="h-auto flex-none rounded-none px-0 pb-2.5 pt-0"
+                >
+                  {label}
+                </TabsTrigger>
+              ))}
             </TabsList>
           </div>
 
-          <div className="overflow-y-auto px-6 py-5 max-h-[calc(85vh-160px)] space-y-6">
-            {alertMessage && (
-              <Alert
-                className={cn(
-                  "border rounded-xl text-xs py-2.5",
-                  alertType === "error"
-                    ? "border-destructive/30 bg-destructive/10 text-destructive"
-                    : "border-primary/30 bg-primary/10 text-primary",
-                )}
-              >
-                <AlertDescription>{alertMessage}</AlertDescription>
-              </Alert>
-            )}
-
-            {/* Account Tab */}
-            <TabsContent value="account" className="space-y-6 m-0 outline-none">
-              {/* Profile Card */}
-              <div className="flex items-center gap-4 p-4 rounded-xl border border-border/40 bg-muted/20">
-                <Avatar className="size-14 border border-border/50 shadow-xs">
-                  <AvatarImage src={user?.photoURL || ""} alt={user?.displayName || "User"} />
-                  <AvatarFallback className="bg-primary/10 text-primary font-bold text-base">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+            <TabsContent value="account" className="m-0 space-y-6">
+              <div className="flex items-center gap-3">
+                <Avatar className="size-11">
+                  <AvatarImage src={user?.photoURL || ""} alt="" />
+                  <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
                     {getInitials(user?.displayName, user?.email)}
                   </AvatarFallback>
                 </Avatar>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-base text-foreground truncate">
-                      {user?.displayName || "User"}
-                    </h3>
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                      {role || "User"}
-                    </span>
-                  </div>
-                  <p className="text-xs text-muted-foreground truncate mt-0.5">{user?.email}</p>
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{user?.displayName || "Your account"}</p>
+                  <p className="truncate text-sm text-muted-foreground">
+                    {user?.email}
+                    {role && <span className="capitalize"> · {role}</span>}
+                  </p>
                 </div>
               </div>
 
-              {/* Preferences */}
-              <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Workspace Preferences
-                </h4>
-                <div className="divide-y divide-border/40 rounded-xl border border-border/40 bg-card/40 overflow-hidden">
-                  {role !== "student" && (
-                    <div className="flex items-center justify-between p-4 gap-4">
-                      <div className="space-y-0.5">
-                        <Label
-                          htmlFor="auto-redirect-toggle"
-                          className="text-sm font-medium text-foreground cursor-pointer"
-                        >
-                          Auto-Portal Redirect
-                        </Label>
-                        <p className="text-xs text-muted-foreground">
-                          Skip the landing page and jump directly to your portal upon sign-in.
-                        </p>
-                      </div>
-                      <Switch
-                        id="auto-redirect-toggle"
-                        checked={profile?.preferences?.autoRedirectPortal ?? true}
-                        onCheckedChange={handleAutoRedirectChange}
-                        aria-label="Toggle Auto-Portal Redirect"
-                      />
-                    </div>
-                  )}
-
-                  {(role === "teacher" || role === "student") && (
-                    <div className="flex items-center justify-between p-4 gap-4">
-                      <div className="space-y-0.5">
-                        <Label
-                          htmlFor="assignment-emails-toggle"
-                          className="text-sm font-medium text-foreground cursor-pointer"
-                        >
-                          {role === "student" ? "Assignment emails" : "Email my students"}
-                        </Label>
-                        <p className="text-xs text-muted-foreground">
-                          {role === "student"
-                            ? "Emails when you get new work, the day before it's due if you haven't turned it in, and when your teacher finishes grading."
-                            : "Students get an email for new assignments, a reminder the day before work is due if they haven't turned it in, and their results after you review their work."}
-                        </p>
-                      </div>
-                      <Switch
-                        id="assignment-emails-toggle"
-                        checked={
-                          role === "student"
-                            ? !(profile?.preferences?.disableStudentEmails ?? false)
-                            : !(profile?.preferences?.disableAssignmentEmails ?? false)
-                        }
-                        onCheckedChange={handleAssignmentEmailsChange}
-                        aria-label="Toggle assignment emails"
-                      />
-                    </div>
-                  )}
-
-                  {role === "teacher" && (
-                    <div className="flex items-center justify-between p-4 gap-4">
-                      <div className="space-y-0.5">
-                        <Label
-                          htmlFor="weekly-digest-toggle"
-                          className="text-sm font-medium text-foreground cursor-pointer"
-                        >
-                          Weekly summary email
-                        </Label>
-                        <p className="text-xs text-muted-foreground">
-                          A Monday email with what was turned in, what is missing and the most
-                          common mistakes. Skipped in weeks with nothing to report.
-                        </p>
-                      </div>
-                      <Switch
-                        id="weekly-digest-toggle"
-                        checked={!(profile?.preferences?.disableWeeklyDigest ?? false)}
-                        onCheckedChange={handleWeeklyDigestChange}
-                        aria-label="Toggle weekly summary email"
-                      />
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Security & Access */}
-              <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                  Security
-                </h4>
-                <div className="divide-y divide-border/40 rounded-xl border border-border/40 bg-card/40 overflow-hidden">
-                  <div className="flex items-center justify-between p-4">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">Password</p>
-                      <p className="text-xs text-muted-foreground">
-                        Send a secure reset link to your email.
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handlePasswordReset}
-                      className="rounded-lg text-xs font-medium cursor-pointer"
-                    >
-                      <RotateCcwKey className="size-3.5 mr-1.5" />
-                      Reset Password
-                    </Button>
-                  </div>
-
-                  <div className="flex items-center justify-between p-4">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">Email Address</p>
-                      <p className="text-xs text-muted-foreground">
-                        Update the email associated with your account.
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setEmailChangeOpen(true)}
-                      className="rounded-lg text-xs font-medium cursor-pointer"
-                    >
-                      <Mails className="size-3.5 mr-1.5" />
-                      Change Email
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Session & Danger Zone */}
-              <div className="space-y-3 pt-2">
-                <Button
-                  variant="outline"
-                  onClick={handleLogout}
-                  className="w-full justify-center h-10 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-                >
-                  <LogOut className="size-4 mr-2" />
-                  Sign Out
-                </Button>
-
-                <div className="flex items-center justify-between p-4 rounded-xl border border-destructive/20 bg-destructive/5">
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-semibold text-destructive">Delete Account</p>
-                    <p className="text-xs text-muted-foreground">
-                      Permanently remove your account and stored work.
-                    </p>
-                  </div>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setShowDeleteConfirm(true)}
-                    className="rounded-lg text-xs font-medium cursor-pointer"
+              <SettingsSection title="Preferences">
+                {!studentRole && (
+                  <SettingsRow
+                    htmlFor="auto-redirect-toggle"
+                    label="Go straight to your portal"
+                    description="After you sign in, skip the home page."
                   >
-                    <Trash2 className="size-3.5 mr-1.5" />
-                    Delete Account
+                    <Switch
+                      id="auto-redirect-toggle"
+                      checked={profile?.preferences?.autoRedirectPortal ?? true}
+                      onCheckedChange={(on) => savePreferences({ autoRedirectPortal: on })}
+                    />
+                  </SettingsRow>
+                )}
+                {(role === "teacher" || studentRole) && (
+                  <SettingsRow
+                    htmlFor="assignment-emails-toggle"
+                    label={studentRole ? "Assignment emails" : "Email my students"}
+                    description={
+                      studentRole
+                        ? "New work, a reminder the day before it's due, and your results."
+                        : "New assignments, a reminder the day before work is due, and results once you've reviewed them."
+                    }
+                  >
+                    <Switch
+                      id="assignment-emails-toggle"
+                      checked={
+                        studentRole
+                          ? !(profile?.preferences?.disableStudentEmails ?? false)
+                          : !(profile?.preferences?.disableAssignmentEmails ?? false)
+                      }
+                      onCheckedChange={(on) =>
+                        // Teachers turn off emails to their students; students turn off their own.
+                        savePreferences(
+                          studentRole
+                            ? { disableStudentEmails: !on }
+                            : { disableAssignmentEmails: !on },
+                        )
+                      }
+                    />
+                  </SettingsRow>
+                )}
+                {role === "teacher" && (
+                  <SettingsRow
+                    htmlFor="weekly-digest-toggle"
+                    label="Weekly summary email"
+                    description="Mondays: what was turned in, what's missing and the common mistakes. Skipped in quiet weeks."
+                  >
+                    <Switch
+                      id="weekly-digest-toggle"
+                      checked={!(profile?.preferences?.disableWeeklyDigest ?? false)}
+                      onCheckedChange={(on) => savePreferences({ disableWeeklyDigest: !on })}
+                    />
+                  </SettingsRow>
+                )}
+              </SettingsSection>
+
+              <SettingsSection title="Sign-in">
+                <SettingsRow
+                  label="Password"
+                  description="We'll email you a link to set a new one."
+                >
+                  <Button variant="outline" size="sm" onClick={handlePasswordReset}>
+                    Reset password
                   </Button>
-                </div>
-              </div>
+                </SettingsRow>
+                <SettingsRow label="Email" description={user?.email ?? undefined}>
+                  <Button variant="outline" size="sm" onClick={() => setEmailChangeOpen(true)}>
+                    Change email
+                  </Button>
+                </SettingsRow>
+                <SettingsRow label="Sign out" description="On this device.">
+                  <Button variant="outline" size="sm" onClick={handleLogout}>
+                    <LogOut /> Sign out
+                  </Button>
+                </SettingsRow>
+              </SettingsSection>
+
+              <SettingsSection title="Delete account">
+                <SettingsRow
+                  label="Delete your account"
+                  description="Removes your account and your work for good."
+                >
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    onClick={() => setShowDeleteConfirm(true)}
+                  >
+                    Delete
+                  </Button>
+                </SettingsRow>
+              </SettingsSection>
             </TabsContent>
 
-            <TabsContent value="appearance" className="m-0 space-y-4 outline-none">
+            <TabsContent value="appearance" className="m-0 space-y-6">
               <div className="space-y-2">
-                <h3 className="text-sm font-medium">Theme mode</h3>
+                <h3 className="text-sm font-medium">Theme</h3>
                 <ThemeModeControl />
               </div>
               <AppearancePreferences />
             </TabsContent>
 
-            {/* About Tab */}
-            <TabsContent value="about" className="space-y-6 m-0 outline-none">
-              <div className="flex flex-col items-center text-center p-6 rounded-2xl border border-border/40 bg-muted/20">
-                <CompassLogo className="size-10 text-primary mb-3" />
-                <h3 className="font-inter font-black text-xl tracking-tight text-foreground">
-                  Scorpio
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-                  AI-Powered Adaptive Physics & Science Learning Platform.
-                </p>
-                <div className="flex items-center gap-2 mt-3">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                    Version 2.0
-                  </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground">
-                    Next.js 16
-                  </span>
+            <TabsContent value="about" className="m-0 space-y-6">
+              <div className="flex items-center gap-3">
+                <CompassLogo className="size-9 shrink-0 text-foreground" />
+                <div className="min-w-0">
+                  <p className="font-inter text-lg font-black leading-tight tracking-tight">
+                    Scorpio
+                  </p>
+                  <p className="text-sm text-muted-foreground">Physics for every classroom.</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Wording rules: "not for profit" is fine; never "nonprofit organization", "charity",
+                  "donate", "tax-deductible" or "applying" (no 501(c)(3) has been filed). */}
+              <section className="space-y-2">
+                <h3 className="text-sm font-medium">Our mission</h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  To democratize physics education. Good physics teaching shouldn&apos;t depend on
+                  what a school can afford, so every teacher gets full AP Physics courses ready to
+                  assign, and every student gets lessons, practice and feedback. Scorpio is free,
+                  run not for profit, with no investors.
+                </p>
+              </section>
+
+              <section className="space-y-2">
+                <h3 className="text-sm font-medium">A research project</h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Scorpio is also research into how AI can help a student learn without doing the
+                  work for them. Our paper sets out the method behind Raise, the optional assistant
+                  a teacher can turn on: it answers with hints and questions that lead back to first
+                  principles, never the answer itself.
+                </p>
+              </section>
+
+              <SettingsSection title="Learn more">
                 {[
-                  {
-                    label: "Documentation",
-                    href: "/research",
-                    icon: FileText,
-                    desc: "Methodology & architecture",
-                  },
-                  {
-                    label: "Contact & Support",
-                    href: "/contact",
-                    icon: Mail,
-                    desc: "Get help from the team",
-                  },
-                  {
-                    label: "Privacy Policy",
-                    href: "/privacy",
-                    icon: Shield,
-                    desc: "Data protection & privacy",
-                  },
-                  {
-                    label: "Terms of Service",
-                    href: "/terms",
-                    icon: FileText,
-                    desc: "Usage terms & guidelines",
-                  },
-                ].map((item) => {
-                  const Icon = item.icon;
-                  return (
+                  { label: "About Scorpio", href: "/about" },
+                  { label: "Read the paper", href: "/research" },
+                  { label: "Contact and support", href: "/contact" },
+                  { label: "Privacy", href: "/privacy" },
+                  { label: "Terms", href: "/terms" },
+                ].map((item) => (
+                  <li key={item.href}>
                     <button
-                      key={item.label}
                       type="button"
                       onClick={() => {
-                        router.push(item.href);
                         setOpen(false);
+                        router.push(item.href);
                       }}
-                      className="flex items-start gap-3 p-3.5 rounded-xl border border-border/40 hover:bg-muted/40 hover:border-border transition-all text-left cursor-pointer group"
+                      className="flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
                     >
-                      <div className="p-2 rounded-lg bg-muted text-muted-foreground group-hover:text-foreground shrink-0 transition-colors">
-                        <Icon className="size-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-xs font-semibold text-foreground">{item.label}</p>
-                          <ExternalLink className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                        </div>
-                        <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
-                          {item.desc}
-                        </p>
-                      </div>
+                      {item.label}
+                      <ChevronRight className="size-4 text-muted-foreground" />
                     </button>
-                  );
-                })}
-              </div>
-
-              <div className="pt-2 text-center">
-                <p className="text-xs text-muted-foreground">
-                  Engineered by{" "}
-                  <a
-                    href="https://rushil-m.web.app"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-semibold text-foreground hover:underline"
-                  >
-                    Rushil Mahadevu
-                  </a>
-                </p>
-              </div>
+                  </li>
+                ))}
+              </SettingsSection>
             </TabsContent>
           </div>
         </Tabs>
@@ -547,10 +361,10 @@ export function SettingsDialog() {
       <ConfirmDialog
         open={showDeleteConfirm}
         onOpenChange={setShowDeleteConfirm}
-        title="Delete Account Permanently"
-        description="CRITICAL: This permanently removes your account, learning history, and submissions. This action cannot be undone. Are you sure you wish to proceed?"
+        title="Delete your account?"
+        description="This removes your account, your history and everything you turned in or made. It can't be undone."
         onConfirm={handleDeleteAccount}
-        confirmText="Delete Account"
+        confirmText="Delete account"
         variant="destructive"
       />
 
@@ -558,14 +372,14 @@ export function SettingsDialog() {
       <Dialog open={emailChangeOpen} onOpenChange={setEmailChangeOpen}>
         <DialogContent className="sm:max-w-md rounded-2xl">
           <DialogHeader>
-            <DialogTitle>Change Email Address</DialogTitle>
+            <DialogTitle>Change email</DialogTitle>
             <DialogDescription>
-              Enter your new email address. A verification link will be sent to complete the change.
+              We&apos;ll send a link to the new address. The change happens when you open it.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-2">
             <div className="space-y-2">
-              <Label htmlFor="new-email-input">New Email</Label>
+              <Label htmlFor="new-email-input">New email</Label>
               <Input
                 id="new-email-input"
                 type="email"
@@ -588,12 +402,53 @@ export function SettingsDialog() {
                 disabled={!newEmail.trim()}
                 className="rounded-xl cursor-pointer"
               >
-                Update Email
+                Change email
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
     </Dialog>
+  );
+}
+
+/** A titled group of rows in one bordered list. */
+function SettingsSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="space-y-2">
+      <h3 className="text-sm font-medium">{title}</h3>
+      <ul className="divide-y divide-border/50 overflow-hidden rounded-xl border border-border/50">
+        {children}
+      </ul>
+    </section>
+  );
+}
+
+/** One setting: its name and a line about it on the left, its control on the right. */
+function SettingsRow({
+  label,
+  description,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  description?: string;
+  htmlFor?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <li className="flex items-center justify-between gap-4 px-4 py-3">
+      <div className="min-w-0 space-y-0.5">
+        {htmlFor ? (
+          <Label htmlFor={htmlFor} className="cursor-pointer text-sm font-medium">
+            {label}
+          </Label>
+        ) : (
+          <p className="text-sm font-medium">{label}</p>
+        )}
+        {description && <p className="text-xs text-muted-foreground">{description}</p>}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </li>
   );
 }

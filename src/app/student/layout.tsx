@@ -1,7 +1,9 @@
 "use client";
 
 import { ProtectedRoute } from "@/components/protected-route";
-import { StudentSidebar } from "@/components/student-sidebar";
+import { StudentSidebar, studentNavSections } from "@/components/student-sidebar";
+import { AppTopBar } from "@/components/app-top-bar";
+import { TopBarSlotProvider } from "@/components/top-bar-slot";
 import dynamic from "next/dynamic";
 import { useSidebarState } from "@/hooks/use-sidebar-state";
 import { usePathname } from "next/navigation";
@@ -26,30 +28,40 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
   return (
     <ProtectedRoute allowedRole="student">
       <StudentAiProvider>
-        <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
-          {!isFullScreen && (
-            <StudentSidebar
-              isCollapsed={isCollapsed}
-              onToggle={() => setIsCollapsed(!isCollapsed)}
-            />
-          )}
-          {/* `relative`: content that is positioned absolutely (the screen-reader copy KaTeX keeps of
-            every formula, sr-only labels) must scroll with this pane. Without it those pieces are laid
+        <TopBarSlotProvider>
+          <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
+            {!isFullScreen && (
+              <StudentSidebar
+                isCollapsed={isCollapsed}
+                onToggle={() => setIsCollapsed(!isCollapsed)}
+              />
+            )}
+            {/* `relative`: content that is positioned absolutely (the screen-reader copy KaTeX keeps of
+            every formula, sr-only labels) must scroll with the pane that scrolls. Without it those pieces are laid
             out against the page, which then grows as tall as the content and scrolls too: a second
             scrollbar, and a page that can be scrolled past its end. */}
-          <main
-            className={`relative flex min-h-0 min-w-0 flex-1 flex-col ${isFullScreen ? "overflow-hidden" : "overflow-auto"}`}
-          >
-            {isFullScreen ? (
-              children
-            ) : (
-              <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-2 sm:px-6 md:pt-8 lg:px-8">
-                {children}
-              </div>
-            )}
-          </main>
-          {!isFullScreen && <NavigationChatbot userRole="student" />}
-        </div>
+            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+              {isFullScreen ? (
+                children
+              ) : (
+                <>
+                  {/* The page scrolls here, under the sticky top bar. `relative` for the reason above. */}
+                  <div className="relative min-h-0 flex-1 overflow-auto">
+                    <AppTopBar
+                      navSections={studentNavSections}
+                      isCollapsed={isCollapsed}
+                      onToggle={() => setIsCollapsed(!isCollapsed)}
+                    />
+                    <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-2 sm:px-6 md:pt-6 lg:px-8">
+                      {children}
+                    </div>
+                  </div>
+                </>
+              )}
+            </main>
+            {!isFullScreen && <NavigationChatbot userRole="student" />}
+          </div>
+        </TopBarSlotProvider>
       </StudentAiProvider>
     </ProtectedRoute>
   );

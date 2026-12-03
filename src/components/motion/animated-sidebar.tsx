@@ -31,6 +31,7 @@ import Link from "next/link";
 import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
 import { EASE_DRAWER, EASE_OUT, SPRING_LAYOUT, SPRING_PRESS } from "@/lib/ease";
 import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 const MotionLink = motion.create(Link);
 
@@ -749,24 +750,28 @@ export const AnimatedSidebarGroupContent = forwardRef<
   );
 });
 
-export const AnimatedSidebarMenu = forwardRef<HTMLUListElement, HTMLAttributes<HTMLUListElement>>(
-  function AnimatedSidebarMenu({ children, className, ...props }, forwardedRef) {
-    return (
-      <SharedLayoutBg
-        {...props}
-        ref={forwardedRef as React.Ref<HTMLElement>}
-        as="ul"
-        inset={0}
-        pillClassName="rounded-xl bg-muted/70"
-        pillContainerClassName="inset-y-auto top-0 h-10"
-        data-slot="sidebar-menu"
-        className={cn("flex w-full min-w-0 list-none flex-col gap-1", className)}
-      >
-        {children}
-      </SharedLayoutBg>
-    );
-  },
-);
+export const AnimatedSidebarMenu = forwardRef<
+  HTMLUListElement,
+  HTMLAttributes<HTMLUListElement> & {
+    /** Classes for the pill that follows the pointer over the rows. */
+    pillClassName?: string;
+  }
+>(function AnimatedSidebarMenu({ children, className, pillClassName, ...props }, forwardedRef) {
+  return (
+    <SharedLayoutBg
+      {...props}
+      ref={forwardedRef as React.Ref<HTMLElement>}
+      as="ul"
+      inset={0}
+      pillClassName={cn("rounded-xl bg-muted/70", pillClassName)}
+      pillContainerClassName="inset-y-auto top-0 h-10"
+      data-slot="sidebar-menu"
+      className={cn("flex w-full min-w-0 list-none flex-col gap-1", className)}
+    >
+      {children}
+    </SharedLayoutBg>
+  );
+});
 
 export const AnimatedSidebarMenuItem = forwardRef<HTMLLIElement, HTMLMotionProps<"li">>(
   function AnimatedSidebarMenuItem({ className, ...props }, forwardedRef) {
@@ -935,6 +940,25 @@ export interface AnimatedSidebarMenuButtonProps extends Omit<
   className?: string;
 }
 
+/**
+ * Open state for a tooltip that only works while `enabled` (the folded icon rail). Radix never
+ * reports a close while the tooltip is held shut, so a row hovered while the panel was open would
+ * otherwise remember "open" and pop up the moment the panel folds (⌘B showed them all). Whenever
+ * `enabled` flips, the remembered state is cleared.
+ */
+export function useRailTooltip(enabled: boolean) {
+  const [open, setOpen] = useState(false);
+  const [wasEnabled, setWasEnabled] = useState(enabled);
+  if (wasEnabled !== enabled) {
+    setWasEnabled(enabled);
+    setOpen(false);
+  }
+  return {
+    open: enabled && open,
+    onOpenChange: (next: boolean) => setOpen(enabled && next),
+  };
+}
+
 export const AnimatedSidebarMenuButton = forwardRef<
   HTMLButtonElement | HTMLAnchorElement,
   AnimatedSidebarMenuButtonProps
@@ -960,6 +984,9 @@ export const AnimatedSidebarMenuButton = forwardRef<
   const context = useAnimatedSidebar();
   const panel = useAnimatedSidebarPanel();
   const textLabel = typeof children === "string" ? children : undefined;
+  // In the icon rail the label is hidden, so a tooltip on the right names the icon. The tooltip is
+  // always mounted (just kept shut while the panel is open) so folding never remounts the row.
+  const tip = useRailTooltip(panel.collapsed && !context.isMobile && !!textLabel);
 
   const select = (event: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
     onClick?.(event as React.MouseEvent<HTMLButtonElement>);
@@ -987,6 +1014,7 @@ export const AnimatedSidebarMenuButton = forwardRef<
         <motion.span
           layoutId={context.layoutId}
           transition={context.reduce ? { duration: 0 } : SPRING_LAYOUT}
+          data-slot="sidebar-active"
           className="absolute inset-0 rounded-xl bg-muted"
         />
       ) : null}
@@ -1046,7 +1074,7 @@ export const AnimatedSidebarMenuButton = forwardRef<
     className,
   );
 
-  return href ? (
+  const element = href ? (
     <MotionLink
       {...(props as unknown as ComponentProps<typeof MotionLink>)}
       ref={forwardedRef as ForwardedRef<HTMLAnchorElement>}
@@ -1057,7 +1085,6 @@ export const AnimatedSidebarMenuButton = forwardRef<
       aria-expanded={ariaExpanded}
       aria-disabled={disabled || undefined}
       aria-label={panel.collapsed ? textLabel : undefined}
-      title={panel.collapsed ? textLabel : undefined}
       tabIndex={disabled ? -1 : undefined}
       onClick={select}
       whileTap={context.reduce || disabled ? undefined : { scale: 0.98 }}
@@ -1075,7 +1102,6 @@ export const AnimatedSidebarMenuButton = forwardRef<
       aria-current={isActive ? "page" : undefined}
       aria-expanded={ariaExpanded}
       aria-label={panel.collapsed ? textLabel : undefined}
-      title={panel.collapsed ? textLabel : undefined}
       onClick={select}
       whileTap={context.reduce || disabled ? undefined : { scale: 0.98 }}
       transition={SPRING_PRESS}
@@ -1083,5 +1109,15 @@ export const AnimatedSidebarMenuButton = forwardRef<
     >
       {content}
     </motion.button>
+  );
+
+  if (!textLabel) return element;
+  return (
+    <Tooltip {...tip}>
+      <TooltipTrigger asChild>{element}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={10}>
+        {textLabel}
+      </TooltipContent>
+    </Tooltip>
   );
 });
