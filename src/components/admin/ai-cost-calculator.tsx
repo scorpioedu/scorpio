@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import { activeProviderInfo, usd } from "@/lib/ai/provider-info";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,9 +29,11 @@ function AnimatedNumber({ value, decimals = 2 }: { value: number; decimals?: num
   return <span>{display}</span>;
 }
 
-// Gemini 3.8 Flash Rates in Dollars per 1M tokens
-const INPUT_RATE_USD = 0.75 / 1_000_000;
-const OUTPUT_RATE_USD = 3.75 / 1_000_000;
+// The active model's rates (src/lib/ai/provider-info.ts), dollars per 1M tokens. For Gemini this is
+// the introductory rate, which ends 31 Dec 2026.
+const aiProvider = activeProviderInfo();
+const INPUT_RATE_USD = aiProvider.schedule[0].input / 1_000_000;
+const OUTPUT_RATE_USD = aiProvider.schedule[0].output / 1_000_000;
 
 export function AICostCalculator() {
   const [students, setStudents] = useState<number>(150);
@@ -110,8 +113,8 @@ export function AICostCalculator() {
                               ZERO SURCHARGE
                             </p>
                             <p className="text-[10px] text-muted-foreground leading-snug">
-                              Scorpio forwards raw API costs from Google Cloud directly to you with
-                              0% markup.
+                              Scorpio forwards raw API costs from {aiProvider.billedBy} directly to
+                              you with 0% markup.
                             </p>
                           </div>
                         </div>
@@ -332,8 +335,9 @@ export function AICostCalculator() {
             <span className="text-zinc-900 dark:text-zinc-200 font-bold">
               Zero-Margin Pass-Through
             </span>{" "}
-            model. AI costs are calculated at raw Google Cloud rates ($0.75/$3.75 per 1M tokens) and
-            billed directly via Polar with no platform surcharge.
+            model. AI costs are calculated at raw {aiProvider.billedBy} rates (
+            {`${usd(aiProvider.schedule[0].input)}/${usd(aiProvider.schedule[0].output)}`} per 1M
+            tokens) and billed directly via Polar with no platform surcharge.
           </p>
         </div>
       </CardContent>

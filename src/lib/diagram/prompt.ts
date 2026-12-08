@@ -137,6 +137,28 @@ export function diagramReference(course?: string | readonly DiagramKind[]): stri
   ].join("\n\n");
 }
 
+/**
+ * Extra syntax rules for Claude only (AI_PROVIDER=claude). On the same six diagram prompts (8 Dec
+ * 2026) Gemini 3.8 Flash wrote 18 diagrams and none failed the audit, while Claude Haiku 5.5 lost
+ * about half of its diagrams to the mistakes listed here. Gemini's prompt is unchanged.
+ */
+export const CLAUDE_DIAGRAM_SYNTAX = String.raw`Syntax checks. A diagram with any error is thrown away, so follow these exactly:
+- Write at most one dg block per reply.
+- In a scene, a point is x,y with a comma and no space (2,3), or an object's anchor (A.t, Q.bob). Never two separate numbers and never a bare anchor name: write dim 0,0 0,2 "L" or dim Q.pivot Q.bob "L", not dim 0 2 "L" or dim pivot bob "L". (A rigid diagram is different: its positions are single numbers along the rod, as its reference shows.)
+- The f command differs by kind. Check the kind on your first line, then use that kind's form:
+  in an fbd:   f direction label length     e.g. f down F_g 1   and   f 120 F_N 1   (no point; label before length)
+  in a scene:  f point direction length "label"   e.g. f A.b down 1 "F_g"   and   f B.r right 1 "v"   (length is a number; label last, in quotes)
+  in a rigid:  f position direction label length   e.g. f 2 down F_g 2
+- In a scene an arrow never starts at an object's centre. Start it at the edge anchor on the side it points to: A.b for down, A.t for up, A.r for right, A.l for left. Never f A down ... or f A.c down ...
+- In a scene, ang is: ang point startAngle endAngle "label", with both angles as numbers in degrees: ang R.bot 0 30 "30°".
+- plot options (xr= yr= grid) go on the plot line itself, never on a line of their own: plot x=t[s] y=v[m/s] xr=0,3 yr=-6,6 grid
+- Use only the commands listed for the kind you chose, spelled as listed. Do not invent commands or placeholder lines.
+- An fbd must have at least one f line. When you want to show a setup without its forces, draw a scene, not an fbd.`;
+
+function providerSyntax(): string {
+  return process.env.AI_PROVIDER === "claude" ? `\n\n${CLAUDE_DIAGRAM_SYNTAX}` : "";
+}
+
 /** The whole reference: every kind. */
 export const DIAGRAM_REFERENCE = diagramReference();
 
@@ -164,10 +186,10 @@ export const LANDING_DIAGRAM_RULES = `Diagrams (optional, physics questions only
 
 /** The block appended to the Try AI prompt when diagrams are switched on (every kind unless a course is given). */
 export function landingDiagramSection(course?: string): string {
-  return `\n\n${LANDING_DIAGRAM_RULES}\n\n=== DIAGRAM LANGUAGE ===\n${diagramReference(course)}\n========================`;
+  return `\n\n${LANDING_DIAGRAM_RULES}\n\n=== DIAGRAM LANGUAGE ===\n${diagramReference(course)}${providerSyntax()}\n========================`;
 }
 
 /** The block appended to a tutor prompt when diagrams are switched on (every kind unless a course is given). */
 export function tutorDiagramSection(mode: "explain" | "solve", course?: string): string {
-  return `\n${mode === "explain" ? TUTOR_EXPLAIN_DIAGRAM_RULES : TUTOR_SOLVE_DIAGRAM_RULES}\n\n=== DIAGRAM LANGUAGE ===\n${diagramReference(course)}\n========================`;
+  return `\n${mode === "explain" ? TUTOR_EXPLAIN_DIAGRAM_RULES : TUTOR_SOLVE_DIAGRAM_RULES}\n\n=== DIAGRAM LANGUAGE ===\n${diagramReference(course)}${providerSyntax()}\n========================`;
 }

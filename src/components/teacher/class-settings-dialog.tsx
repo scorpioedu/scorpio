@@ -11,6 +11,7 @@ import { ArchiveIcon as AnimatedArchive } from "@animateicons/react/lucide/archi
 import { RotateCcwIcon as AnimatedRotateCcw } from "@animateicons/react/lucide/rotate-ccw-icon";
 import { Trash2Icon as AnimatedTrash2 } from "@animateicons/react/lucide/trash-2-icon";
 import { toast } from "@/lib/toast";
+import { activeProviderInfo } from "@/lib/ai/provider-info";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { apiError, undoToast } from "@/lib/undo-toast";
 import { getCurriculum } from "@/data/curricula";
@@ -79,6 +80,8 @@ function Section({
   );
 }
 
+const aiProvider = activeProviderInfo();
+
 /** What a teacher should weigh before giving a class an AI assistant. Shown once, on turning it on. */
 const RAISE_CAUTIONS: { title: string; text: string }[] = [
   {
@@ -91,15 +94,15 @@ const RAISE_CAUTIONS: { title: string; text: string }[] = [
   },
   {
     title: "It has an environmental cost.",
-    text: "Each hint uses about 0.2 Wh of electricity and up to 0.5 mL of cooling water.",
+    text: aiProvider.footprint.classCaution,
   },
   {
     title: "It spends your network's AI credit.",
-    text: "A hint costs about a tenth of a cent.",
+    text: `A hint costs ${aiProvider.hintCostPhrase}.`,
   },
   {
     title: "Questions leave Scorpio.",
-    text: "What students type is sent to Google's AI model, with names and email addresses removed first.",
+    text: `What students type is sent to ${aiProvider.company}'s AI model, with names and email addresses removed first.`,
   },
 ];
 

@@ -18,14 +18,16 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { Organization } from "@/lib/types";
 import { errorMessage } from "@/lib/error-utils";
+import { activeProviderInfo, estimateHintsFor } from "@/lib/ai/provider-info";
 import {
   FREE_MONTHLY_CENTS,
   MAX_DEPOSIT_CENTS,
   MIN_DEPOSIT_CENTS,
   depositCreditCents,
-  estimateHints,
   summarizeBalance,
 } from "../../../../../functions/src/budget-policy";
+
+const aiProvider = activeProviderInfo();
 
 interface LedgerEntry {
   id: string;
@@ -173,9 +175,7 @@ export default function BillingPage() {
   };
 
   if (loading || authLoading) {
-    return (
-      <AppLoader fullScreen={false} label="Loading AI credit" />
-    );
+    return <AppLoader fullScreen={false} label="Loading AI credit" />;
   }
 
   if (!organization) {
@@ -198,7 +198,7 @@ export default function BillingPage() {
   const isOwner =
     user?.uid === organization.ownerId || (profile?.role as string) === "school_admin";
   const balance = summarizeBalance(organization);
-  const hints = estimateHints(balance.availableCents);
+  const hints = estimateHintsFor(aiProvider, balance.availableCents);
 
   const customDollars = parseFloat(customAmount);
   const customCents = Number.isFinite(customDollars) ? Math.round(customDollars * 100) : 0;
@@ -219,7 +219,8 @@ export default function BillingPage() {
             AI credit
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Scorpio is free. AI runs on a prepaid balance, charged at Google&apos;s exact cost.
+            Scorpio is free. AI runs on a prepaid balance, charged at {aiProvider.company}&apos;s
+            exact cost.
           </p>
         </div>
       </div>
@@ -467,11 +468,11 @@ export default function BillingPage() {
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 font-semibold text-foreground">
               <Cpu className="h-4 w-4 text-emerald-500" />
-              <span>At Google&apos;s exact cost</span>
+              <span>{`At ${aiProvider.company}'s exact cost`}</span>
             </div>
             <p className="text-muted-foreground leading-relaxed">
-              AI is charged at what Google charges Scorpio, with no markup. Polar&apos;s payment fee
-              comes out of each deposit.
+              AI is charged at what {aiProvider.company} charges Scorpio, with no markup.
+              Polar&apos;s payment fee comes out of each deposit.
             </p>
           </div>
           <div className="space-y-1.5">

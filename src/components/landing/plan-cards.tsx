@@ -1,18 +1,34 @@
 import { Check } from "lucide-react";
-import { estimateHints, FREE_MONTHLY_CENTS } from "../../../functions/src/budget-policy";
+import { FREE_MONTHLY_CENTS } from "../../../functions/src/budget-policy";
+import { activeProviderInfo, estimateHintsFor, usd } from "@/lib/ai/provider-info";
 import { card } from "./split-kit";
 
 /*
  * Scorpio's pricing, shown on the home page and on /pricing from this one file so the two never
- * disagree: free for every teacher, AI paid from a prepaid balance at Google's exact cost.
+ * disagree: free for every teacher, AI paid from a prepaid balance at the provider's exact cost.
  * Hint counts come from the same estimate the app uses (functions/src/budget-policy.ts).
+ * The provider, model and rates come from src/lib/ai/provider-info.ts.
  */
 
-/** Gemini 3.8 Flash text rates, dollars per 1M tokens. The introductory rate ends 31 Dec 2026. */
-export const aiRates = [
-  { period: "Through 31 Dec 2026", input: "$0.75", output: "$3.75", at: Date.UTC(2026, 10, 1) },
-  { period: "From 1 Jan 2027", input: "$1.50", output: "$7.50", at: Date.UTC(2027, 0, 2) },
-].map((r) => ({ ...r, hintsPerDollar: Math.round(estimateHints(100, r.at) / 50) * 50 }));
+const provider = activeProviderInfo();
+
+/** The active model's text rates, dollars per 1M tokens (Gemini's introductory rate ends 31 Dec 2026). */
+export const aiRates = provider.schedule.map((r) => ({
+  period: r.period,
+  input: usd(r.input),
+  output: usd(r.output),
+  at: r.sampleAt,
+  hintsPerDollar: Math.round(estimateHintsFor(provider, 100, r.sampleAt) / 50) * 50,
+}));
+
+/** Model name for the rates table caption. */
+export const aiModelName = provider.model;
+
+/** Company that charges Scorpio for AI, for pricing copy. */
+export const aiCompany = provider.company;
+
+/** What an average Raise hint costs, in words. */
+export const aiHintCost = provider.hintCostPhrase;
 
 export const freeMonthly = `$${(FREE_MONTHLY_CENTS / 100).toFixed(0)}`;
 
@@ -26,7 +42,7 @@ const free = [
 const atCost = [
   `${freeMonthly} of AI free every month for every network`,
   "Top up from $5; paid credit never expires",
-  "No markup: you pay Google's exact cost",
+  `No markup: you pay ${provider.company}'s exact cost`,
   "Schools can pay by invoice",
 ];
 

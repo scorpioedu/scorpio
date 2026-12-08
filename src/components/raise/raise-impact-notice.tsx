@@ -2,6 +2,7 @@
 
 import { Leaf } from "lucide-react";
 import Link from "next/link";
+import { activeProviderInfo } from "@/lib/ai/provider-info";
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,7 +55,11 @@ const noSubscribe = () => () => {};
 export function RaiseImpactNotice({ context = "demo" }: { context?: Context }) {
   const key = SEEN_KEYS[context];
   // The server render says "seen" so nothing flashes; the browser then reads the real value.
-  const seen = useSyncExternalStore(noSubscribe, () => readSeen(key), () => true);
+  const seen = useSyncExternalStore(
+    noSubscribe,
+    () => readSeen(key),
+    () => true,
+  );
   const [dismissed, setDismissed] = useState(false);
   const open = !seen && !dismissed;
 
@@ -78,12 +83,14 @@ export function RaiseImpactNotice({ context = "demo" }: { context?: Context }) {
             AI has a real environmental cost
           </DialogTitle>
           <DialogDescription className="mt-3 text-[15px] leading-relaxed">
-            Every hint Raise writes runs on a data center: about 0.2 Wh of electricity and up to
-            0.5 mL of cooling water.
+            {activeProviderInfo().footprint.impactNotice}
           </DialogDescription>
         </DialogHeader>
 
-        <ul role="list" className="mx-6 mt-5 grid list-none gap-2.5 border-t border-border pt-5 text-[14px] text-muted-foreground sm:mx-7">
+        <ul
+          role="list"
+          className="mx-6 mt-5 grid list-none gap-2.5 border-t border-border pt-5 text-[14px] text-muted-foreground sm:mx-7"
+        >
           <li>
             <span className="text-foreground">We keep replies short</span>, so the model generates
             fewer tokens per hint.

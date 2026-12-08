@@ -3,6 +3,12 @@ import { adminDb } from "../firebase-admin";
 import { scrubPII, type ScrubLevel } from "../../../functions/src/pii";
 import { AiBudgetError, AiInputError, AiProviderError } from "./errors";
 import { reserveBudget, settleBudget, estimateMaximumCost } from "../../../functions/src/metering";
+import {
+  callClaude,
+  classifyClaudeError,
+  isClaudeProvider,
+  resolveClaudeApiKey,
+} from "./provider-claude";
 /**
  * Direct Gemini API configuration for Scorpio AI.
  * Uses a server-only key, bounded requests, and transactional budget reservations.
@@ -32,6 +38,11 @@ export interface GeminiRequest {
   generationConfig?: GeminiGenerationConfig;
   safetySettings?: unknown[];
   systemInstruction?: string | GeminiContent;
+  /**
+   * A shorter time limit for this call, in milliseconds. Honoured on the Claude transport only (it is
+   * used by the Claude-only diagram repair); the Gemini transport keeps its fixed limit.
+   */
+  timeoutMs?: number;
 }
 export interface GeminiUsageMetadata {
   promptTokenCount?: number;
@@ -80,7 +91,11 @@ function errText(e: unknown): string {
 async function callGeminiDirect(request: string | GeminiRequest) {
   // A bare string request carries no options; treat it as an empty options object.
   const req: GeminiRequest = typeof request === "string" ? {} : request;
-  const apiKey = resolveApiKey();
+  // AI_PROVIDER switch (docs/claude-migration-plan.md). Unset or "gemini" keeps the Gemini transport.
+  // Either key check runs here, before any reservation.
+  const useClaude = isClaudeProvider();
+  const claudeKey = useClaude ? resolveClaudeApiKey() : "";
+  const apiKey = useClaude ? "" : resolveApiKey();
   const modelName = "gemini-3.8-flash";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
 
@@ -179,6 +194,10 @@ async function callGeminiDirect(request: string | GeminiRequest) {
     }
   };
 
+  if (useClaude) {
+    return callClaudeTransport(payload, claudeKey, reservation, settleEstimate, req.timeoutMs);
+  }
+
   let res: Response;
   try {
     res = await fetch(url, {
@@ -234,6 +253,78 @@ async function callGeminiDirect(request: string | GeminiRequest) {
       totalTokenCount: 0,
     },
     candidates: data.candidates || [],
+  };
+
+  return {
+    response: Promise.resolve(responseObj),
+  };
+}
+
+/**
+ * Claude transport step: same budget semantics and error messages as the Gemini step above, same
+ * response object shape. Network, timeout or unreadable reply settles the input estimate; a provider
+ * HTTP status settles zero; success settles real usage. No provider body reaches the error.
+ */
+async function callClaudeTransport(
+  payload: {
+    contents: GeminiContent[];
+    generationConfig: GeminiGenerationConfig & { maxOutputTokens: number };
+    systemInstruction?: GeminiContent;
+  },
+  claudeKey: string,
+  reservation: string | null,
+  settleEstimate: () => Promise<void>,
+  timeoutMs?: number,
+) {
+  const systemText = payload.systemInstruction?.parts
+    ?.map((p) => (typeof p?.text === "string" ? p.text : ""))
+    .join("");
+
+  let result: Awaited<ReturnType<typeof callClaude>>;
+  try {
+    result = await callClaude(
+      { contents: payload.contents, systemText, generationConfig: payload.generationConfig },
+      claudeKey,
+      timeoutMs,
+    );
+  } catch (claudeErr) {
+    const kind = classifyClaudeError(claudeErr);
+    if (kind.kind === "status") {
+      if (reservation) await settleBudget(adminDb, reservation, 0, 0);
+      throw new AiProviderError(`AI provider returned ${kind.status}`);
+    }
+    await settleEstimate();
+    if (kind.kind === "connection")
+      throw new AiProviderError(`AI provider request failed: ${kind.message}`);
+    throw new AiProviderError(`AI provider returned an unreadable body: ${kind.message}`);
+  }
+
+  if (!result.usage) {
+    if (reservation) {
+      console.warn("[AI] provider returned no usage; settling with the input-size estimate");
+      await settleEstimate();
+    }
+  } else if (reservation) {
+    await settleBudget(adminDb, reservation, result.usage.input, result.usage.output);
+  }
+
+  const text = result.text;
+  const usageMetadata: GeminiUsageMetadata = result.usage
+    ? {
+        promptTokenCount: result.usage.input,
+        candidatesTokenCount: result.usage.output,
+        thoughtsTokenCount: 0,
+        totalTokenCount: result.usage.input + result.usage.output,
+      }
+    : { promptTokenCount: 0, candidatesTokenCount: 0, totalTokenCount: 0 };
+  const candidates: GeminiCandidate[] = [
+    { content: { parts: [{ text }] }, finishReason: result.finishReason },
+  ];
+
+  const responseObj = {
+    text: () => text,
+    usageMetadata,
+    candidates,
   };
 
   return {

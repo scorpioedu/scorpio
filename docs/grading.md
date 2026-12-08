@@ -68,4 +68,12 @@ Results on 16 Nov 2026 (gemini-3.8-flash, 3 runs per case):
 | Before: everything to the AI ([baseline-report.md](../tools/grading-eval/baseline-report.md)) | 90.0% | 9/9 | 0 |
 | After: shared core ([last-report.md](../tools/grading-eval/last-report.md)) | 99.3% | 9/9 | 0 |
 
+Results on 8 Dec 2026 on Claude Haiku 5.5 (`AI_PROVIDER=claude`, same shared core, 3 runs per case; add `AI_PROVIDER=claude GRADING_EVAL_OUT=tools/grading-eval/claude-report.md` to the command):
+
+| Pipeline | In band | Injections caught | Unstable cases |
+|---|---|---|---|
+| Shared core on Claude Haiku 5.5 ([claude-report.md](../tools/grading-eval/claude-report.md)) | 98.7% | 9/9 | 4 |
+
+Haiku missed two runs out of 150: one terse correct answer scored 7.5 against a band of 8 to 10, and one partial answer scored 3 against 4 to 8. Its scores also move more between runs: four cases spread by 2 points or more, against none on Gemini. Haiku 5.5 does not accept a temperature setting, so the spread cannot be turned down that way. No false reviews and no errors.
+
 All the baseline misses were numeric. With the key 12.5 m/s, the AI gave −12.5 m/s 7/10, 125 m/s 5/10 and 12.5 J 8/10, and took marks off 12.4 m/s. Free-response grading was already accurate, so the prompt changed only to label the reference answer separately. The bands are one person's judgement; add cases from real pilot submissions as they arrive.

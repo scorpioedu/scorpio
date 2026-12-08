@@ -1,4 +1,5 @@
 "use client";
+import { activeProviderInfo } from "@/lib/ai/provider-info";
 import { LineLoader } from "@/components/ui/line-loader";
 import { AppLoader } from "@/components/ui/app-loader";
 import { networkInvitePath } from "@/lib/onboarding-links";
@@ -1060,8 +1061,9 @@ export default function NetworkPage() {
                       </CardHeader>
                       <CardContent className="space-y-3">
                         <p className="text-xs text-muted-foreground leading-relaxed">
-                          Scorpio is free. AI runs on a prepaid balance at Google&apos;s exact cost,
-                          with $1 free every month.
+                          Scorpio is free. AI runs on a prepaid balance at{" "}
+                          {activeProviderInfo().company}&apos;s exact cost, with $1 free every
+                          month.
                         </p>
                         <Button
                           asChild
