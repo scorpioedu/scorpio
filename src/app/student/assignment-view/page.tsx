@@ -211,9 +211,13 @@ function AssignmentDetailContent() {
     // A notification banner, the keyboard's emoji picker, a permission prompt or a slip of the
     // finger takes focus for a moment, most of all on phones. Those are not leaving the assignment,
     // so only an absence of a few seconds counts.
-    const handleBlur = () => {
+    const handleBlur = (event?: Event) => {
       if (!assignment?.enableTabDetection || !hasStarted || submitted) return;
-      const away = document.visibilityState === "hidden" || !document.hasFocus();
+      const visible = document.visibilityState !== "hidden";
+      // The tab being shown again is a return even if the browser has not handed focus back yet
+      // (some phones never fire a focus event after coming back from another app).
+      const shownAgain = visible && event?.type === "visibilitychange";
+      const away = !visible || (!document.hasFocus() && !shownAgain);
 
       if (away) {
         if (ignoreNextBlurRef.current) {
@@ -804,7 +808,11 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
         totalPoints,
         earnedPoints: null,
         workFiles: workFilesData,
-        unfocusCount,
+        // A leave is counted when the student comes back. If the timer turns the work in while
+        // they are still away, that last leave is counted here.
+        unfocusCount:
+          unfocusCount +
+          (awaySince.current !== null && isCountedLeave(Date.now() - awaySince.current) ? 1 : 0),
         status: "submitted",
         teacherId: assignment.teacherId,
         courseId: assignment.courseId,
