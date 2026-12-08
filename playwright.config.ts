@@ -11,10 +11,11 @@ process.env.FIRESTORE_EMULATOR_HOST ??= `127.0.0.1:${EMULATOR.firestore}`;
 
 export default defineConfig({
   testDir: "e2e",
-  // One flow, in order, against a dev server that compiles each page on first visit.
+  // One flow, in order. Locally it runs against the dev server; in CI against a production build,
+  // which is what ships and does not compile pages on demand on a slow runner.
   workers: 1,
   fullyParallel: false,
-  timeout: 240_000,
+  timeout: process.env.CI ? 120_000 : 240_000,
   expect: { timeout: 30_000 },
   retries: process.env.CI ? 1 : 0,
   forbidOnly: Boolean(process.env.CI),
@@ -28,10 +29,12 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `npx next dev --webpack -p ${PORT}`,
+    command: process.env.CI
+      ? `npx next build --webpack && npx next start -p ${PORT}`
+      : `npx next dev --webpack -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,
     reuseExistingServer: !process.env.CI,
-    timeout: 300_000,
+    timeout: 900_000,
     env: {
       NEXT_PUBLIC_USE_FIREBASE_EMULATORS: "true",
       NEXT_PUBLIC_FIREBASE_API_KEY: "demo-api-key",

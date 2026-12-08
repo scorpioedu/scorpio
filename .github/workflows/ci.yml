@@ -96,7 +96,7 @@ jobs:
   e2e:
     # Browser smoke test: teacher assigns, student turns in, teacher sees it (docs/releasing.md).
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
