@@ -218,7 +218,7 @@ export const DEFAULT_SETTINGS: AssignmentSettingsValue = {
   allowCalculator: false,
   allowAIHelp: false,
   requireWorkSubmission: false,
-  enableTabDetection: true,
+  enableTabDetection: false,
   lockdownMode: false,
   readFirst: false,
   gradingType: "ai",

@@ -148,3 +148,50 @@ test("an uncaught error in the browser is reported by the page itself", async ({
     .poll(async () => (await recordedErrors()).join("\n"), { timeout: 30_000 })
     .toContain("Smoke uncaught");
 });
+
+test("leaving a watched assignment: a moment away is ignored, a real leave gets a calm notice", async ({
+  browser,
+}) => {
+  // A copy of the assignment the first test made, with "Track tab switching" turned on.
+  const db = emulatorDb();
+  const made = await db.collection("assignments").where("courseId", "==", "demo-course").get();
+  const source = made.docs.find((d) => String(d.get("title")).startsWith("Smoke test"));
+  expect(source, "the first test creates the assignment this one copies").toBeTruthy();
+  // New assignments no longer watch for leaving unless the teacher asks for it.
+  expect(source!.get("enableTabDetection")).toBe(false);
+  expect(source!.get("lockdownMode")).toBe(false);
+  const id = `watched-${Date.now()}`;
+  await db
+    .collection("assignments")
+    .doc(id)
+    .set({ ...source!.data(), title: "Watched quiz", enableTabDetection: true });
+
+  const { page, context } = await signIn(browser, "student");
+  await page.goto(`/student/assignment-view?id=${id}`);
+  await page.getByRole("radio", { name: "False" }).click();
+  const leaveFor = async (ms: number) => {
+    const set = (state: string) =>
+      page.evaluate((value) => {
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          get: () => value,
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, state);
+    await set("hidden");
+    await page.waitForTimeout(ms);
+    await set("visible");
+  };
+
+  await leaveFor(500);
+  await page.waitForTimeout(500);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await leaveFor(3300);
+  const notice = page.getByRole("dialog", { name: "You left the assignment" });
+  await expect(notice).toContainText("You have left once");
+  await expect(notice).not.toContainText(/violation|disciplinary|zero/i);
+  await notice.getByRole("button", { name: "Back to the assignment" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await context.close();
+});

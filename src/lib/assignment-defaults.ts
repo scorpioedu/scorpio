@@ -36,7 +36,7 @@ export const BASE_ASSIGNMENT_DEFAULTS: AssignmentDefaults = {
   allowCalculator: false,
   allowAIHelp: false,
   requireWorkSubmission: false,
-  enableTabDetection: true,
+  enableTabDetection: false,
   lockdownMode: false,
 };
 

@@ -34,15 +34,18 @@ function isClosed() {
 
 const dollars = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
-/** Teacher Home card: a personal request-access link and how the invitations are going. */
-export function InviteColleagueCard() {
+/**
+ * A personal request-access link and how the invitations are going. On teacher Home it can be
+ * closed; the Department page shows it with `dismissible={false}`, so the link is never lost.
+ */
+export function InviteColleagueCard({ dismissible = true }: { dismissible?: boolean }) {
   const [info, setInfo] = useState<ReferralInfo | null>(null);
   // Read once on mount; the card itself only appears after its link loads, so the server's
   // render (nothing) always matches.
   const [closed, setClosed] = useState(isClosed);
 
   useEffect(() => {
-    if (isClosed()) return;
+    if (dismissible && isClosed()) return;
     let active = true;
     authenticatedFetch("/api/teacher/referral")
       .then((res) => (res.ok ? res.json() : null))
@@ -53,9 +56,9 @@ export function InviteColleagueCard() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [dismissible]);
 
-  if (!info || closed) return null;
+  if (!info || (dismissible && closed)) return null;
 
   const remember = (value: boolean) => {
     try {
@@ -68,7 +71,9 @@ export function InviteColleagueCard() {
   };
   const close = () => {
     remember(true);
-    toast("Invite card closed", { action: { label: "Undo", onClick: () => remember(false) } });
+    toast("Invite card closed. Your link stays on the Department page.", {
+      action: { label: "Undo", onClick: () => remember(false) },
+    });
   };
 
   return (
@@ -79,18 +84,20 @@ export function InviteColleagueCard() {
           When a colleague you invite gets their first class results, you get $5 of AI credit and
           they get $2.
         </CardDescription>
-        <CardAction>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="-mr-2 -mt-1 size-8 text-muted-foreground"
-            onClick={close}
-            aria-label="Close the invite card"
-            title="Close"
-          >
-            <ClickIcon icon={AnimatedX} />
-          </Button>
-        </CardAction>
+        {dismissible && (
+          <CardAction>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="-mr-2 -mt-1 size-8 text-muted-foreground"
+              onClick={close}
+              aria-label="Close the invite card"
+              title="Close"
+            >
+              <ClickIcon icon={AnimatedX} />
+            </Button>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
