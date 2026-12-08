@@ -259,6 +259,20 @@
           "order": "ASCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "usage_analytics",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "inputTokens",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "outputTokens",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []
