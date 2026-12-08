@@ -68,7 +68,7 @@ describe("assignment editor helpers", () => {
       {
         timeLimit: 30,
         lockdownMode: true,
-        enableTabDetection: true,
+        enableTabDetection: false,
         visibility: "global",
         gradingType: "ai",
       },

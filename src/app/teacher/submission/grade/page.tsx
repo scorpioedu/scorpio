@@ -374,13 +374,13 @@ export default function GradeSubmissionPage() {
                 <AlertTriangle className="h-5 w-5 text-yellow-600" />
                 <div>
                   <CardTitle className="text-yellow-800 dark:text-yellow-500 text-sm font-bold">
-                    Integrity Alert
+                    Left the page
                   </CardTitle>
                   <CardDescription className="text-yellow-700 dark:text-yellow-400/80 text-xs">
-                    Student switched tabs{" "}
+                    The student left this assignment{" "}
                     <span className="font-bold">{submission.unfocusCount}</span> time
-                    {submission.unfocusCount === 1 ? "" : "s"}. This may indicate searching for
-                    answers.
+                    {submission.unfocusCount === 1 ? "" : "s"} while working on it. Only absences of
+                    more than a few seconds are counted.
                   </CardDescription>
                 </div>
               </div>

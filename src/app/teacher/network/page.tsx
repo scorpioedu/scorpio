@@ -86,6 +86,7 @@ import { cn } from "@/lib/utils";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { NetworkTutorial } from "@/components/network-tutorial";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { InviteColleagueCard } from "@/components/teacher/invite-colleague-card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 interface NetworkMember {
@@ -540,9 +541,7 @@ export default function NetworkPage() {
   const capRemaining = Math.max(budgetCapDollars - spentDollars, 0);
 
   if (loading || authLoading) {
-    return (
-      <AppLoader fullScreen={false} label="Loading your department" />
-    );
+    return <AppLoader fullScreen={false} label="Loading your department" />;
   }
 
   const isOwner = user?.uid === organization?.ownerId;
@@ -1097,6 +1096,8 @@ export default function NetworkPage() {
                   </Card>
                 </div>
               </div>
+              {/* The referral link lives here for good; the copy on Home can be closed. */}
+              <InviteColleagueCard dismissible={false} />
             </TabsContent>
 
             {/* ═══════════════════════════════════════════════════════

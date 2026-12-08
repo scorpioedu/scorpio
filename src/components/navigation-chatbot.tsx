@@ -386,7 +386,9 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
           setIsOpen(!isOpen);
         }}
         className={cn(
-          "fixed bottom-6 right-4 sm:right-6 z-50 flex items-center gap-2 h-11 sm:h-12 px-4 sm:px-5 rounded-full cursor-pointer transition-all duration-200 shadow-2xl active:scale-95 select-none",
+          // On phones it is a round icon button: the labelled pill covered the Start and Open buttons
+          // that sit at the right edge of lists. The aria-label still names it.
+          "fixed bottom-6 right-4 sm:right-6 z-50 flex items-center justify-center gap-2 size-11 sm:size-auto sm:h-12 sm:px-5 rounded-full cursor-pointer transition-all duration-200 shadow-2xl active:scale-95 select-none",
           "bg-primary text-primary-foreground hover:bg-primary/90 border border-primary/20",
         )}
         aria-label="Support & Help"
@@ -394,12 +396,12 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
         {isOpen ? (
           <>
             <ClickIcon icon={AnimatedX} className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
-            <span className="text-xs sm:text-sm font-bold">Close</span>
+            <span className="hidden text-sm font-bold sm:inline">Close</span>
           </>
         ) : (
           <>
             <ClickIcon icon={AnimatedLifeBuoy} className="h-5 w-5 sm:h-6 sm:w-6 shrink-0" />
-            <span className="text-xs sm:text-sm font-bold tracking-tight">Support</span>
+            <span className="hidden text-sm font-bold tracking-tight sm:inline">Support</span>
           </>
         )}
       </button>

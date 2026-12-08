@@ -7,6 +7,7 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { useCallback, useEffect, useState, useRef, Suspense } from "react";
 import { useModalA11y } from "@/hooks/use-modal-a11y";
 import { getTimerExpiryAction, GRACE_PERIOD_SECONDS } from "@/lib/assignment-timer";
+import { isCountedLeave } from "@/lib/leave-detection";
 import { useSearchParams, useRouter } from "next/navigation";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { db, uploadFilesToStorage, type WorkFile } from "@/lib/firebase";
@@ -34,7 +35,6 @@ import {
   MessagesSquare,
   CheckCircle,
   Clock,
-  AlertTriangle,
   Upload,
   FileText,
   Image as ImageIcon,
@@ -175,6 +175,9 @@ function AssignmentDetailContent() {
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   const ignoreNextBlurRef = useState({ current: false })[0];
   const lastUploadClickTime = useRef<number>(0);
+  // When the page lost focus, or null while the student is on it. A leave is only counted once the
+  // student is back and was away long enough to have done something else.
+  const awaySince = useRef<number | null>(null);
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -205,22 +208,27 @@ function AssignmentDetailContent() {
       }
     };
 
+    // A notification banner, the keyboard's emoji picker, a permission prompt or a slip of the
+    // finger takes focus for a moment, most of all on phones. Those are not leaving the assignment,
+    // so only an absence of a few seconds counts.
     const handleBlur = () => {
       if (!assignment?.enableTabDetection || !hasStarted || submitted) return;
+      const away = document.visibilityState === "hidden" || !document.hasFocus();
 
-      if (ignoreNextBlurRef.current) {
-        ignoreNextBlurRef.current = false;
+      if (away) {
+        if (ignoreNextBlurRef.current) {
+          ignoreNextBlurRef.current = false;
+          return;
+        }
+        // The file picker takes focus too: ignore a leave right after an upload button was clicked.
+        if (Date.now() - lastUploadClickTime.current < 2000) return;
+        if (awaySince.current === null) awaySince.current = Date.now();
         return;
       }
 
-      // Check if it's really a tab switch by checking visibilityState
-      // Also ignore if we recently clicked an upload button to avoid file picker false positives
-      const timeSinceUploadClick = Date.now() - lastUploadClickTime.current;
-      if (timeSinceUploadClick < 2000) {
-        return;
-      }
-
-      if (document.visibilityState === "hidden" || !document.hasFocus()) {
+      const since = awaySince.current;
+      awaySince.current = null;
+      if (since !== null && isCountedLeave(Date.now() - since)) {
         setUnfocusCount((count) => count + 1);
         setShowUnfocusPopup(true);
       }
@@ -243,6 +251,7 @@ function AssignmentDetailContent() {
 
     if (assignment?.enableTabDetection && hasStarted && !submitted) {
       window.addEventListener("blur", handleBlur);
+      window.addEventListener("focus", handleBlur);
       document.addEventListener("visibilitychange", handleBlur);
     }
 
@@ -258,6 +267,7 @@ function AssignmentDetailContent() {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
       window.removeEventListener("popstate", handlePopState);
       window.removeEventListener("blur", handleBlur);
+      window.removeEventListener("focus", handleBlur);
       document.removeEventListener("visibilitychange", handleBlur);
     };
   }, [ignoreNextBlurRef, assignment, submitted, hasStarted]);
@@ -330,11 +340,11 @@ function AssignmentDetailContent() {
             requireWorkSubmission: data.requireWorkSubmission || false,
             allowAIHelp: data.allowAIHelp || false,
             allowCalculator: data.allowCalculator || false,
-            enableTabDetection: data.enableTabDetection ?? true,
-            // Assignments saved without this field have always opened locked, and teachers may be
-            // relying on that, so they stay locked. Everything created now writes the field: the
-            // editor and the copy route both default it to off.
-            lockdownMode: data.lockdownMode ?? true,
+            // Both are off unless the teacher turned them on. Assignments saved before these fields
+            // existed used to open locked and watched; in December 2026 the only such assignments
+            // in a class were in classes with no students yet, so nobody was relying on that.
+            enableTabDetection: data.enableTabDetection ?? false,
+            lockdownMode: data.lockdownMode ?? false,
             type: data.type || "standard",
             teacherId: data.teacherId || studentTeacherId,
             courseId: data.courseId || studentCourseId,
@@ -956,57 +966,36 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
     <div className="relative flex min-h-0 flex-1 w-full overflow-hidden bg-background">
       <Dialog open={showUnfocusPopup}>
         <DialogContent
-          className={`sm:max-w-md border-2 ${unfocusCount <= 1 ? "border-yellow-500 bg-yellow-50 dark:bg-yellow-950/30" : "border-red-500 bg-red-50 dark:bg-red-950/30"}`}
+          className="sm:max-w-md"
           showCloseButton={false}
           onPointerDownOutside={(e) => e.preventDefault()}
           onEscapeKeyDown={(e) => e.preventDefault()}
         >
           <DialogHeader>
-            <DialogTitle
-              className={`flex items-center gap-2 text-lg font-bold ${unfocusCount <= 1 ? "text-yellow-700 dark:text-yellow-500" : "text-red-600"}`}
-            >
-              {unfocusCount <= 1 ? (
-                <AlertCircle className="h-6 w-6 text-yellow-600" />
-              ) : (
-                <AlertTriangle className="h-6 w-6 text-red-500" />
-              )}
-              {unfocusCount <= 1 ? "Tab Switch Detected" : "Academic Integrity Violation"}
+            <DialogTitle className="flex items-center gap-2 text-lg">
+              <AlertCircle className="h-5 w-5 text-yellow-600" aria-hidden="true" />
+              You left the assignment
             </DialogTitle>
-            <DialogDescription
-              className={`pt-3 text-sm leading-relaxed ${unfocusCount <= 1 ? "text-yellow-800/80 dark:text-yellow-200/80" : "text-red-800/80 dark:text-red-200/80"}`}
-            >
-              {unfocusCount <= 1 ? (
-                <div className="space-y-2 font-medium">
-                  <p>It looks like you navigated away from the assignment tab.</p>
-                  <p>
-                    Please remain on this page to ensure your assessment is completed without
-                    interruption. This is your first warning.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <p>You have left this page {unfocusCount} times.</p>
-                  {/* Nothing is sent when the page loses focus; the count goes with the submission.
-                      Say exactly that rather than claim the teacher has already been told. */}
-                  <p className="font-bold text-red-700 dark:text-red-400">
-                    Your teacher will see this count when you submit.
-                  </p>
-                  <p className="text-xs opacity-80 mt-2 italic">
-                    Continued violations may result in disciplinary action or a zero on this
-                    assessment.
-                  </p>
-                </div>
-              )}
+            {/* Nothing is sent when the page loses focus; the count goes with the submission.
+                Say exactly that, and leave what it means to the teacher. */}
+            <DialogDescription className="space-y-2 pt-2 text-sm leading-relaxed">
+              <span className="block">
+                Your teacher asked for this assignment to be done without leaving the page.
+              </span>
+              <span className="block font-medium text-foreground">
+                {unfocusCount === 1
+                  ? "You have left once. Your teacher will see that when you turn it in."
+                  : `You have left ${unfocusCount} times. Your teacher will see that when you turn it in.`}
+              </span>
             </DialogDescription>
           </DialogHeader>
-          <div className="flex justify-center mt-6">
+          <div className="mt-4 flex justify-center">
             <Button
               size="lg"
-              variant={unfocusCount <= 1 ? "default" : "destructive"}
               onClick={() => setShowUnfocusPopup(false)}
-              className="w-full sm:w-auto px-10 shadow-lg font-bold uppercase tracking-wide cursor-pointer"
+              className="w-full sm:w-auto px-10 cursor-pointer"
             >
-              {unfocusCount <= 1 ? "Return to Assignment" : "Acknowledge Violation"}
+              Back to the assignment
             </Button>
           </div>
         </DialogContent>
