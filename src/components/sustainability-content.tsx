@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Slider } from "@/components/ui/slider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,11 +11,88 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { DocHeader, DocSection, DocList } from "@/components/docs-prose";
+import { AwarenessTriangle } from "@/components/awareness-triangle";
+import { HintJourney } from "@/components/docs-figures";
 import { activeProviderInfo } from "@/lib/ai/provider-info";
 
 // Energy and water wording follows the AI provider (src/lib/ai/provider-info.ts).
 const footprint = activeProviderInfo().footprint;
 const HINT_WH = footprint.hintWh;
+
+/**
+ * What Scorpio's AI has actually used so far, from GET /api/impact (totals across everyone, updated
+ * daily). Energy is the request count times the per-request assumption used on the rest of this
+ * page, so it is an estimate, not a meter reading. Shows nothing until there is something to show.
+ */
+function ImpactTotals() {
+  const [totals, setTotals] = useState<{
+    requests: number;
+    inputTokens: number;
+    outputTokens: number;
+    asOf: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    fetch("/api/impact")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (live && data && typeof data.requests === "number" && data.requests > 0) setTotals(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (!totals) return null;
+
+  const wh = totals.requests * HINT_WH;
+  const energy = wh >= 1000 ? `${(wh / 1000).toFixed(2)} kWh` : `${Math.round(wh)} Wh`;
+  const tokens = totals.inputTokens + totals.outputTokens;
+  const tokenText =
+    tokens >= 1_000_000
+      ? `${(tokens / 1_000_000).toFixed(1)} million`
+      : tokens.toLocaleString("en-US");
+  const asOf = new Date(totals.asOf).toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
+
+  return (
+    <section aria-label="Scorpio's AI use so far" className="mb-10">
+      <dl className="grid divide-y divide-border/50 rounded-xl border border-border/50 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        {[
+          {
+            label: "AI requests answered",
+            value: totals.requests.toLocaleString("en-US"),
+            note: "Every hint, draft and grade, for everyone.",
+          },
+          {
+            label: "Tokens processed",
+            value: tokenText,
+            note: "Text read and written by the model.",
+          },
+          {
+            label: "Estimated energy",
+            value: energy,
+            note: `At our assumed ${HINT_WH} Wh per request.`,
+          },
+        ].map((item) => (
+          <div key={item.label} className="space-y-1 px-4 py-3">
+            <dt className="text-xs text-muted-foreground">{item.label}</dt>
+            <dd className="font-mono text-lg text-foreground">{item.value}</dd>
+            <dd className="text-xs leading-relaxed text-muted-foreground">{item.note}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-2 text-xs text-muted-foreground/80">
+        Scorpio&apos;s real totals so far, as of {asOf}. Updated once a day.
+      </p>
+    </section>
+  );
+}
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -126,6 +203,9 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
         meta={footprint.meta}
       />
 
+      <AwarenessTriangle className="mb-6" />
+      <ImpactTotals />
+
       <DocSection number={1} title="The physics behind a hint">
         <p>
           If you know a processor&apos;s power draw and how long it runs, you can estimate the
@@ -140,6 +220,7 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
           The request starts on your device. Most of the work happens at the data center, and the
           electricity and hardware both contribute to the footprint.
         </p>
+        <HintJourney />
         <DocList
           items={[
             {

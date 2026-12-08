@@ -16,6 +16,7 @@ const groups = [
   {
     label: "Legal & support",
     items: [
+      { title: "For schools and families", href: "/schools" },
       { title: "Privacy Policy", href: "/privacy" },
       { title: "Terms of Service", href: "/terms" },
       { title: "Contact Support", href: "/contact" },
@@ -46,7 +47,7 @@ export function DocsSidebar({ onNavigate }: { onNavigate?: () => void }) {
                     "-ml-px border-l py-1.5 pl-4 text-sm transition-colors",
                     isActive
                       ? "border-primary font-medium text-foreground"
-                      : "border-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                      : "border-transparent text-muted-foreground hover:border-foreground/30 hover:text-foreground",
                   )}
                 >
                   {item.title}

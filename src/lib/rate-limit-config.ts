@@ -61,6 +61,7 @@ export const RATE_LIMITS = {
   // A whole school signs up behind one IP, so this is far above one class.
   emailCodeIp: { windowMs: 60 * MINUTE, maxRequests: 300, onError: "closed", noIp: 2000 },
   githubStats: { windowMs: MINUTE, maxRequests: 30, onError: "open", noIp: "skip" },
+  impact: { windowMs: MINUTE, maxRequests: 30, onError: "open", noIp: "skip" },
   // Study practice: open to visitors (per IP) and students (per uid). Answers reveal keys, so a
   // generous human pace but not a scrape.
   study: { windowMs: MINUTE, maxRequests: 60, onError: "open", noIp: "skip" },
