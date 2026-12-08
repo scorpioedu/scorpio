@@ -2,6 +2,7 @@
 
 import { ShieldCheck } from "lucide-react";
 import { ArrowLeftIcon } from "@animateicons/react/lucide/arrow-left-icon";
+import { BugIcon } from "@animateicons/react/lucide/bug-icon";
 import { BadgeCheckIcon } from "@animateicons/react/lucide/badge-check-icon";
 import { ChartColumnIcon } from "@animateicons/react/lucide/chart-column-icon";
 import { ClockIcon } from "@animateicons/react/lucide/clock-icon";
@@ -53,6 +54,7 @@ export function AdminSidebar(props: Pick<AppSidebarProps, "isCollapsed" | "onTog
       items: [
         { href: "/admin/analytics", label: "Analytics", icon: ChartColumnIcon },
         { href: "/admin/content", label: "Content review", icon: BadgeCheckIcon },
+        { href: "/admin/errors", label: "Errors", icon: BugIcon, badge: badge(data?.openErrors) },
       ],
     },
     {

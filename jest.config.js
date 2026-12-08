@@ -9,6 +9,7 @@ module.exports = {
     "/tests/security/",
     "/.firebase/",
     "/.claude/",
+    "/e2e/",
     "/src/lib/content/spec\\.ts$",
   ],
   modulePathIgnorePatterns: ["<rootDir>/.next/", "<rootDir>/.next-gate/", "<rootDir>/.claude/"],

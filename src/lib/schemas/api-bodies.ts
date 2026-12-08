@@ -586,3 +586,11 @@ export const studyReadBody = z.object({
     .min(1)
     .max(100),
 });
+
+// ─── PATCH /api/admin/errors ───────────────────────────────────────────────
+export const errorReportUpdateBody = z
+  .object({
+    id: z.string().regex(/^[a-f0-9]{32}$/),
+    status: z.enum(["open", "resolved"]),
+  })
+  .strict();

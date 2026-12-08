@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { reportClientError } from "@/lib/report-client-error";
 
 export type RouteErrorProps = {
   error: Error & { digest?: string };
@@ -12,8 +13,9 @@ export type RouteErrorProps = {
 
 /**
  * Shared body for segment error boundaries. Shows a friendly message only:
- * the error message/stack can contain PII or internals, so only the opaque
- * digest (which correlates with the server log) is reported, via console.
+ * the error message/stack can contain PII or internals, so the console gets
+ * only the opaque digest (which correlates with the server log). The error
+ * itself goes to Admin → Errors, where the server scrubs it before storing.
  */
 export function RouteError({
   error,
@@ -23,7 +25,8 @@ export function RouteError({
 }: RouteErrorProps & { scope: string; fullScreen?: boolean }) {
   useEffect(() => {
     console.error(`[route-error] ${scope}`, { digest: error.digest });
-  }, [error.digest, scope]);
+    reportClientError(error, `boundary ${scope}`);
+  }, [error, scope]);
 
   return (
     <div
