@@ -10,6 +10,7 @@ import {
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import CostComparisonChart from "@/components/admin/cost-comparison-chart";
 import { DocHeader, DocSection, DocList, docLink } from "@/components/docs-prose";
+import { LayerStack } from "@/components/docs-figures";
 import { activeProviderInfo, usd } from "@/lib/ai/provider-info";
 
 export const metadata: Metadata = {
@@ -179,7 +180,11 @@ export default function ResearchPage() {
       </p>
 
       <DocSection id="architecture" number={1} title="The 4-layer architecture">
-        <DocList items={layers} />
+        <p>
+          A question passes through four layers of rules before Raise replies. Each layer adds one
+          kind of constraint, and the study measured what each one contributes.
+        </p>
+        <LayerStack layers={layers} />
       </DocSection>
 
       <DocSection number={2} title="Key findings">

@@ -463,6 +463,27 @@ export async function deleteFullAccount(uid: string, role: string) {
   await logout();
 }
 
+/**
+ * Saves the signed-in person's own records as one JSON file (GET /api/account): profile, answers,
+ * grades, practice history, notebook, Raise chats and portfolio. Uploaded files are not inside it.
+ */
+export async function downloadAccountData() {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in to download your data");
+  const response = await fetch("/api/account", {
+    headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+  });
+  if (!response.ok) throw new Error("Download did not work");
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "scorpio-data.json";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export const resetPassword = async (email: string) => {
   return sendPasswordResetEmail(auth, email);
 };

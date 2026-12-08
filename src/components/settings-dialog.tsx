@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight, LogOut } from "lucide-react";
+import { ChevronRight, Download, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useIconHover } from "@animateicons/react";
 import { SlidersHorizontalIcon } from "@animateicons/react/lucide/sliders-horizontal-icon";
@@ -20,11 +20,13 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useAuth } from "@/contexts/auth-context";
+import { useStudentAi } from "@/contexts/student-ai-context";
 import {
   logout,
   resetPassword,
   changeEmail,
   deleteFullAccount,
+  downloadAccountData,
   updateUserProfile,
 } from "@/lib/firebase";
 import { Input } from "@/components/ui/input";
@@ -32,6 +34,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/lib/toast";
 import { Switch } from "@/components/ui/switch";
 import { CompassLogo } from "@/components/ui/compass-logo";
+import { AwarenessTriangle } from "@/components/awareness-triangle";
+import { DataFlow } from "@/components/data-flow";
 import { errorMessage } from "@/lib/error-utils";
 
 /**
@@ -57,6 +61,21 @@ export function SettingsDialog({
     onOpenChange?.(next);
   };
   const [showDeleteConfirm, setShowDeleteConfirm] = React.useState(false);
+  const [downloading, setDownloading] = React.useState(false);
+  const studentAi = useStudentAi();
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      await downloadAccountData();
+      toast.success("Downloaded.");
+    } catch (error) {
+      console.error("Error downloading account data:", error);
+      toast.error("Couldn't download that. Try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
   const [newEmail, setNewEmail] = React.useState("");
   const [emailChangeOpen, setEmailChangeOpen] = React.useState(false);
 
@@ -271,7 +290,20 @@ export function SettingsDialog({
                 </SettingsRow>
               </SettingsSection>
 
-              <SettingsSection title="Delete account">
+              <SettingsSection title="Your data">
+                <SettingsRow
+                  label="Download your data"
+                  description="One file with your account, answers, grades, notebook and Raise chats."
+                >
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={downloading}
+                    onClick={handleDownload}
+                  >
+                    <Download /> {downloading ? "Preparing" : "Download"}
+                  </Button>
+                </SettingsRow>
                 <SettingsRow
                   label="Delete your account"
                   description="Removes your account and your work for good."
@@ -310,22 +342,54 @@ export function SettingsDialog({
               {/* Wording rules: "not for profit" is fine; never "nonprofit organization", "charity",
                   "donate", "tax-deductible" or "applying" (no 501(c)(3) has been filed). */}
               <section className="space-y-2">
-                <h3 className="text-sm font-medium">Our mission</h3>
+                <h3 className="text-sm font-medium">What Scorpio is</h3>
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  To democratize physics education. Good physics teaching shouldn&apos;t depend on
-                  what a school can afford, so every teacher gets full AP Physics courses ready to
-                  assign, and every student gets lessons, practice and feedback. Scorpio is free,
-                  run not for profit, with no investors.
+                  {studentRole
+                    ? "A place to do your physics: lessons to read, problems to practise and the assignments your teacher sets. It is free, run not for profit, with no investors and no ads."
+                    : "Full AP Physics courses ready to assign, with lessons, practice and feedback for every student. It is free, run not for profit, with no investors and no ads."}
                 </p>
               </section>
 
               <section className="space-y-2">
-                <h3 className="text-sm font-medium">A research project</h3>
+                <h3 className="text-sm font-medium">AI is optional</h3>
                 <p className="text-sm leading-relaxed text-muted-foreground">
-                  Scorpio is also research into how AI can help a student learn without doing the
-                  work for them. Our paper sets out the method behind Raise, the optional assistant
-                  a teacher can turn on: it answers with hints and questions that lead back to first
-                  principles, never the answer itself.
+                  {studentRole
+                    ? "Everything works without AI. Raise, the AI helper, is off unless your teacher turns it on for your class. When it is on, it gives hints and questions that lead you to the answer, never the answer itself."
+                    : "Everything works without AI. Raise, the AI helper, is off for students unless you turn it on for a class. It gives hints and questions that lead back to first principles, never the answer itself, and our paper sets out the method."}
+                </p>
+                {studentRole && studentAi !== null && (
+                  <p className="flex items-center gap-2 rounded-lg border border-border/50 px-3 py-2 text-sm">
+                    <span
+                      aria-hidden="true"
+                      className={
+                        studentAi
+                          ? "size-2 shrink-0 rounded-full bg-emerald-500"
+                          : "size-2 shrink-0 rounded-full bg-muted-foreground/50"
+                      }
+                    />
+                    <span className="text-foreground">
+                      {!profile?.courseId
+                        ? "You are not in a class, so AI is off."
+                        : studentAi
+                          ? "AI is on for your class. Your teacher turned it on."
+                          : "AI is off for your class right now."}
+                    </span>
+                  </p>
+                )}
+                <AwarenessTriangle compact className="pt-3" />
+                <p className="pt-2 text-center text-xs text-muted-foreground">
+                  Each AI hint costs a little energy. We measure it and keep it small.
+                </p>
+              </section>
+
+              <section className="space-y-2">
+                <h3 className="text-sm font-medium">Where your data goes</h3>
+                <DataFlow
+                  audience={studentRole ? "student" : role === "teacher" ? "teacher" : "everyone"}
+                />
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  You can download a copy of your data, or delete your account and everything in it,
+                  from the Account tab.
                 </p>
               </section>
 
@@ -334,6 +398,8 @@ export function SettingsDialog({
                   { label: "About Scorpio", href: "/about" },
                   { label: "Read the paper", href: "/research" },
                   { label: "Contact and support", href: "/contact" },
+                  { label: "Sustainability", href: "/sustainability" },
+                  { label: "For schools and families", href: "/schools" },
                   { label: "Privacy", href: "/privacy" },
                   { label: "Terms", href: "/terms" },
                 ].map((item) => (

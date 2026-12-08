@@ -1,5 +1,8 @@
 import { Metadata } from "next";
 import { DocHeader, DocSection, docLink } from "@/components/docs-prose";
+import { AiDataTerms } from "@/components/ai-data-terms";
+import { DataFlow } from "@/components/data-flow";
+import { DataFlowDiagram } from "@/components/docs-figures";
 import { activeProviderInfo } from "@/lib/ai/provider-info";
 
 export const metadata: Metadata = {
@@ -43,24 +46,38 @@ export default function PrivacyPage() {
       <DocHeader
         title="Privacy Policy"
         summary="Education requires trust. This policy describes how Scorpio keeps student data secure while enabling AI-assisted learning."
-        meta="Last updated November 7, 2026"
+        meta="Last updated December 8, 2026"
       />
 
+      <DocSection number={1} title="Where your data goes">
+        <p>
+          Every place that receives or keeps data from Scorpio, and what each one gets. The sections
+          after this give the detail.
+        </p>
+        <DataFlowDiagram />
+        <DataFlow />
+        <h3 className="pt-3 text-base font-semibold text-foreground">
+          What {aiCompany} does with the text
+        </h3>
+        <AiDataTerms />
+      </DocSection>
+
       {sections.map((s, i) => (
-        <DocSection key={s.title} number={i + 1} title={s.title}>
+        <DocSection key={s.title} number={i + 2} title={s.title}>
           <p>{s.content}</p>
         </DocSection>
       ))}
 
-      <DocSection number={sections.length + 1} title="Your data rights">
+      <DocSection number={sections.length + 2} title="Your data rights">
         <p>
           Under various global regulations, you have the right to access, export, or request the
-          deletion of your personal information. Signed-in users may request an export or delete
-          their account in settings. Teacher accounts with active classes or network ownership
-          require a supported handoff first. Deletion covers account profiles, submissions, uploaded
-          work, notebooks, tutoring sessions, practice history, and portfolios. Billing/security
-          records and provider backups may follow separate retention schedules; contact us to
-          establish a school-specific retention and deletion agreement before onboarding.
+          deletion of your personal information. Signed-in users can download a copy of their data
+          and delete their account in settings. Teacher accounts with active classes or network
+          ownership require a supported handoff first. Deletion covers account profiles,
+          submissions, uploaded work, notebooks, tutoring sessions, practice history, and
+          portfolios. Billing/security records and provider backups may follow separate retention
+          schedules; contact us to establish a school-specific retention and deletion agreement
+          before onboarding.
         </p>
         <p>
           To request a data export or ask a privacy question, email{" "}

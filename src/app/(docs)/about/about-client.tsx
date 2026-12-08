@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { DocHeader, DocSection, DocList, docLink } from "@/components/docs-prose";
+import { AiChoice, DocImage } from "@/components/docs-figures";
 import { GitHubActivity } from "./github-activity";
 
 const capabilities = [
@@ -56,7 +57,13 @@ export default function AboutClient() {
       />
 
       <DocSection title="What it does">
+        <DocImage
+          name="docs-lesson"
+          alt="A Scorpio lesson on translational kinetic energy, with a graph of kinetic energy against speed"
+          caption="A lesson. Every topic has one, written and checked by people, and free to read without an account."
+        />
         <DocList items={capabilities} />
+        <AiChoice />
       </DocSection>
 
       <DocSection id="waypoints" title="The Waypoints network">
@@ -88,6 +95,11 @@ export default function AboutClient() {
                 "Dashboards show where students are struggling conceptually, turning classrooms into data-driven learning labs.",
             },
           ]}
+        />
+        <DocImage
+          name="docs-teacher-course"
+          alt="A teacher choosing which AP Physics course a class follows, with the units of each course listed"
+          caption="A teacher picks a course for a class and gets every unit in order, each with sets ready to assign."
         />
       </DocSection>
 
