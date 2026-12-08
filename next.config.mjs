@@ -1,4 +1,5 @@
 import securityHeaders from "./src/lib/security-headers.cjs";
+import providerEnv from "./src/lib/ai/provider-env.cjs";
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -8,6 +9,9 @@ const nextConfig = {
   reactCompiler: true,
   distDir: process.env.SCORPIO_BUILD_DIR || ".next",
   images: {},
+  // Site wording names the AI provider from this public mirror; it always follows AI_PROVIDER, and a
+  // conflicting NEXT_PUBLIC_AI_PROVIDER fails the build (src/lib/ai/provider-env.cjs).
+  env: { NEXT_PUBLIC_AI_PROVIDER: providerEnv.publicAiProvider(process.env) },
   output: "standalone",
   async headers() {
     return [

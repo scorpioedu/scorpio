@@ -1,5 +1,6 @@
 "use client";
 
+import { activeProviderInfo } from "@/lib/ai/provider-info";
 import { AICostCalculator } from "@/components/admin/ai-cost-calculator";
 import { Button } from "@/components/ui/button";
 import { Rocket, Sparkles, TrendingUp } from "lucide-react";
@@ -77,9 +78,10 @@ export default function InvestmentTrackerPage() {
                 </h3>
               </div>
               <p className="text-zinc-400 text-sm leading-relaxed font-medium max-w-xl">
-                Scorpio operates on a transparent pass-through model. You pay exactly what Google
-                Cloud charges for tokens, with no hidden margins or tiered premiums. As your network
-                scales, your cost-per-student approaches the global floor of compute market rates.
+                Scorpio operates on a transparent pass-through model. You pay exactly what{" "}
+                {activeProviderInfo().billedBy} charges for tokens, with no hidden margins or tiered
+                premiums. As your network scales, your cost-per-student approaches the global floor
+                of compute market rates.
               </p>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
                 {[

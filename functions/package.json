@@ -14,6 +14,7 @@
   },
   "main": "lib/index.js",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0",
     "@google/genai": "^3.2.0",
     "@polar-sh/sdk": "^0.44.0",
     "@react-email/components": "^1.0.10",

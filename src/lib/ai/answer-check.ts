@@ -75,9 +75,21 @@ export function dropNearDuplicates<T extends { text: string }>(
 
 const CHECKABLE = new Set(["multiple-choice", "true-false", "short-answer"]);
 
+/** "Full credit (10 points) requires: (1) ... (2 pts)": a guide for a grader, not an answer. */
+export function looksLikeScoringGuide(key: string): boolean {
+  return (
+    key.length > 120 &&
+    /\b(?:scoring guide|full credit|partial credit|\d+\s*pts?\b|\d+\s*points?\s+(?:for|each|if|when)\b)|\(\d+\s*points?\)/i.test(
+      key,
+    )
+  );
+}
+
 /** Free-response questions have a grading guide, not one answer, so they are never checked. */
 export function isCheckable(q: AssignmentQuestion): boolean {
   if (!CHECKABLE.has(q.type) || !q.correctAnswer?.trim()) return false;
+  // A short-answer key that is really a scoring guide has no single answer to compare with.
+  if (q.type === "short-answer" && looksLikeScoringGuide(q.correctAnswer)) return false;
   return q.type !== "multiple-choice" || (q.options?.length ?? 0) >= 2;
 }
 

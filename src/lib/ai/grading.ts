@@ -1,5 +1,6 @@
 import type { ApCourseKey } from "../../../functions/src/misconceptions";
 import { model } from "./config";
+import { isClaudeProvider } from "./provider-claude";
 import { scrubPII, classifyQuestion } from "./utils";
 import { gradeWithModel } from "../../../functions/src/grading-schema";
 
@@ -93,7 +94,8 @@ export async function synthesizeRubric(
   const result = await model.generateContent({
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     generationConfig: {
-      maxOutputTokens: 1024,
+      // Claude writes a longer scoring guide and was cut off at 1024 in every live run; Gemini keeps 1024.
+      maxOutputTokens: isClaudeProvider() ? 2048 : 1024,
       temperature: 0.7,
     },
   });

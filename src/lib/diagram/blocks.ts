@@ -56,6 +56,36 @@ export function auditDiagramBlocks(text: string): DiagramAudit {
   return { text: out.replace(/\n{3,}/g, "\n\n").trimEnd(), kept, dropped, warnings };
 }
 
+export interface FailingBlock {
+  /** The whole fenced block as it appears in the text, and where it starts. */
+  block: string;
+  index: number;
+  /** The diagram source inside the fence. */
+  src: string;
+  /** The renderer's reasons, one per line. */
+  report: string;
+}
+
+/** The closed diagram blocks auditDiagramBlocks would remove, with why (same checks, nothing removed). */
+export function failingDiagramBlocks(text: string): FailingBlock[] {
+  const failing: FailingBlock[] = [];
+  for (const m of text.matchAll(FENCE)) {
+    const before = text.slice(Math.max(0, (m.index ?? 0) - 600), m.index ?? 0);
+    const r = render(m[1], { equilibrium: EQUILIBRIUM.test(before) });
+    const wrong = r.warnings.filter((w) => w.kind === "physics");
+    if (r.ok && !wrong.length) continue;
+    failing.push({
+      block: m[0],
+      index: m.index ?? 0,
+      src: m[1],
+      report:
+        [...r.errors, ...wrong].map((e) => `line ${e.line}: ${e.msg}`).join("\n") ||
+        "could not be drawn",
+    });
+  }
+  return failing;
+}
+
 /**
  * For text that is still arriving (a typing effect): hide a diagram block until its closing fence
  * is there, so a half-written diagram is never drawn. The text before the block is unchanged.

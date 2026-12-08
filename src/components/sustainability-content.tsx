@@ -11,6 +11,11 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { DocHeader, DocSection, DocList } from "@/components/docs-prose";
+import { activeProviderInfo } from "@/lib/ai/provider-info";
+
+// Energy and water wording follows the AI provider (src/lib/ai/provider-info.ts).
+const footprint = activeProviderInfo().footprint;
+const HINT_WH = footprint.hintWh;
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
@@ -63,12 +68,12 @@ export default function SustainabilityContent() {
   const [teacherStudentCount, setTeacherStudentCount] = useState<number>(60);
   const [teacherAssignmentsPerSemester, setTeacherAssignmentsPerSemester] = useState<number>(16);
 
-  // Student metrics calculations (Accurate empirical data based on Gemini 3.8 Flash on Google TPUs)
-  // Avg Scorpio Socratic hint: ~0.20 Wh = 720 Joules of energy (approx 60-80 output tokens)
+  // Student metrics calculations. Energy per hint comes from the provider's footprint:
+  // 0.20 Wh on Gemini (Google TPUs), 0.30 Wh assumed on Claude (no published figure).
   // Traditional 1 sheet of 20lb paper: ~16 Wh of manufacturing energy, ~10 L of water (EPN data)
   // Equivalent 10W LED bulb: 10 Wh / hr = 0.166 Wh / min
   const studentMetrics = useMemo(() => {
-    const weeklyEnergyWh = studentWeeklyHints * 0.2;
+    const weeklyEnergyWh = studentWeeklyHints * HINT_WH;
     const weeklyEnergyJoules = weeklyEnergyWh * 3600;
     const ledMinutes = (weeklyEnergyWh / 10) * 60;
     // An average student using digital assignments avoids ~3 printed worksheets per week
@@ -92,7 +97,7 @@ export default function SustainabilityContent() {
     const sheetsSaved = totalSubmissions * 3;
     const treesSaved = (sheetsSaved / 8333).toFixed(2);
     const waterSavedGallons = Math.round((sheetsSaved * 10) / 3.785);
-    const aiEnergyKWh = ((totalSubmissions * 0.4) / 1000).toFixed(2);
+    const aiEnergyKWh = ((totalSubmissions * footprint.submissionWh) / 1000).toFixed(2);
     const paperEnergySavedKWh = ((sheetsSaved * 16) / 1000).toFixed(1);
 
     return {
@@ -107,7 +112,7 @@ export default function SustainabilityContent() {
 
   const districtDisclosureText = `Scorpio environmental summary
 
-Scorpio runs its model on Google Cloud TPUs and keeps hints short to limit the amount of text the model generates. Google matches electricity use with renewable purchases over the year. The local grid mix varies by hour, and manufacturing the hardware produces emissions.
+${footprint.disclosure}
 
 For a class of ${teacherStudentCount} students, moving ${teacherAssignmentsPerSemester} three-page assignments online could save ${teacherMetrics.sheetsSaved} sheets per semester. The calculator estimates that this could save about ${teacherMetrics.waterSavedGallons} gallons of water used in paper manufacturing.
 
@@ -118,7 +123,7 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
       <DocHeader
         title="Sustainability"
         summary="Scorpio is opt-in for AI: students get none unless their teacher turns it on for the class. When it is on, each hint uses electricity, and cooling servers can use water. Digital assignments can also save paper. This page explains how we estimate those costs and what we do to keep them down."
-        meta="Figures are estimates based on Gemini 3.8 Flash on Google Cloud TPUs"
+        meta={footprint.meta}
       />
 
       <DocSection number={1} title="The physics behind a hint">
@@ -144,18 +149,15 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
             },
             {
               term: "Running the model",
-              description:
-                "Scorpio keeps hints short. The calculator uses 0.20 Wh (720 joules) per hint on Google TPU v5 hardware. Shorter replies give the model fewer tokens to generate.",
+              description: footprint.runningModel,
             },
             {
               term: "Cooling the servers",
-              description:
-                "We estimate 0.2 to 0.5 mL of cooling water per hint. Actual use varies by data center and cooling system.",
+              description: footprint.cooling,
             },
             {
               term: "Powering the data center",
-              description:
-                "Google buys enough renewable energy to match its annual electricity use, but data centers still draw from their local grids throughout the day, and some of that electricity can come from fossil fuels.",
+              description: footprint.powering,
             },
             {
               term: "Making the hardware",
@@ -179,8 +181,7 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
             },
             {
               term: "Scope 2: cloud electricity",
-              description:
-                "Renewable purchases match annual electricity use. The local grid mix changes by hour.",
+              description: footprint.scope2,
             },
             {
               term: "Scope 3: hardware",
@@ -200,8 +201,9 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
         </h3>
         <ol className="list-decimal space-y-1.5 pl-5">
           <li>
-            One year of hints: at 720 hints a year and 0.20 Wh per hint, a student would use about
-            144 Wh. This example assumes a footprint of 150 grams of CO₂e including hardware.
+            One year of hints: at 720 hints a year and {HINT_WH.toFixed(2)} Wh per hint, a student
+            would use about {Math.round(720 * HINT_WH)} Wh. This example assumes a footprint of 150
+            grams of CO₂e including hardware.
           </li>
           <li>
             Example removal cost: at an assumed price of $350 per metric ton, removing 0.15 kg would
@@ -219,17 +221,15 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
           items={[
             {
               term: "Today (in use)",
-              description:
-                "Shorter hints. We limit how much text each hint generates and run the model on Google Cloud TPUs.",
+              description: footprint.todayInUse,
             },
             {
               term: "When profitable (planned)",
               description: "Fund carbon removal with a share of revenue.",
             },
             {
-              term: "Google's goal (2030 target)",
-              description:
-                "Clean power every hour: Google aims to match electricity use with carbon-free power around the clock.",
+              term: footprint.providerGoal.term,
+              description: footprint.providerGoal.description,
             },
           ]}
         />
@@ -249,8 +249,7 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
             },
             {
               term: "One Scorpio hint",
-              description:
-                "About 0.20 Wh and 0.3 mL of water. Making one sheet takes about 80 times the energy of generating one hint.",
+              description: footprint.hintVsPaper,
             },
             {
               term: "One class over a semester",
@@ -397,9 +396,8 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
                 "We focus on reducing the energy and materials Scorpio uses. Our plan is to support carbon removal that can be measured and verified.",
             },
             {
-              term: "Google Cloud TPUs",
-              description:
-                "The model runs on processors designed for the kinds of calculations it performs.",
+              term: footprint.useLess.term,
+              description: footprint.useLess.description,
             },
             {
               term: "Formula vault",
@@ -470,10 +468,7 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
               How much water does a hint use?
             </AccordionTrigger>
             <AccordionContent>
-              <p>
-                We use 0.2 to 0.5 mL of cooling water per hint as an estimate. The amount varies
-                with the data center, its cooling system, and the work each request takes.
-              </p>
+              <p>{footprint.faqWater}</p>
             </AccordionContent>
           </AccordionItem>
           <AccordionItem value="faq-2">
@@ -493,11 +488,7 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
               Does the data center run on clean energy around the clock?
             </AccordionTrigger>
             <AccordionContent>
-              <p>
-                Google matches its electricity use with renewable purchases over the year. At any
-                given hour, a data center draws power from its local grid, which can include natural
-                gas or coal.
-              </p>
+              <p>{footprint.faqCleanEnergy}</p>
             </AccordionContent>
           </AccordionItem>
         </Accordion>

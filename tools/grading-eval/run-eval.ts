@@ -4,6 +4,7 @@
 
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
+import Anthropic from "@anthropic-ai/sdk";
 import type { GradingRequest, ModelCallResult } from "../../functions/src/grading-schema";
 
 export interface EvalQuestion {
@@ -93,6 +94,61 @@ export function geminiCall(model = "gemini-3.8-flash", maxOutputTokens = 1024) {
       };
     }
   };
+}
+
+function claudeApiKey(): string {
+  const fromEnv = process.env.ANTHROPIC_API_KEY?.trim() || process.env.CLAUDE_API_KEY?.trim();
+  if (fromEnv) return fromEnv;
+  const envFile = join(__dirname, "../../.env.local");
+  if (existsSync(envFile)) {
+    const lines = readFileSync(envFile, "utf8").split("\n");
+    for (const name of ["ANTHROPIC_API_KEY", "CLAUDE_API_KEY"]) {
+      const line = lines.find((l) => l.startsWith(`${name}=`));
+      const value = line
+        ?.slice(name.length + 1)
+        .trim()
+        .replace(/^["']|["']$/g, "");
+      if (value) return value;
+    }
+  }
+  throw new Error(
+    "Set ANTHROPIC_API_KEY (or CLAUDE_API_KEY, or add it to .env.local) to run the grading eval on Claude",
+  );
+}
+
+/** Claude Messages API version of geminiCall: same request, thinking off, no sampling parameters. */
+export function claudeCall(
+  model = process.env.AI_MODEL?.trim() || "claude-haiku-5-5",
+  maxOutputTokens = 1024,
+) {
+  const client = new Anthropic({ apiKey: claudeApiKey(), maxRetries: 4, timeout: 60000 });
+  return async (request: GradingRequest): Promise<ModelCallResult> => {
+    const res = await client.messages.create({
+      model,
+      max_tokens: maxOutputTokens,
+      system: `${request.systemInstruction}\n\nReply with the JSON only: no code fence, no commentary before or after it.`,
+      messages: [{ role: "user", content: request.userPrompt }],
+      thinking: { type: "disabled" },
+    });
+    const u = res.usage;
+    return {
+      text: res.content.map((b) => (b.type === "text" ? b.text : "")).join(""),
+      usage: {
+        inputTokens:
+          (u?.input_tokens || 0) +
+          (u?.cache_creation_input_tokens || 0) +
+          (u?.cache_read_input_tokens || 0),
+        outputTokens: u?.output_tokens || 0,
+      },
+    };
+  };
+}
+
+/** The model call for the active provider: Claude when AI_PROVIDER=claude, otherwise Gemini. */
+export function modelCall(maxOutputTokens = 1024) {
+  return process.env.AI_PROVIDER === "claude"
+    ? claudeCall(undefined, maxOutputTokens)
+    : geminiCall(undefined, maxOutputTokens);
 }
 
 export interface CaseReport {

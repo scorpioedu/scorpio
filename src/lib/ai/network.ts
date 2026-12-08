@@ -1,6 +1,7 @@
 import { scrubPII } from "./utils";
 import { model } from "./config";
 import { AiOutputError } from "./errors";
+import { providerInfo } from "./provider-info";
 
 /**
  * Network Limits Assistant — answers teacher questions about their org's AI limits,
@@ -9,8 +10,8 @@ import { AiOutputError } from "./errors";
 export interface NetworkLimitsContext {
   orgName: string;
   planId: string;
-  aiBudgetLimit: number;       // in cents
-  aiUsageCurrent: number;      // in cents
+  aiBudgetLimit: number; // in cents
+  aiUsageCurrent: number; // in cents
   notebookLimitPerStudent: number;
   aiNotebookLimitPerStudent: number;
   aiTutorLimitPerStudent: number;
@@ -20,12 +21,11 @@ export interface NetworkLimitsContext {
 export async function getNetworkLimitsHelp(
   message: string,
   chatHistory: { role: "user" | "assistant"; content: string }[],
-  ctx: NetworkLimitsContext
+  ctx: NetworkLimitsContext,
 ): Promise<{ text: string; usage?: { inputTokens: number; outputTokens: number } }> {
   try {
-    const budgetUsedPercent = ctx.aiBudgetLimit > 0
-      ? ((ctx.aiUsageCurrent / ctx.aiBudgetLimit) * 100).toFixed(1)
-      : "0";
+    const budgetUsedPercent =
+      ctx.aiBudgetLimit > 0 ? ((ctx.aiUsageCurrent / ctx.aiBudgetLimit) * 100).toFixed(1) : "0";
 
     const systemPrompt = `You are **Raise**, an expert AI assistant for physics teachers managing their Scorpio Network.
 Your job is to answer questions about limits, budgets, and capacities — clearly, concisely, and in plain English.
@@ -58,21 +58,22 @@ RESPONSE GUIDELINES:
 - Recommend realistic values based on class size when asked (e.g., "For ${ctx.studentCount} students I'd suggest…").
 - If the teacher asks how to change a setting, explain it's in the "Capacities & Limits" section above.
 - Do NOT mention internal field names like "aiNotebookLimitPerStudent". Use plain labels instead.
-- Scorpio is free for every teacher. AI is paid from a prepaid balance at Google's exact cost, no markup: every network gets $1 of AI free each month, and teachers can top up from $5. Never tell a teacher they need to upgrade or buy a license.
+- Scorpio is free for every teacher. AI is paid from a prepaid balance at ${providerInfo(process.env.AI_PROVIDER).company}'s exact cost, no markup: every network gets $1 of AI free each month, and teachers can top up from $5. Never tell a teacher they need to upgrade or buy a license.
 - Always end with a short actionable tip if relevant.`;
 
-    const chatHistoryContext = chatHistory.length > 0 
-      ? `Previous conversation history:\n${chatHistory.map(m => `${m.role === "user" ? "Teacher" : "Raise"}: ${m.content}`).join("\n")}\n\n`
-      : "";
+    const chatHistoryContext =
+      chatHistory.length > 0
+        ? `Previous conversation history:\n${chatHistory.map((m) => `${m.role === "user" ? "Teacher" : "Raise"}: ${m.content}`).join("\n")}\n\n`
+        : "";
 
     const fullPrompt = `${systemPrompt}\n\n${chatHistoryContext}Teacher Question: ${message}`;
 
     const result = await model.generateContent({
-      contents: [{ role: 'user', parts: [{ text: fullPrompt }] }],
+      contents: [{ role: "user", parts: [{ text: fullPrompt }] }],
       generationConfig: {
         maxOutputTokens: 1024,
         temperature: 0.1,
-      }
+      },
     });
     const response = await result.response;
 
@@ -80,8 +81,8 @@ RESPONSE GUIDELINES:
       text: response.text(),
       usage: {
         inputTokens: response.usageMetadata?.promptTokenCount || 0,
-        outputTokens: response.usageMetadata?.candidatesTokenCount || 0
-      }
+        outputTokens: response.usageMetadata?.candidatesTokenCount || 0,
+      },
     };
   } catch (error) {
     console.error("Network limits assistant error:", error);
@@ -94,15 +95,15 @@ RESPONSE GUIDELINES:
  */
 export async function generateStudentPortfolio(
   studentName: string,
-  chatHistory: { role: "user" | "assistant"; content: string }[]
-): Promise<{ 
-  portfolio: { 
-    strengths: string[]; 
-    weaknesses: string[]; 
-    masteryLevel: "Beginner" | "Intermediate" | "Advanced" | "Expert"; 
+  chatHistory: { role: "user" | "assistant"; content: string }[],
+): Promise<{
+  portfolio: {
+    strengths: string[];
+    weaknesses: string[];
+    masteryLevel: "Beginner" | "Intermediate" | "Advanced" | "Expert";
     aiSummary: string;
   };
-  usage?: { inputTokens: number; outputTokens: number } 
+  usage?: { inputTokens: number; outputTokens: number };
 }> {
   try {
     const systemPrompt = `You are an expert Physics Education Professor. 
@@ -125,15 +126,16 @@ IMPORTANT: Return ONLY a valid JSON object matching this structure:
   "aiSummary": "narrative paragraph..."
 }`;
 
-    const chatContext = chatHistory.length > 0 
-      ? `=== RECENT RAISE SESSIONS ===\n${chatHistory.map(m => `${m.role === "user" ? "Student" : "Raise"}: ${scrubPII(m.content, [studentName])}`).join("\n\n")}`
-      : "No completely recent sessions available or student hasn't asked enough questions. State that there is insufficient evidence; do not infer ability or weaknesses.";
+    const chatContext =
+      chatHistory.length > 0
+        ? `=== RECENT RAISE SESSIONS ===\n${chatHistory.map((m) => `${m.role === "user" ? "Student" : "Raise"}: ${scrubPII(m.content, [studentName])}`).join("\n\n")}`
+        : "No completely recent sessions available or student hasn't asked enough questions. State that there is insufficient evidence; do not infer ability or weaknesses.";
 
     const prompt = `${systemPrompt}\n\n${chatContext}`;
 
     const result = await model.generateContent({
       scrubLevel: "full",
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
       generationConfig: {
         maxOutputTokens: 8192,
         temperature: 0.2, // Low temperature for consistent JSON
@@ -161,28 +163,33 @@ IMPORTANT: Return ONLY a valid JSON object matching this structure:
 
     const response = await result.response;
     let text = response.text().trim();
-    
+
     // Isolation logic for robustness (strip markdown blocks if AI ignored responseMimeType format)
-    const startIdx = text.indexOf('{');
-    const endIdx = text.lastIndexOf('}');
-    
+    const startIdx = text.indexOf("{");
+    const endIdx = text.lastIndexOf("}");
+
     if (startIdx !== -1 && endIdx !== -1) {
       text = text.substring(startIdx, endIdx + 1);
     }
-    
+
     // Parse JSON
     // Shape requested from the model; every field is validated below before use.
-    let parsed: { masteryLevel?: string; strengths?: string[]; weaknesses?: string[]; aiSummary?: string };
+    let parsed: {
+      masteryLevel?: string;
+      strengths?: string[];
+      weaknesses?: string[];
+      aiSummary?: string;
+    };
     try {
       parsed = JSON.parse(text);
     } catch (e) {
       // Robust backup: sanitize common AI JSON formatting errors
       const sanitized = text
-        .replace(/\\n/g, '__NL__')
-        .replace(/\\(?!["\\\/bfnrtu])/g, '\\\\') // Double escape backslashes
-        .replace(/__NL__/g, '\\n')
-        .replace(/,\s*([\}\]])/g, '$1') // Remove trailing commas
-        .replace(/[\n\r]/g, ' ') // Flatten newlines
+        .replace(/\\n/g, "__NL__")
+        .replace(/\\(?!["\\\/bfnrtu])/g, "\\\\") // Double escape backslashes
+        .replace(/__NL__/g, "\\n")
+        .replace(/,\s*([\}\]])/g, "$1") // Remove trailing commas
+        .replace(/[\n\r]/g, " ") // Flatten newlines
         .trim();
 
       try {
@@ -194,19 +201,27 @@ IMPORTANT: Return ONLY a valid JSON object matching this structure:
 
     // Validate fields
     const validLevels = ["Beginner", "Intermediate", "Advanced", "Expert"];
-    const masteryLevel = validLevels.includes(parsed.masteryLevel as string) ? parsed.masteryLevel : "Beginner";
+    const masteryLevel = validLevels.includes(parsed.masteryLevel as string)
+      ? parsed.masteryLevel
+      : "Beginner";
 
     return {
       portfolio: {
-        strengths: Array.isArray(parsed.strengths) ? parsed.strengths.slice(0, 5) : ["Engaging with Raise"],
-        weaknesses: Array.isArray(parsed.weaknesses) ? parsed.weaknesses.slice(0, 5) : ["Needs more practice"],
+        strengths: Array.isArray(parsed.strengths)
+          ? parsed.strengths.slice(0, 5)
+          : ["Engaging with Raise"],
+        weaknesses: Array.isArray(parsed.weaknesses)
+          ? parsed.weaknesses.slice(0, 5)
+          : ["Needs more practice"],
         masteryLevel: masteryLevel as "Beginner" | "Intermediate" | "Advanced" | "Expert",
-        aiSummary: parsed.aiSummary || "The student has primarily been using Raise casually. More intensive sessions are needed for a deeper analysis.",
+        aiSummary:
+          parsed.aiSummary ||
+          "The student has primarily been using Raise casually. More intensive sessions are needed for a deeper analysis.",
       },
       usage: {
         inputTokens: response.usageMetadata?.promptTokenCount || 0,
-        outputTokens: response.usageMetadata?.candidatesTokenCount || 0
-      }
+        outputTokens: response.usageMetadata?.candidatesTokenCount || 0,
+      },
     };
   } catch (error) {
     console.error("Error generating student portfolio:", error);

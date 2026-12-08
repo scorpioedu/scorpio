@@ -6,13 +6,14 @@ import { writeFileSync } from "fs";
 import { join } from "path";
 import { gradeWithModel } from "../functions/src/grading-schema";
 import { gradeSubmissionAnswers, type GradedAnswer } from "../functions/src/grading-core";
-import { runEval, geminiCall, formatReport } from "../tools/grading-eval/run-eval";
+import { runEval, modelCall, formatReport } from "../tools/grading-eval/run-eval";
 
 const live = process.env.RUN_GRADING_EVAL === "1" ? test : test.skip;
 jest.setTimeout(900000);
 
 live("grading pipeline accuracy against labelled answers", async () => {
-  const call = geminiCall();
+  // Gemini unless AI_PROVIDER=claude (then Claude Haiku 5.5; write that report with GRADING_EVAL_OUT).
+  const call = modelCall();
   const report = await runEval(
     "Shared grading core (deterministic first, then AI)",
     async (q, answer) => {

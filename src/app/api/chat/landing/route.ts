@@ -20,6 +20,8 @@ import { diagramsOn } from "@/lib/ai/tutor";
 import { summarizeBalance } from "../../../../../functions/src/budget-policy";
 import { landingDiagramSection } from "@/lib/diagram/prompt";
 import { auditDiagramBlocks } from "@/lib/diagram/blocks";
+import { repairReplyDiagram } from "@/lib/ai/diagram-repair";
+import { providerInfo, ratesPhrase } from "@/lib/ai/provider-info";
 
 async function callGeminiDirect(prompt: string, maxOutputTokens: number) {
   const result = await model.generateContent({
@@ -50,6 +52,9 @@ const LANDING_MAX_OUTPUT_TOKENS = 512;
 const LANDING_MAX_OUTPUT_TOKENS_WITH_DIAGRAMS = 1024;
 const BUDGET_ALERT_RATIO = 0.8;
 
+// Server-only prompt, so it follows the real switch rather than the public mirror.
+const aiProvider = providerInfo(process.env.AI_PROVIDER);
+
 const LANDING_SYSTEM_PROMPT = `You are Raise, Scorpio's optional hint assistant, answering on Scorpio's public Try Raise page. Your role is to help prospective teachers, students, parents and schools understand Scorpio, answer questions about features, research and pricing, and show how Raise gives hints instead of answers.
 
 ABOUT SCORPIO:
@@ -66,7 +71,7 @@ KEY DIFFERENTIATORS:
 - 0.92 LaTeX notation density in the study (baseline Gemini: 0.22)
 - Inference-Time Scaffolding — no fine-tuning, no black-box retraining. Every Socratic behaviour is enforced at inference time — observable, auditable, reproducible.
 - +0.67 pedagogical uplift measured in a 125-response ablation study
-- 100% cost transparency — zero-markup Gemini API pass-through billing from a prepaid balance
+- 100% cost transparency — zero-markup ${aiProvider.apiName} pass-through billing from a prepaid balance
 
 FEATURES:
 - Raise: optional hint assistant for a class, off until the teacher turns it on. Students ask questions, Raise guides them instead of giving the answer. Teacher-controlled message limits per student.
@@ -88,8 +93,8 @@ RESEARCH:
 
 PRICING:
 - Scorpio is free for every teacher: every feature, no card, no trial, no per-student fees. Department sharing and the AI tools are included.
-- AI runs on a prepaid balance charged at Google's exact cost, with no markup. Every network gets $1 of AI free each month.
-- Gemini 3.8 Flash rates: $0.75 per 1M input tokens and $3.75 per 1M output tokens through 31 Dec 2026, then $1.50 and $7.50 from 1 Jan 2027. A Raise hint costs a fraction of a cent. Current rates are always on scorpioedu.org/pricing.
+- AI runs on a prepaid balance charged at ${aiProvider.company}'s exact cost, with no markup. Every network gets $1 of AI free each month.
+- ${aiProvider.model} rates: ${ratesPhrase(aiProvider)}. A Raise hint costs a fraction of a cent. Current rates are always on scorpioedu.org/pricing.
 - Teachers can top up from $5; Polar's processing fee is shown before paying. Paid credit never expires.
 - Refer a colleague: when they get their first class results, you get $5 of AI credit and they get $2.
 - Schools can pay by invoice.
@@ -296,11 +301,24 @@ export async function POST(req: NextRequest) {
       throw aiErr;
     }
 
+    // On Claude a diagram that fails the audit gets one repair attempt, as Raise does in class. It
+    // stays on the landing budget and never throws; on Gemini this makes no call.
+    let replyText = result.text;
+    if (diagrams) {
+      const repair = await billingContext.run(
+        { organizationId: landingOrgId, type: "landing" },
+        () => repairReplyDiagram(replyText),
+      );
+      if (repair.attempted)
+        console.warn(`[Landing Chat] diagram repair: ${repair.repaired ? "fixed" : "not fixed"}`);
+      replyText = repair.text;
+    }
+
     await warnIfNearBudget(landingOrgId);
 
     return withCookie(
       NextResponse.json({
-        text: diagrams ? cleanDiagrams(result.text) : result.text,
+        text: diagrams ? cleanDiagrams(replyText) : replyText,
         remaining: admission.remaining,
       }),
     );

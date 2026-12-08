@@ -8,6 +8,7 @@ import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/luci
 import reveal from "@/components/landing/home-reveal.module.css";
 import { CircleLink, label } from "@/components/landing/split-kit";
 import Link from "next/link";
+import { activeProviderInfo } from "@/lib/ai/provider-info";
 import {
   Accordion,
   AccordionContent,
@@ -15,6 +16,8 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+
+const aiProvider = activeProviderInfo();
 
 const faqs = [
   {
@@ -56,8 +59,7 @@ const faqs = [
   {
     index: "07",
     question: "What does AI cost?",
-    answer:
-      "AI is charged at Google’s exact cost, with no markup, from a prepaid balance. A Raise hint costs a fraction of a cent, and the current rates are on the pricing page. You can top up from $5, paid credit never expires, and schools can pay by invoice.",
+    answer: `AI is charged at ${aiProvider.company}’s exact cost, with no markup, from a prepaid balance. A Raise hint costs a fraction of a cent, and the current rates are on the pricing page. You can top up from $5, paid credit never expires, and schools can pay by invoice.`,
   },
   {
     index: "08",

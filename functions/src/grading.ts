@@ -2,6 +2,7 @@ import { reserveBudget, settleBudget, estimateMaximumCost } from "./metering";
 import * as admin from "firebase-admin";
 import { onDocumentUpdated, onDocumentCreated } from "firebase-functions/v2/firestore";
 import { GoogleGenAI } from "@google/genai";
+import Anthropic from "@anthropic-ai/sdk";
 import { defineSecret } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import * as logger from "firebase-functions/logger";
@@ -30,6 +31,11 @@ import { evaluateBudget } from "./budget-policy";
 import { nonDefaultApCourse, type ApCourseKey } from "./misconceptions";
 
 const resendApiKey = defineSecret("RESEND_API_KEY");
+// Read only when AI_PROVIDER is "claude"; declared on the grading triggers so the value is mounted.
+// Declaring it means `firebase deploy --only functions` needs the secret to exist in Secret Manager
+// even while AI_PROVIDER is unset: create it (a placeholder is fine) before this code's first
+// functions deploy (docs/claude-migration-plan.md, Rollout step 1).
+const anthropicApiKey = defineSecret("ANTHROPIC_API_KEY");
 
 // Initialize the modern Google Gen AI SDK configured for Vertex AI
 const client = new GoogleGenAI({
@@ -37,6 +43,67 @@ const client = new GoogleGenAI({
   project: process.env.GCLOUD_PROJECT || process.env.FIREBASE_PROJECT_ID,
   location: "us-central1",
 });
+
+/** True only when the switch names Claude; unset or "gemini" keeps the Vertex path. */
+function useClaude(): boolean {
+  return process.env.AI_PROVIDER === "claude";
+}
+
+/** Appended to `system` on the Claude path: it has no JSON mime switch and Haiku 5.5 rejects prefill. */
+export const CLAUDE_JSON_ONLY =
+  "Reply with the JSON only: no code fence, no commentary before or after it.";
+
+/**
+ * Whole-call ceiling for one Claude grading call. Non-streaming, so one attempt needs the full
+ * window; the SDK's per-attempt timeout sits past the deadline so the SDK never restarts a slow
+ * generation, and the deadline signal (which the SDK does not retry) stops it. Fast failures (429,
+ * 5xx, connection) get one retry inside the same deadline. One call therefore never outlives 60 s,
+ * far inside the 540 s function timeout and the 600 s grading lease.
+ */
+export const CLAUDE_GRADING_DEADLINE_MS = 60_000;
+const CLAUDE_ATTEMPT_TIMEOUT_MS = CLAUDE_GRADING_DEADLINE_MS + 5_000;
+const CLAUDE_MAX_RETRIES = 1;
+
+/**
+ * One Claude grading call. The client is built here, never at module load, so importing this module
+ * without a key cannot throw. SDK errors are rethrown with the HTTP status only: a provider error
+ * body can echo the prompt, so it is never logged or surfaced.
+ */
+async function callClaudeGrader(systemInstruction: string, userPrompt: string, apiKey: string) {
+  if (!apiKey) throw new Error("Claude API key missing");
+  const anthropic = new Anthropic({
+    apiKey,
+    timeout: CLAUDE_ATTEMPT_TIMEOUT_MS,
+    maxRetries: CLAUDE_MAX_RETRIES,
+    // Prompts carry student text: keep it out of SDK logs and tracing spans.
+    logLevel: "off",
+    openTelemetry: false,
+  });
+  try {
+    return await anthropic.messages.create(
+      {
+        model: process.env.AI_MODEL || "claude-haiku-5-5",
+        system: `${systemInstruction}\n\n${CLAUDE_JSON_ONLY}`,
+        messages: [{ role: "user", content: userPrompt }],
+        max_tokens: 1024,
+        thinking: { type: "disabled" },
+      },
+      { signal: AbortSignal.timeout(CLAUDE_GRADING_DEADLINE_MS) },
+    );
+  } catch (error: unknown) {
+    if (error instanceof Anthropic.APIError && typeof error.status === "number") {
+      throw new Error(`Claude request failed (HTTP ${error.status})`);
+    }
+    if (error instanceof Anthropic.APIConnectionTimeoutError) {
+      throw new Error("Claude request timed out");
+    }
+    if (error instanceof Anthropic.APIError) throw new Error("Claude connection failed");
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new Error("Claude request timed out");
+    }
+    throw new Error("Claude request failed");
+  }
+}
 
 /**
  * GRADE RESPONSE - Re-implemented using modern @google/genai SDK
@@ -78,6 +145,28 @@ async function gradeResponseAI(
           undefined,
           estimateMaximumCost(promptBytes, 1024),
         );
+        if (useClaude()) {
+          const message = await callClaudeGrader(
+            systemInstruction,
+            userPrompt,
+            anthropicApiKey.value(),
+          );
+          if (!message.usage) throw new Error("Provider usage missing; reservation retained");
+          const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
+          // Every prompt token counts as input, cached or not; thinking is disabled, so it adds nothing.
+          const inputTokens =
+            n(message.usage.input_tokens) +
+            n(message.usage.cache_creation_input_tokens) +
+            n(message.usage.cache_read_input_tokens);
+          const outputTokens = n(message.usage.output_tokens);
+          await settleBudget(admin.firestore(), reservation, inputTokens, outputTokens);
+          // Same as a Gemini safety block: the tokens are paid for, and nothing becomes a grade.
+          if (message.stop_reason === "refusal") throw new Error("AI declined to grade (refusal)");
+          return {
+            text: (message.content || []).map((b) => (b.type === "text" ? b.text : "")).join(""),
+            usage: { inputTokens, outputTokens },
+          };
+        }
         // Modern @google/genai syntax
         const result = await client.models.generateContent({
           model: "gemini-3.8-flash",
@@ -282,14 +371,29 @@ async function rosterNames(
 /**
  * FIRESTORE TRIGGERS
  */
+let loggedProvider: "claude" | "gemini" | undefined;
+
+/**
+ * Logs the grading provider on an instance's first grading and whenever it changes, so a split
+ * between Vercel's AI_PROVIDER and this function's (docs/claude-migration-plan.md, Rollout) shows
+ * up in the function logs instead of going unnoticed.
+ */
+function logGradingProvider() {
+  const provider = process.env.AI_PROVIDER === "claude" ? "claude" : "gemini";
+  if (provider === loggedProvider) return;
+  loggedProvider = provider;
+  logger.info("Grading AI provider", { provider });
+}
+
 async function processGrading(submissionId: string) {
+  logGradingProvider();
   await processGradingWith(admin.firestore(), submissionId, gradeSubmission);
 }
 
 export const onSubmissionCreated = onDocumentCreated(
   {
     document: "submissions/{submissionId}",
-    secrets: [resendApiKey],
+    secrets: [resendApiKey, anthropicApiKey],
     timeoutSeconds: GRADING_TIMEOUT_SECONDS,
     memory: GRADING_MEMORY,
   },
@@ -304,7 +408,7 @@ export const onSubmissionCreated = onDocumentCreated(
 export const onSubmissionUpdated = onDocumentUpdated(
   {
     document: "submissions/{submissionId}",
-    secrets: [resendApiKey],
+    secrets: [resendApiKey, anthropicApiKey],
     timeoutSeconds: GRADING_TIMEOUT_SECONDS,
     memory: GRADING_MEMORY,
   },

@@ -1,8 +1,16 @@
 import { Metadata } from "next";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import CostComparisonChart from "@/components/admin/cost-comparison-chart";
 import { DocHeader, DocSection, DocList, docLink } from "@/components/docs-prose";
+import { activeProviderInfo, usd } from "@/lib/ai/provider-info";
 
 export const metadata: Metadata = {
   title: "Research & Methodology",
@@ -17,6 +25,17 @@ export const metadata: Metadata = {
     "Expert Validation",
   ],
 };
+
+const aiProvider = activeProviderInfo();
+
+/** Current rates for the billing sentence below (not the study's baseline arm, which stays Gemini). */
+const zeroMarkupRates = (() => {
+  const [now, later] = aiProvider.schedule;
+  const head = `${usd(now.input)} per 1M input tokens and ${usd(now.output)} per 1M output tokens, ${aiProvider.company} ${aiProvider.model} rates`;
+  return later
+    ? `${head} through 31 December 2026, then ${usd(later.input)} and ${usd(later.output)} from 1 January 2027.`
+    : `${head}.`;
+})();
 
 export default function ResearchPage() {
   const researchHighlights = [
@@ -133,9 +152,15 @@ export default function ResearchPage() {
 
   const layers = [
     { term: "1. Domain", description: "Enforces physics context and refuses off-topic requests." },
-    { term: "2. Pedagogical", description: "Classifies student intent and selects a scaffolding mode." },
+    {
+      term: "2. Pedagogical",
+      description: "Classifies student intent and selects a scaffolding mode.",
+    },
     { term: "3. Notation", description: "Enforces LaTeX and unit syntax for scientific notation." },
-    { term: "4. Socratic", description: "Elicits student reasoning and validates responses against Socratic rules." },
+    {
+      term: "4. Socratic",
+      description: "Elicits student reasoning and validates responses against Socratic rules.",
+    },
   ];
   const pdf = "/Scorpio_Verifiable_Physics_Tutoring_LLM.pdf";
 
@@ -148,8 +173,9 @@ export default function ResearchPage() {
       />
 
       <p className="mb-8 border-l-2 border-border pl-4 text-sm leading-relaxed text-muted-foreground">
-        <span className="font-medium text-foreground">Terminology.</span> Scorpio is the name of the physics platform.
-        The AI learning assistant, previously called Tutor, is now called Raise throughout the product.
+        <span className="font-medium text-foreground">Terminology.</span> Scorpio is the name of the
+        physics platform. The AI learning assistant, previously called Tutor, is now called Raise
+        throughout the product.
       </p>
 
       <DocSection id="architecture" number={1} title="The 4-layer architecture">
@@ -188,17 +214,27 @@ export default function ResearchPage() {
                 <TableRow key={level.level}>
                   <TableCell className="font-medium text-foreground">{level.level}</TableCell>
                   <TableCell>{level.description}</TableCell>
-                  <TableCell className="text-right font-mono text-xs">{level.domainAdherence}</TableCell>
-                  <TableCell className="text-right font-mono text-xs">{level.directAnswerRate}</TableCell>
+                  <TableCell className="text-right font-mono text-xs">
+                    {level.domainAdherence}
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-xs">
+                    {level.directAnswerRate}
+                  </TableCell>
                   <TableCell className="text-right font-mono text-xs">{level.latexUsage}</TableCell>
-                  <TableCell className="text-right font-mono text-xs">{level.avgQuestions}</TableCell>
-                  <TableCell className="text-right font-mono text-xs">{level.pedagogicalQuality}</TableCell>
+                  <TableCell className="text-right font-mono text-xs">
+                    {level.avgQuestions}
+                  </TableCell>
+                  <TableCell className="text-right font-mono text-xs">
+                    {level.pedagogicalQuality}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </div>
-        <h3 className="pt-4 text-base font-semibold text-foreground">Performance by academic tier (FULL stack)</h3>
+        <h3 className="pt-4 text-base font-semibold text-foreground">
+          Performance by academic tier (FULL stack)
+        </h3>
         <Table>
           <TableHeader>
             <TableRow>
@@ -228,23 +264,29 @@ export default function ResearchPage() {
 
       <DocSection number={4} title="Independent expert validation">
         <p>
-          Inter-rater reliability on a stratified 30-item subset gave a Cohen&apos;s kappa of 0.51 (moderate agreement),
-          indicating pedagogical alignment between the framework developers and Ph.D. physics educators.
+          Inter-rater reliability on a stratified 30-item subset gave a Cohen&apos;s kappa of 0.51
+          (moderate agreement), indicating pedagogical alignment between the framework developers
+          and Ph.D. physics educators.
         </p>
         <DocList
           items={[
             { term: "Expert baseline score", description: "3.16" },
             { term: "Expert FULL score", description: "3.83" },
-            { term: "Gain over baseline", description: "+0.67 points (FULL vs NONE), validated by a Ph.D. physics expert" },
+            {
+              term: "Gain over baseline",
+              description: "+0.67 points (FULL vs NONE), validated by a Ph.D. physics expert",
+            },
           ]}
         />
       </DocSection>
 
       <DocSection number={5} title="Methodology: ablation study design">
         <p>
-          The design isolates each layer of the constraint architecture to measure its contribution to pedagogical effectiveness.
-          We tested a battery of 25 physics questions across 4 difficulty tiers (Basic, Intermediate, Advanced, College) and 3 question
-          types (Conceptual, Procedural, Adversarial). Each question was generated 5 times per constraint level for statistical reliability.
+          The design isolates each layer of the constraint architecture to measure its contribution
+          to pedagogical effectiveness. We tested a battery of 25 physics questions across 4
+          difficulty tiers (Basic, Intermediate, Advanced, College) and 3 question types
+          (Conceptual, Procedural, Adversarial). Each question was generated 5 times per constraint
+          level for statistical reliability.
         </p>
         <Table>
           <TableHeader>
@@ -268,8 +310,8 @@ export default function ResearchPage() {
 
       <DocSection number={6} title="Mathematical fidelity and notation">
         <p>
-          Scorpio uses a custom-built LaTeX engine designed for physics pedagogy. From complex integrals to 4-vector notation,
-          symbols are rendered with publication-grade precision.
+          Scorpio uses a custom-built LaTeX engine designed for physics pedagogy. From complex
+          integrals to 4-vector notation, symbols are rendered with publication-grade precision.
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>Intuitive math builder UI</li>
@@ -281,13 +323,22 @@ export default function ResearchPage() {
 
       <DocSection number={7} title="Cost transparency and scaling">
         <p>
-          We charge zero markup on AI costs. Most EdTech companies mark up API costs 300–500%; we charge exactly what Google charges us.
+          We charge zero markup on AI costs. Most EdTech companies mark up API costs 300–500%; we
+          charge exactly what {aiProvider.company} charges us.
         </p>
         <DocList
           items={[
-            { term: "Infrastructure", description: "Scorpio is free for every teacher, including department sharing, auto-grading and the class misconception report. AI runs on a prepaid balance: every network gets $1 of AI free each month, and teachers can top up from $5." },
-            { term: "Zero markup", description: "$0.75 per 1M input tokens and $3.75 per 1M output tokens, Google Gemini 3.8 Flash rates through 31 December 2026, then $1.50 and $7.50 from 1 January 2027." },
-            { term: "Enterprise scale", description: "Schools and districts can pay by invoice. Custom SSO and dedicated infrastructure are not built." },
+            {
+              term: "Infrastructure",
+              description:
+                "Scorpio is free for every teacher, including department sharing, auto-grading and the class misconception report. AI runs on a prepaid balance: every network gets $1 of AI free each month, and teachers can top up from $5.",
+            },
+            { term: "Zero markup", description: zeroMarkupRates },
+            {
+              term: "Enterprise scale",
+              description:
+                "Schools and districts can pay by invoice. Custom SSO and dedicated infrastructure are not built.",
+            },
           ]}
         />
         <div className="pt-4">
@@ -295,9 +346,51 @@ export default function ResearchPage() {
         </div>
       </DocSection>
 
-      <DocSection id="paper" number={8} title="Full paper">
+      {aiProvider.id === "claude" && (
+        <DocSection number={8} title="Since the study: Claude Haiku 5.5">
+          <p>
+            The study above was run on Gemini 3.8 Flash. Scorpio now runs on Claude Haiku 5.5. On 8
+            December 2026 we repeated the 25-question battery on Haiku with today&apos;s prompts and
+            the same automated scoring. No expert has rated these replies, so this is a check and
+            not a repeat of the study.
+          </p>
+          <DocList
+            items={[
+              {
+                term: "Direct answers (FULL)",
+                description: "0 of 25 replies gave the final answer, the same 0.0% as the study.",
+              },
+              {
+                term: "Automated quality (FULL)",
+                description: "4.16, against 4.62 for Gemini in the study.",
+              },
+              { term: "Questions per reply", description: "2.20, against 1.25." },
+              {
+                term: "On topic",
+                description:
+                  "92.0%, against 100.0%. The automated check marked two replies as having too little physics content.",
+              },
+              { term: "LaTeX", description: "Used in 60% of replies, against 92%." },
+              {
+                term: "Lower constraint levels",
+                description:
+                  "Not comparable. Today's prompts carry the no-direct-answer rule at every level, so the study's NONE and DOMAIN rows cannot be rerun.",
+              },
+              {
+                term: "Grading accuracy",
+                description:
+                  "On 50 teacher-labelled answers graded three times each, 98.7% of scores fell in the accepted band, against 99.3% on Gemini.",
+              },
+            ]}
+          />
+        </DocSection>
+      )}
+
+      <DocSection id="paper" number={aiProvider.id === "claude" ? 9 : 8} title="Full paper">
         <p>
-          <a href={pdf} download className={docLink}>Download the PDF</a>
+          <a href={pdf} download className={docLink}>
+            Download the PDF
+          </a>
         </p>
         <h3 className="pt-2 text-base font-semibold text-foreground">Abstract</h3>
         <div className="max-w-2xl text-foreground/90">
