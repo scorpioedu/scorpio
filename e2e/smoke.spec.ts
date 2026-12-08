@@ -1,0 +1,150 @@
+import { expect, test, type Browser } from "@playwright/test";
+import * as admin from "firebase-admin";
+
+// The one flow that must never break: a teacher assigns work, a student in the class turns it in,
+// and the teacher sees the result. Runs against the Firebase emulators with the demo accounts from
+// tools/seed-emulator-demo.cjs (test-only passwords). No AI is involved: the question is True/False.
+
+const TEACHER = { email: "teacher@demo.test", password: "demo-teacher-pass" };
+const STUDENT = { email: "student@demo.test", password: "demo-student-pass" };
+const ADMIN = { email: "admin@demo.test", password: "demo-admin-pass" };
+
+// Reads the emulator's Firestore directly. playwright.config.ts points FIRESTORE_EMULATOR_HOST at
+// the emulator, and the check below keeps this file from ever touching a real project.
+function emulatorDb() {
+  if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Emulators only");
+  const app = admin.apps[0] ?? admin.initializeApp({ projectId: "demo-scorpio" });
+  return app.firestore();
+}
+
+async function recordedErrors() {
+  const snap = await emulatorDb().collection("error_reports").get();
+  return snap.docs.map((d) => `${d.get("source")}: ${d.get("message")} (${d.get("where")})`);
+}
+
+test.beforeAll(async () => {
+  const snap = await emulatorDb().collection("error_reports").get();
+  await Promise.all(snap.docs.map((d) => d.ref.delete()));
+});
+
+/** A signed-in page in its own browser context, plus the uncaught errors it has seen. */
+async function signIn(
+  browser: Browser,
+  role: "teacher" | "student",
+  who = role === "teacher" ? TEACHER : STUDENT,
+) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(`${role}: ${e.message}`));
+  await page.goto("/login");
+  if (role === "teacher") await page.getByRole("tab", { name: "Teacher" }).click();
+  await page.locator(`#${role}-email`).fill(who.email);
+  await page.locator(`#${role}-password`).fill(who.password);
+  await page.locator(`#${role}-password`).press("Enter");
+  await page.waitForURL(new RegExp(`/${role}(\\?|$)`));
+  return { page, errors, context };
+}
+
+test("teacher assigns, student turns in, teacher sees the result", async ({ browser }) => {
+  const title = `Smoke test ${Date.now()}`;
+  const teacher = await signIn(browser, "teacher");
+  const student = await signIn(browser, "student");
+
+  await test.step("teacher creates an assignment for the class", async () => {
+    const page = teacher.page;
+    await page.goto("/teacher/create");
+    await page.getByLabel("Assignment title").fill(title);
+    await expect(page.getByRole("combobox", { name: "Class" })).toContainText("AP Physics 1");
+    await page.getByRole("button", { name: "Add a question" }).click();
+    const question = page.getByRole("region", { name: "Question 1" });
+    await question.getByRole("button", { name: "True/False" }).click();
+    await question
+      .getByRole("textbox", { name: "Prompt for question 1" })
+      .fill("A ball at the top of its flight has zero acceleration.");
+    await question.getByRole("radio", { name: "False" }).click();
+    await page.getByRole("button", { name: "Create assignment" }).click();
+    await page.waitForURL(/\/teacher\/assignment-view\?id=/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(title);
+    await expect(page.getByText("No submissions yet.")).toBeVisible();
+  });
+
+  await test.step("student finds it, answers and turns it in", async () => {
+    const page = student.page;
+    await page.goto("/student/assignments");
+    await page.getByRole("link", { name: `Start ${title}` }).click();
+    await page.waitForURL(/\/student\/assignment-view\?id=/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(title);
+    await page.getByRole("radio", { name: "False" }).click();
+    await page.getByRole("button", { name: "Submit Assignment" }).click();
+    await expect(page.getByRole("dialog", { name: "Turned in" })).toBeVisible();
+    await page.goto("/student/grades");
+    await expect(page.getByText(title).first()).toBeVisible();
+  });
+
+  await test.step("teacher sees the submission", async () => {
+    const page = teacher.page;
+    await page.reload();
+    const results = page.getByRole("tabpanel", { name: "Results" });
+    await expect(results.getByText("Demo Student").first()).toBeVisible();
+    await expect(results.getByText("No submissions yet.")).toHaveCount(0);
+    // Grading runs in a Cloud Function, which this test does not start, so the score stays pending.
+    await expect(results.getByRole("link", { name: "Grade" })).toBeVisible();
+  });
+
+  expect([...teacher.errors, ...student.errors], "uncaught errors in the browser").toEqual([]);
+  expect(await recordedErrors(), "errors the app reported to Admin → Errors").toEqual([]);
+  await teacher.context.close();
+  await student.context.close();
+});
+
+test("public pages load without errors", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  for (const path of ["/", "/lessons", "/pricing", "/signup"]) {
+    const response = await page.goto(path);
+    expect(response?.status(), path).toBe(200);
+    await expect(page.getByRole("heading").first(), path).toBeVisible();
+  }
+  expect(errors, "uncaught errors in the browser").toEqual([]);
+});
+
+test("a browser error shows up under Admin → Errors and can be resolved", async ({
+  browser,
+  request,
+}) => {
+  const message = `Smoke test error ${Date.now()}`;
+  const sent = await request.post("/api/error-report", {
+    data: {
+      name: "TypeError",
+      message,
+      stack: "at smoke (e2e/smoke.spec.ts)",
+      path: "/student",
+      where: "window",
+    },
+  });
+  expect(sent.status()).toBe(204);
+
+  const { page, context } = await signIn(browser, "teacher", ADMIN);
+  await page.goto("/admin/errors");
+  const card = page.locator("[data-slot=card]", { hasText: message });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("1 time");
+  await card.getByRole("button", { name: "Mark resolved" }).click();
+  await expect(page.getByText("No open errors.")).toBeVisible();
+  await context.close();
+});
+
+test("an uncaught error in the browser is reported by the page itself", async ({ page }) => {
+  const message = `Smoke uncaught ${Date.now()}`;
+  await page.goto("/login");
+  await expect(page.getByRole("heading").first()).toBeVisible();
+  await page.evaluate((m) => {
+    setTimeout(() => {
+      throw new Error(m);
+    }, 0);
+  }, message);
+  await expect
+    .poll(async () => (await recordedErrors()).join("\n"), { timeout: 30_000 })
+    .toContain("Smoke uncaught");
+});

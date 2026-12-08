@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import type { RouteErrorProps } from "@/components/route-error";
+import { reportClientError } from "@/lib/report-client-error";
 
 /**
  * Replaces the root layout when it throws, so it must render its own
@@ -10,7 +11,8 @@ import type { RouteErrorProps } from "@/components/route-error";
 export default function GlobalError({ error, reset }: RouteErrorProps) {
   useEffect(() => {
     console.error("[route-error] global", { digest: error.digest });
-  }, [error.digest]);
+    reportClientError(error, "boundary global");
+  }, [error]);
 
   return (
     <html lang="en">
@@ -27,12 +29,18 @@ export default function GlobalError({ error, reset }: RouteErrorProps) {
         <main role="alert" style={{ maxWidth: 420, textAlign: "center" }}>
           <h1 style={{ fontSize: 24, fontWeight: 600 }}>Something went wrong</h1>
           <p style={{ color: "#666" }}>
-            Scorpio hit an unexpected problem. Try again, and if it keeps happening, reload the page.
+            Scorpio hit an unexpected problem. Try again, and if it keeps happening, reload the
+            page.
           </p>
           <button
             type="button"
             onClick={reset}
-            style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #888", cursor: "pointer" }}
+            style={{
+              padding: "8px 16px",
+              borderRadius: 8,
+              border: "1px solid #888",
+              cursor: "pointer",
+            }}
           >
             Try again
           </button>

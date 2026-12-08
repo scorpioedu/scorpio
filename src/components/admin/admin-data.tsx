@@ -10,6 +10,7 @@ export interface AdminOverview {
   users: UserSummary;
   pendingAccessRequests: number;
   tickets: TicketSummary;
+  openErrors?: number;
   generatedAt: string;
 }
 

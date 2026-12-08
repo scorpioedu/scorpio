@@ -9,6 +9,8 @@
     "__tests__",
     "tests",
     "tools",
+    "e2e",
+    "playwright.config.ts",
     "**/*.test.ts",
     "**/*.test.tsx"
   ]

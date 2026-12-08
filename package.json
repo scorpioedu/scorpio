@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p functions",
     "test:ci": "jest --ci",
     "test:security": "firebase emulators:exec --only firestore,storage --project demo-scorpio-security --config firebase.test.json 'jest --config jest.security.config.cjs --runInBand'",
+    "test:e2e": "firebase emulators:exec --only auth,firestore,storage --project demo-scorpio --config firebase.e2e.json 'node tools/seed-emulator-demo.cjs && playwright test'",
     "dev:emulators": "firebase emulators:start --only auth,firestore,storage --project demo-scorpio",
     "dev:emulators:alt": "firebase emulators:start --only auth,firestore,storage --project demo-scorpio --config firebase.emulators.alt.json",
     "dev:firenook": "npm --prefix functions run build && firenook emulators:start --only auth,firestore,storage,functions --project demo-scorpio --keep-data",
@@ -80,6 +81,7 @@
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^5.0.2",
+    "@playwright/test": "^1.65.2",
     "@stryker-mutator/core": "^10.1.1",
     "@tailwindcss/postcss": "^4",
     "@tailwindcss/typography": "^0.5.19",
