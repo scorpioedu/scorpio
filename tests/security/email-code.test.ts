@@ -12,7 +12,8 @@ jest.mock('../../src/lib/firebase-admin', () => {
     adminDb: admin.firestore(),
     adminFieldWithValue: admin.firestore.FieldValue,
     adminAuth: {
-      verifyIdToken: async (token: string) => ({ uid: token, email: `${token}@example.test`, email_verified: verified.has(token) }),
+      // A `gm-` token signs in with a personal (Gmail) address; any other with a school-style one.
+      verifyIdToken: async (token: string) => ({ uid: token, email: `${token}@${token.startsWith('gm-') ? 'gmail.com' : 'example.test'}`, email_verified: verified.has(token) }),
       updateUser: async (uid: string) => { verified.add(uid); },
     },
   };
@@ -44,19 +45,19 @@ beforeAll(async () => {
 afterAll(async () => { await Promise.all(admin.apps.filter(Boolean).map((app) => app!.delete())); });
 
 test('no profile exists until the emailed code is entered, and the code is not stored readably', async () => {
-  const res = await start('ec-ok', { role: 'student', name: 'Sam', code: 'ECCLASS' });
-  expect(await res.json()).toEqual({ status: 'sent', email: 'ec-ok@example.test', resendInSeconds: 60 });
-  expect(await profile('ec-ok')).toBeUndefined();
-  expect(JSON.stringify((await record('ec-ok').get()).data())).not.toContain(sent['ec-ok']);
+  const res = await start('gm-ok', { role: 'student', name: 'Sam', code: 'ECCLASS' });
+  expect(await res.json()).toEqual({ status: 'sent', email: 'gm-ok@gmail.com', resendInSeconds: 60 });
+  expect(await profile('gm-ok')).toBeUndefined();
+  expect(JSON.stringify((await record('gm-ok').get()).data())).not.toContain(sent['gm-ok']);
 
-  expect((await check('ec-ok', wrong(sent['ec-ok']))).status).toBe(400);
-  expect(verified.has('ec-ok')).toBe(false);
+  expect((await check('gm-ok', wrong(sent['gm-ok']))).status).toBe(400);
+  expect(verified.has('gm-ok')).toBe(false);
 
-  const ok = await check('ec-ok', sent['ec-ok']);
+  const ok = await check('gm-ok', sent['gm-ok']);
   expect(await ok.json()).toEqual({ status: 'registered', role: 'student' });
-  expect(verified.has('ec-ok')).toBe(true);
-  expect(await profile('ec-ok')).toMatchObject({ email: 'ec-ok@example.test', courseId: 'ecc', organizationId: 'ecorg' });
-  expect((await record('ec-ok').get()).exists).toBe(false);
+  expect(verified.has('gm-ok')).toBe(true);
+  expect(await profile('gm-ok')).toMatchObject({ email: 'gm-ok@gmail.com', courseId: 'ecc', organizationId: 'ecorg' });
+  expect((await record('gm-ok').get()).exists).toBe(false);
 });
 
 test(`${MAX_ATTEMPTS} wrong tries cancel the code`, async () => {
@@ -124,4 +125,28 @@ test('nothing stored to resume, an existing profile, and an already verified add
   verified.add('ec-reset');
   expect(await (await start('ec-reset')).json()).toEqual({ status: 'registered', role: 'student' });
   expect(sent['ec-reset']).toBeUndefined();
+});
+
+test('a student with a class code and a school address joins without a code, unverified', async () => {
+  const res = await start('ec-school', { role: 'student', name: 'Sam', code: 'ECCLASS' });
+  expect(await res.json()).toEqual({ status: 'registered', role: 'student' });
+  expect(sent['ec-school']).toBeUndefined();
+  expect(verified.has('ec-school')).toBe(false);
+  expect(await profile('ec-school')).toMatchObject({ email: 'ec-school@example.test', courseId: 'ecc', organizationId: 'ecorg' });
+  expect((await record('ec-school').get()).exists).toBe(false);
+});
+
+test('a student stuck waiting for a code that never came joins on their next visit', async () => {
+  await record('ec-stuck').set({ email: 'ec-stuck@example.test', pending: { role: 'student', name: 'Sam', code: 'ECCLASS' }, codeHash: 'x', attempts: 0, sentAt: 0, expiresAt: new Date(Date.now() + 60_000) });
+  expect(await (await start('ec-stuck', {})).json()).toEqual({ status: 'registered', role: 'student' });
+  expect(await profile('ec-stuck')).toMatchObject({ courseId: 'ecc' });
+});
+
+test('a school address still needs a code without a class code, for a teacher, or with a wrong class code', async () => {
+  expect((await (await start('ec-noclass', { role: 'student', name: 'Sam' })).json()).status).toBe('sent');
+  expect(await profile('ec-noclass')).toBeUndefined();
+  expect((await start('ec-wrongclass', { role: 'student', name: 'Sam', code: 'NOPE' })).status).toBe(400);
+  expect(await profile('ec-wrongclass')).toBeUndefined();
+  expect((await start('ec-teach', { role: 'teacher', name: 'Tee', code: 'ECCLASS' })).status).toBe(400);
+  expect(await profile('ec-teach')).toBeUndefined();
 });

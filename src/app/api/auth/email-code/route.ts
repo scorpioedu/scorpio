@@ -3,7 +3,13 @@ import { authenticateRequest } from "@/lib/auth-verify";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { adminDb } from "@/lib/firebase-admin";
 import { checkSignupCode, createProfile } from "@/lib/signup-profile";
-import { clearCode, issueCode, pendingSignup, revokeCode } from "@/lib/email-code";
+import {
+  clearCode,
+  issueCode,
+  joinsClassWithoutCode,
+  pendingSignup,
+  revokeCode,
+} from "@/lib/email-code";
 import { sendCodeEmail } from "@/lib/email-code-mail";
 import { errorResponse } from "@/lib/api-errors";
 import { ClientError } from "@/lib/client-error";
@@ -38,7 +44,8 @@ export async function POST(req: NextRequest) {
     const pending = { role: details.role, name: details.name, code: details.code ?? null };
     await checkSignupCode(pending);
 
-    if (caller.email_verified === true) {
+    // The address stays unverified for a class-code join (emailVerified is not set).
+    if (caller.email_verified === true || joinsClassWithoutCode(email, pending)) {
       await createProfile(caller, pending);
       await clearCode(caller.uid);
       return NextResponse.json({ status: "registered", role: pending.role });

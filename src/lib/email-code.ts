@@ -13,6 +13,42 @@ export const MAX_ATTEMPTS = 5;
 
 const codeRef = (uid: string) => adminDb.collection("emailCodes").doc(uid);
 
+// Personal mail providers. Addresses here always get a code, which catches typos in a student's own address.
+const PERSONAL_MAIL = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "ymail.com",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "msn.com",
+  "icloud.com",
+  "me.com",
+  "mac.com",
+  "aol.com",
+  "proton.me",
+  "protonmail.com",
+  "gmx.com",
+  "mail.com",
+  "zoho.com",
+  "yandex.com",
+]);
+
+/**
+ * A student joining a class with its class code, from a school or other non-personal address, signs
+ * up without a code. Many school systems only take mail from approved senders, so the code would
+ * never arrive (FCPS answers "554 5.7.1 … is a closed system"). The class code already shows they
+ * were given access by a teacher. Call only after checkSignupCode has accepted the class code.
+ */
+export function joinsClassWithoutCode(
+  email: string,
+  { role, code }: Pick<SignupDetails, "role" | "code">,
+) {
+  const domain = email.split("@").pop()?.toLowerCase() ?? "";
+  return role === "student" && !!code?.trim() && !!domain && !PERSONAL_MAIL.has(domain);
+}
+
 // Keyed with a server secret, so a leaked document cannot be brute-forced offline. The fallback is
 // only reachable against the emulators: firebase-admin does not start in production without the key.
 function hashCode(uid: string, email: string, code: string) {
