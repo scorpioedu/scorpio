@@ -27,19 +27,54 @@ function Words({ words, start }: { words: string[]; start: number }) {
   ));
 }
 
+/**
+ * Schools whose physics classes use Scorpio. Sage Ridge first, then the current pilots.
+ * A school shows only once its teacher has said yes to the logo being on the site; set `shown`
+ * to true then. St. John's and Galena are archived until they do (Galena also waits on WCSD's
+ * tech moratorium).
+ */
+const schools = [
+  {
+    name: "Sage Ridge School",
+    href: "https://www.sageridge.org/",
+    src: "/school-logos/SageRidgeSchool.svg",
+    w: 244,
+    h: 130,
+    height: 34,
+    shown: true,
+  },
+  {
+    name: "Chantilly High School",
+    href: "https://chantillyhs.fcps.edu/",
+    src: "/school-logos/ChantillyHighSchool.png",
+    w: 247,
+    h: 142,
+    height: 32,
+    shown: true,
+  },
+  {
+    name: "St. John's College High School",
+    href: "https://www.stjohnschs.org/",
+    src: "/school-logos/StJohnsCollegeHighSchool.svg",
+    w: 1205,
+    h: 241,
+    height: 20,
+    shown: false,
+  },
+  {
+    name: "Galena High School",
+    href: "https://galena.washoeschools.net/",
+    src: "/school-logos/GalenaHighSchool.png",
+    w: 287,
+    h: 459,
+    height: 38,
+    shown: false,
+  },
+];
+
 const course = CURRICULA[0];
 const unit = apUnits(course.apCourse).find((u) => u.unit === 2);
 const unitLabel = unit?.title ?? "Dynamics";
-
-/** The features, as a plain list beside the window. */
-const features = [
-  "Every AP unit planned",
-  "A lesson for every unit",
-  "Every problem checked by a person",
-  "Marked as students work",
-  "A reteach list for you",
-  "Students join with a code",
-] as const;
 
 export function LandingHero() {
   return (
@@ -112,9 +147,6 @@ export function LandingHero() {
               <Link href="/signup?role=student">Join as a student</Link>
             </Button>
           </div>
-          <p style={at(1000)} className={`${intro.step} text-sm text-muted-foreground`}>
-            Not for profit. Built by a high school junior.
-          </p>
         </div>
 
         <div className="mt-10 grid items-center gap-10 sm:mt-12 xl:grid-cols-12 xl:gap-12">
@@ -137,16 +169,53 @@ export function LandingHero() {
             <p className="text-pretty text-[clamp(1.4rem,2.2vw,1.85rem)] font-medium leading-[1.2] tracking-[-0.03em]">
               Assign a unit today.{" "}
               <span className="text-muted-foreground">
-                Problems checked by a person, answers marked as students work, and a list of what to
-                reteach.
+                Marked as students work, with a list of what to reteach.
               </span>
             </p>
-            <div className="mt-8 sm:mt-0 xl:mt-8">
-              <p className="text-sm text-muted-foreground">Features</p>
-              <ul className="mt-3 grid gap-y-2 text-[15px]">
-                {features.map((f) => (
-                  <li key={f}>{f}</li>
-                ))}
+            {/* Sage Ridge was the first school, on an early version built before the AP courses.
+                Never call it an AP Physics 1 pilot or name a course for it. */}
+            <div className="mt-8 border-t border-border pt-6 sm:mt-0 sm:border-t-0 sm:pt-0 xl:mt-8 xl:border-t xl:pt-6">
+              <p className="text-sm text-muted-foreground">Not for profit</p>
+              <p className="mt-2 text-pretty text-[15px] leading-relaxed">
+                Built by a high school junior, and used in physics classes at these schools.
+              </p>
+              <ul
+                role="list"
+                className="mt-6 flex list-none flex-wrap items-center gap-x-5 gap-y-4"
+              >
+                {schools
+                  .filter((school) => school.shown)
+                  .map((school) => (
+                    <li key={school.name}>
+                      <a
+                        href={school.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={school.name}
+                        title={school.name}
+                        className="block text-muted-foreground transition-colors hover:text-foreground focus-visible:text-foreground"
+                      >
+                        {/* The logo is a mask filled with the text colour, so every school's mark
+                          matches the theme and the others beside it. */}
+                        <span
+                          aria-hidden="true"
+                          className="block bg-current"
+                          style={{
+                            height: school.height,
+                            aspectRatio: `${school.w} / ${school.h}`,
+                            maskImage: `url(${school.src})`,
+                            WebkitMaskImage: `url(${school.src})`,
+                            maskSize: "contain",
+                            WebkitMaskSize: "contain",
+                            maskRepeat: "no-repeat",
+                            WebkitMaskRepeat: "no-repeat",
+                            maskPosition: "center",
+                            WebkitMaskPosition: "center",
+                          }}
+                        />
+                      </a>
+                    </li>
+                  ))}
               </ul>
             </div>
           </div>

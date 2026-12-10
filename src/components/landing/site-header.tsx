@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { MenuIcon as AnimatedMenu } from "@animateicons/react/lucide/menu-icon";
@@ -16,8 +17,9 @@ import { cn } from "@/lib/utils";
 import reveal from "./home-reveal.module.css";
 
 /*
- * The marketing header, after Polar: logo and nav on the left, account actions on the right,
- * and small dropdowns that open under their own trigger. One style on every page.
+ * The marketing header, after Polar: logo and nav on the left, account actions on the right.
+ * Platform and Resources open a text-only popup under their button: two columns of links, each a
+ * name and one grey line, and a call to action along the bottom. One style on every page.
  */
 
 type MenuItem = {
@@ -29,33 +31,121 @@ type MenuItem = {
   target?: string;
 };
 
+type Feature = {
+  eyebrow: string;
+  title: string;
+  body: string;
+  href: string;
+  cta: string;
+};
+
+type Menu = { groups: { title: string; items: MenuItem[] }[]; feature: Feature };
+
 type NavItem =
   | { id: string; label: string; href: string; menu?: undefined }
-  | { id: string; label: string; href?: undefined; menu: MenuItem[] };
+  | { id: string; label: string; href?: undefined; menu: Menu };
 
-const platformItems: MenuItem[] = [
-  { href: "/demos", label: "Demos", desc: "The tour video and a sample classroom" },
-  { href: "/demos/teacher", label: "Teacher demo", desc: "Click around a class with sample data" },
-  { target: "features", label: "Classroom workflow", desc: "Assign, mark and review in one place" },
-  { target: "efficacy", label: "AI in Scorpio", desc: "Off for students unless you turn it on" },
-];
+const platformMenu: Menu = {
+  groups: [
+    {
+      title: "See it",
+      items: [
+        {
+          href: "/demos",
+          label: "Demos",
+          desc: "The tour video and a sample classroom",
+        },
+        {
+          href: "/demos/teacher",
+          label: "Teacher demo",
+          desc: "Click around a class with sample data",
+        },
+      ],
+    },
+    {
+      title: "Product",
+      items: [
+        {
+          href: "/features",
+          label: "Features",
+          desc: "Everything Scorpio does, on one page",
+        },
+        {
+          target: "features",
+          label: "Classroom workflow",
+          desc: "Assign, mark and review in one place",
+        },
+        {
+          href: "/features#ai",
+          label: "AI in Scorpio",
+          desc: "Off for students unless you turn it on",
+        },
+      ],
+    },
+  ],
+  feature: {
+    eyebrow: "No account needed",
+    title: "Open the teacher demo",
+    body: "A physics class with sample data: assignments, grades and the reteach list.",
+    href: "/demos/teacher",
+    cta: "Open demo",
+  },
+};
 
-const resourcesItems: MenuItem[] = [
-  { href: "/research", label: "Research", desc: "How we tested Raise, the optional assistant" },
-  { href: "/ai", label: "Try Raise", desc: "Ask the optional assistant a physics question" },
-  { href: "/sustainability", label: "Sustainability", desc: "Energy, water and paper, measured" },
-  { href: "/about", label: "About", desc: "Why we built Scorpio" },
-  { target: "faq", label: "FAQ", desc: "Pricing, data and getting started" },
-  { href: "/request-access", label: "Request access", desc: "Classroom and department access" },
-  { href: "/contact", label: "Contact", desc: "Talk to us about your department" },
-];
+const resourcesMenu: Menu = {
+  groups: [
+    {
+      title: "Learn",
+      items: [
+        {
+          href: "/research",
+          label: "Research",
+          desc: "How we tested Raise, the optional assistant",
+        },
+        {
+          href: "/ai",
+          label: "Try Raise",
+          desc: "Ask the optional assistant a physics question",
+        },
+        {
+          target: "faq",
+          label: "FAQ",
+          desc: "Pricing, data and getting started",
+        },
+      ],
+    },
+    {
+      title: "Scorpio",
+      items: [
+        { href: "/about", label: "About", desc: "Why we built Scorpio" },
+        {
+          href: "/sustainability",
+          label: "Sustainability",
+          desc: "Energy, water and paper, measured",
+        },
+        {
+          href: "/contact",
+          label: "Contact",
+          desc: "Talk to us about your department",
+        },
+      ],
+    },
+  ],
+  feature: {
+    eyebrow: "Free for every teacher",
+    title: "Request teacher access",
+    body: "Every course and every feature, with no card and no trial timer.",
+    href: "/request-access",
+    cta: "Request access",
+  },
+};
 
 const navItems: NavItem[] = [
-  { id: "platform", label: "Platform", menu: platformItems },
+  { id: "platform", label: "Platform", menu: platformMenu },
   // Study on the public site: the lessons, each with its practice (the hub is /lessons).
   { id: "study", label: "Study", href: "/lessons" },
   { id: "pricing", label: "Pricing", href: "/pricing" },
-  { id: "resources", label: "Resources", menu: resourcesItems },
+  { id: "resources", label: "Resources", menu: resourcesMenu },
 ];
 
 const linkClass =
@@ -160,7 +250,12 @@ export function SiteHeader({ activeSection, autoHide = true }: SiteHeaderProps) 
         hidden && !openMenu && !menuOpen && "-translate-y-full",
       )}
       onKeyDown={(event) => {
-        if (event.key === "Escape") setOpenMenu(null);
+        if (event.key !== "Escape" || !openMenu) return;
+        // Focus may be inside the panel that is about to close: hand it back to its button.
+        event.currentTarget
+          .querySelector<HTMLButtonElement>(`[aria-controls="${openMenu}-menu"]`)
+          ?.focus();
+        setOpenMenu(null);
       }}
     >
       <div
@@ -247,58 +342,14 @@ export function SiteHeader({ activeSection, autoHide = true }: SiteHeaderProps) 
 
                 <AnimatePresence>
                   {isOpen && (
-                    <motion.div
+                    <MegaPanel
                       id={`${item.id}-menu`}
-                      initial={{ opacity: 0, y: -4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-                      className="absolute left-0 top-full pt-2"
-                    >
-                      <ul
-                        role="list"
-                        className="w-72 list-none rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg shadow-black/5"
-                      >
-                        {item.menu.map((entry) => {
-                          const body = (
-                            <>
-                              <span className="block text-sm font-medium text-foreground">
-                                {entry.label}
-                              </span>
-                              <span className="block text-[13px] text-muted-foreground">
-                                {entry.desc}
-                              </span>
-                            </>
-                          );
-                          const cls =
-                            "block w-full rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none";
-                          return (
-                            <li key={entry.label}>
-                              {entry.href ? (
-                                <Link
-                                  href={entry.href}
-                                  onClick={() => setOpenMenu(null)}
-                                  className={cls}
-                                >
-                                  {body}
-                                </Link>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className={cls}
-                                  onClick={() => {
-                                    setOpenMenu(null);
-                                    goToSection(entry.target!);
-                                  }}
-                                >
-                                  {body}
-                                </button>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </motion.div>
+                      menu={item.menu}
+                      onPick={(entry) => {
+                        setOpenMenu(null);
+                        if (entry.target) goToSection(entry.target);
+                      }}
+                    />
                   )}
                 </AnimatePresence>
               </div>
@@ -377,18 +428,15 @@ export function SiteHeader({ activeSection, autoHide = true }: SiteHeaderProps) 
                   ))}
                 </ul>
 
-                {[
-                  { title: "Platform", items: platformItems },
-                  { title: "Resources", items: resourcesItems },
-                ].map((group) => (
+                {[...platformMenu.groups, ...resourcesMenu.groups].map((group) => (
                   <div key={group.title}>
-                    <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground/70">
+                    <p className="px-3 pb-1.5 font-mono text-xs lowercase text-muted-foreground/70">
                       {group.title}
                     </p>
                     <ul role="list" className="list-none">
                       {group.items.map((entry) => {
                         const cls =
-                          "block w-full rounded-lg px-3 py-2 text-left text-[15px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
+                          "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-[15px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
                         return (
                           <li key={entry.label}>
                             {entry.href ? (
@@ -436,5 +484,93 @@ export function SiteHeader({ activeSection, autoHide = true }: SiteHeaderProps) 
         </div>
       </div>
     </header>
+  );
+}
+
+/**
+ * The open menu: a popup under its own button, text only. Two short columns of links, each a
+ * name in ink with one grey line under it, and one call to action along the bottom. Rendered
+ * right after its button, so Tab moves from the button into the popup.
+ */
+function MegaPanel({
+  id,
+  menu,
+  onPick,
+}: {
+  id: string;
+  menu: Menu;
+  onPick: (entry: MenuItem) => void;
+}) {
+  const { feature } = menu;
+  const row =
+    "group/item block w-full rounded-lg px-3 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none";
+  return (
+    <motion.div
+      id={id}
+      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.1 } }}
+      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+      style={{ transformOrigin: "top left" }}
+      className="absolute -left-2 top-full pt-2"
+    >
+      <div className="w-[34rem] overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl shadow-black/10">
+        <div className="grid grid-cols-2 gap-2 p-3">
+          {menu.groups.map((group) => (
+            <div key={group.title}>
+              <p className="px-3 pb-1 pt-2 font-mono text-xs lowercase text-muted-foreground">
+                {group.title}
+              </p>
+              <ul role="list" className="grid list-none">
+                {group.items.map((entry) => {
+                  const body = (
+                    <>
+                      <span className="block text-[17px] font-medium tracking-[-0.02em] text-foreground">
+                        {entry.label}
+                      </span>
+                      <span className="mt-0.5 block text-[13px] leading-snug text-muted-foreground">
+                        {entry.desc}
+                      </span>
+                    </>
+                  );
+                  return (
+                    <li key={entry.label}>
+                      {entry.href ? (
+                        <Link href={entry.href} onClick={() => onPick(entry)} className={row}>
+                          {body}
+                        </Link>
+                      ) : (
+                        <button type="button" onClick={() => onPick(entry)} className={row}>
+                          {body}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <Link
+          href={feature.href}
+          onClick={() => onPick({ label: feature.title, desc: feature.body, href: feature.href })}
+          className="group/feature flex items-center justify-between gap-4 border-t border-border bg-muted/40 px-6 py-4 transition-colors hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-none"
+        >
+          <span>
+            <span className="block font-mono text-xs lowercase text-muted-foreground">
+              {feature.eyebrow}
+            </span>
+            <span className="mt-0.5 block text-[17px] font-medium tracking-[-0.02em]">
+              {feature.title}
+            </span>
+          </span>
+          <ArrowRight
+            aria-hidden="true"
+            className="size-4 shrink-0 text-muted-foreground transition-[color,transform] group-hover/feature:translate-x-0.5 group-hover/feature:text-foreground"
+          />
+        </Link>
+      </div>
+    </motion.div>
   );
 }

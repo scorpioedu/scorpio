@@ -1,53 +1,95 @@
-import { ClickIcon } from "@/components/ui/click-icon";
-import { ArrowUpRightIcon as AnimatedArrowUpRight } from "@animateicons/react/lucide/arrow-up-right-icon";
 import Link from "next/link";
 import { Logo } from "@/components/ui/logo";
 
-const footerLinks = [
-  { label: "Study", href: "/lessons" },
-  { label: "About", href: "/about" },
-  { label: "Research", href: "/research" },
-  { label: "Sustainability", href: "/sustainability" },
-  { label: "Privacy", href: "/privacy" },
-  { label: "Terms", href: "/terms" },
-  { label: "Request access", href: "/request-access" },
-  { label: "Contact", href: "/contact" },
+const columns: { title: string; links: { label: string; href: string }[] }[] = [
+  {
+    title: "Product",
+    links: [
+      { label: "Features", href: "/features" },
+      { label: "Pricing", href: "/pricing" },
+      { label: "Demos", href: "/demos" },
+      { label: "Request access", href: "/request-access" },
+      { label: "Log in", href: "/login" },
+    ],
+  },
+  {
+    title: "Learn",
+    links: [
+      { label: "Free lessons", href: "/lessons" },
+      { label: "Research", href: "/research" },
+    ],
+  },
+  {
+    title: "Scorpio",
+    links: [
+      { label: "About", href: "/about" },
+      { label: "Schools", href: "/schools" },
+      { label: "Sustainability", href: "/sustainability" },
+      { label: "Contact", href: "/contact" },
+      { label: "GitHub", href: "https://github.com/RushilMahadevu/scorpio" },
+    ],
+  },
+  {
+    title: "Legal",
+    links: [
+      { label: "Privacy", href: "/privacy" },
+      { label: "Terms", href: "/terms" },
+    ],
+  },
 ];
 
-/** The marketing footer, shared by the home page, Demos, Pricing and Features. */
+/** The marketing footer, shared by the home page, Demos, Pricing, Features and Lessons. */
 export function SiteFooter({ reveal = false }: { reveal?: boolean }) {
   return (
     <footer className="border-t border-border">
       <div
         {...(reveal ? { "data-scroll-reveal": "" } : {})}
-        className="mx-auto flex max-w-6xl flex-col gap-5 px-5 py-7 sm:px-8 lg:flex-row lg:items-center lg:justify-between"
+        className="mx-auto max-w-6xl px-5 pb-10 pt-14 sm:px-8 sm:pt-16"
       >
-        <span className="flex items-center gap-2">
-          <Logo size={18} aria-hidden="true" />
-          <span className="font-inter font-black tracking-tight">Scorpio</span>
-        </span>
-        <nav
-          aria-label="Footer"
-          className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted-foreground"
-        >
-          {footerLinks.map(({ label, href }) => (
-            <Link key={href} href={href} className="transition-colors hover:text-foreground">
-              {label}
-            </Link>
-          ))}
-          <Link
-            href="https://github.com/RushilMahadevu/scorpio"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 transition-colors hover:text-foreground"
-          >
-            GitHub <ClickIcon icon={AnimatedArrowUpRight} aria-hidden="true" className="size-3" />
-          </Link>
-        </nav>
-        <p className="text-xs leading-relaxed text-muted-foreground">
-          © {new Date().getFullYear()} Scorpio
-          <br />
-          Built by Rushil Mahadevu
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,3fr)]">
+          <div className="max-w-xs">
+            <span className="flex items-center gap-2">
+              <Logo size={22} aria-hidden="true" />
+              <span className="font-inter text-lg font-black tracking-tight">Scorpio</span>
+            </span>
+            <p className="mt-5 text-pretty text-[15px] leading-relaxed text-muted-foreground">
+              Free AP Physics courses, marked as students work.
+            </p>
+            <a
+              href="mailto:rushil@scorpioedu.org"
+              className="mt-4 inline-block text-[15px] transition-colors hover:text-primary"
+            >
+              rushil@scorpioedu.org
+            </a>
+          </div>
+
+          <nav aria-label="Footer" className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4">
+            {columns.map((col) => (
+              <div key={col.title}>
+                <p className="font-mono text-xs lowercase text-muted-foreground">{col.title}</p>
+                <ul role="list" className="mt-4 grid gap-2.5 text-[15px]">
+                  {col.links.map(({ label, href }) => (
+                    <li key={href}>
+                      <Link
+                        href={href}
+                        {...(href.startsWith("http")
+                          ? { target: "_blank", rel: "noopener noreferrer" }
+                          : {})}
+                        className="text-foreground/80 transition-colors hover:text-foreground"
+                      >
+                        {label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </div>
+
+        <p className="mt-14 font-mono text-xs text-muted-foreground">
+          © {new Date().getFullYear()} Scorpio. Built by Rushil Mahadevu, a high school junior. Not
+          for profit.
         </p>
       </div>
     </footer>

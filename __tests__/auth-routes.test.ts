@@ -1,4 +1,4 @@
-import { pathNeedsAuth } from "@/lib/auth-routes";
+import { pathNeedsAuth, portalFor } from "@/lib/auth-routes";
 
 describe("pathNeedsAuth", () => {
   it.each(["/student", "/student/vault", "/teacher", "/teacher/assignments", "/admin", "/login", "/signup", "/join/abc", "/join/class/CODE"])(
@@ -19,4 +19,17 @@ describe("pathNeedsAuth", () => {
   it("keeps auth on when the pathname is unknown", () => {
     expect(pathNeedsAuth(null)).toBe(true);
   });
+});
+
+describe("portalFor (home page skip)", () => {
+  const req = (c: Record<string, string>) => ({
+    cookies: { has: (n: string) => n in c, get: (n: string) => (n in c ? { value: c[n] } : undefined) },
+  });
+  it("keeps visitors on the home page", () => expect(portalFor(req({}))).toBeNull());
+  it("ignores a role hint without a session", () => expect(portalFor(req({ scorpio_role: "student" }))).toBeNull());
+  it("always sends students to their portal", () =>
+    expect(portalFor(req({ __session: "x", scorpio_role: "student", scorpio_portal: "off" }))).toBe("/student"));
+  it("sends teachers by default", () => expect(portalFor(req({ __session: "x", scorpio_role: "teacher" }))).toBe("/teacher"));
+  it("keeps teachers who turned it off", () =>
+    expect(portalFor(req({ __session: "x", scorpio_role: "teacher", scorpio_portal: "off" }))).toBeNull());
 });

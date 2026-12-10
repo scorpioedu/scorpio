@@ -86,10 +86,18 @@ const contactLinks = [
   { icon: BookOpen, label: "Research", href: "/research" },
 ];
 
-export function LandingFAQ({ minimal = false }: { minimal?: boolean }) {
+/**
+ * `omit` drops questions by their index, for a page that already answers them above; the
+ * remaining questions are numbered again from 01.
+ */
+export function LandingFAQ({ minimal = false, omit = [] }: { minimal?: boolean; omit?: string[] }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   const toggle = (i: number) => setOpenIndex((prev) => (prev === i ? null : i));
+
+  const shown = faqs
+    .filter((f) => !omit.includes(f.index))
+    .map((f, i) => ({ ...f, number: String(i + 1).padStart(2, "0") }));
 
   if (minimal) {
     return (
@@ -113,12 +121,12 @@ export function LandingFAQ({ minimal = false }: { minimal?: boolean }) {
             collapsible
             className="border-t border-border motion-reduce:[&_[data-slot=accordion-content]]:animate-none"
           >
-            {faqs.map(({ index, question, answer }, i) => (
+            {shown.map(({ index, number, question, answer }, i) => (
               <AccordionItem
                 key={index}
                 value={index}
                 data-scroll-reveal
-                style={{ "--reveal-delay": `${Math.min(i * 70, 420)}ms` } as React.CSSProperties}
+                style={{ "--reveal-delay": `${Math.min(i * 50, 300)}ms` } as React.CSSProperties}
               >
                 <AccordionTrigger className="cursor-pointer items-center gap-4 py-5 text-[17px] font-medium leading-snug tracking-[-0.01em] transition-colors hover:text-primary hover:no-underline data-[state=open]:text-primary motion-reduce:transition-none [&>svg]:size-5 [&>svg]:translate-y-0 motion-reduce:[&>svg]:transition-none">
                   <span className="flex items-baseline gap-4">
@@ -126,7 +134,7 @@ export function LandingFAQ({ minimal = false }: { minimal?: boolean }) {
                       aria-hidden="true"
                       className="font-mono text-xs tabular-nums text-muted-foreground"
                     >
-                      {index}
+                      {number}
                     </span>
                     {question}
                   </span>

@@ -11,22 +11,28 @@ export function HomeScrollReveal() {
     )
       return;
 
-    const elements = document.querySelectorAll("#home-page [data-scroll-reveal]");
+    const elements = document.querySelectorAll(
+      ":is(#home-page, #pricing-page, #demos-page, #features-page) [data-scroll-reveal]",
+    );
     const viewportHeight = window.innerHeight;
     const offscreen = Array.from(elements).filter(
       (element) =>
         !element.hasAttribute("data-revealed") &&
         element.getBoundingClientRect().top >= viewportHeight,
     );
-    const observer = new IntersectionObserver((entries) => {
-      for (const { isIntersecting, target } of entries) {
-        if (isIntersecting) {
-          target.removeAttribute("data-reveal-pending");
-          target.setAttribute("data-revealed", "");
-          observer.unobserve(target);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { isIntersecting, target } of entries) {
+          if (isIntersecting) {
+            target.removeAttribute("data-reveal-pending");
+            target.setAttribute("data-revealed", "");
+            observer.unobserve(target);
+          }
         }
-      }
-    });
+        // Start a little above the fold edge, so the motion is seen rather than finished off-screen.
+      },
+      { rootMargin: "0px 0px -10% 0px" },
+    );
 
     for (const element of offscreen) {
       element.setAttribute("data-reveal-pending", "");
