@@ -377,10 +377,21 @@ export const supportTicketUpdateBody = z
       .regex(/^[A-Za-z0-9_-]+$/),
     status: z.enum(SUPPORT_TICKET_STATUSES).optional(),
     note: z.string().trim().max(5000).optional(),
+    /** Shown to the person who sent the ticket, in the app, the next time they open it. */
+    reply: z.string().trim().min(1).max(2000).optional(),
   })
-  .refine((b) => b.status !== undefined || b.note !== undefined, {
-    message: "Provide a status or a note",
+  .refine((b) => b.status !== undefined || b.note !== undefined || b.reply !== undefined, {
+    message: "Provide a status, a note or a reply",
   });
+
+/** POST /api/support/replies { ticketId } : the reporter has read the reply. */
+export const supportReplySeenBody = z.object({
+  ticketId: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[A-Za-z0-9_-]+$/),
+});
 
 // ─── AI and chat routes ────────────────────────────────────────────────────
 // These feed text to the model, so every string has a ceiling. The 500 KB body cap still applies.

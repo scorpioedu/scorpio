@@ -42,6 +42,7 @@ function TicketCard({
   onSaved: (t: SerialisedTicket) => void;
 }) {
   const [note, setNote] = useState(ticket.adminNote);
+  const [reply, setReply] = useState("");
   const [saving, setSaving] = useState(false);
   const created = ticket.createdAt ? Date.parse(ticket.createdAt) : NaN;
   const [now] = useState(() => Date.now());
@@ -49,7 +50,7 @@ function TicketCard({
   const isNew = age < NEW_MS && !Number.isNaN(created);
   const overdue = ticket.status === "open" && age > OVERDUE_MS;
 
-  async function save(patch: { status?: TicketStatus; note?: string }) {
+  async function save(patch: { status?: TicketStatus; note?: string; reply?: string }) {
     setSaving(true);
     try {
       const res = await authenticatedFetch("/api/admin/support", {
@@ -60,7 +61,8 @@ function TicketCard({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Could not save");
       onSaved(data.ticket);
-      toast.success("Saved");
+      if (patch.reply !== undefined) setReply("");
+      toast.success(patch.reply !== undefined ? "Reply sent" : "Saved");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not save");
     } finally {
@@ -102,6 +104,42 @@ function TicketCard({
           </div>
         </dl>
         <div className="space-y-2 border-t pt-3">
+          {ticket.reply && (
+            <div className="rounded-md bg-muted/50 p-3 text-sm">
+              <p className="mb-1 text-xs text-muted-foreground">
+                Reply sent {formatWhen(ticket.repliedAt)} ·{" "}
+                {ticket.replySeenAt ? `read ${formatWhen(ticket.replySeenAt)}` : "not read yet"}
+              </p>
+              <p className="whitespace-pre-wrap break-words">{ticket.reply}</p>
+            </div>
+          )}
+          {ticket.canReply ? (
+            <div className="space-y-2">
+              <Textarea
+                value={reply}
+                onChange={(e) => setReply(e.target.value)}
+                placeholder={
+                  ticket.reply
+                    ? "Send another reply (replaces the one above)"
+                    : "Reply to the person who sent this. They see it in the app next time they sign in."
+                }
+                aria-label={`Reply to ${ticket.ticketId}`}
+                rows={3}
+                maxLength={2000}
+              />
+              <Button
+                size="sm"
+                disabled={saving || !reply.trim()}
+                onClick={() => save({ reply })}
+              >
+                Send reply{ticket.status === "done" ? "" : " and mark done"}
+              </Button>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              No account is attached to this ticket, so a reply can&apos;t reach anyone.
+            </p>
+          )}
           <Textarea
             value={note}
             onChange={(e) => setNote(e.target.value)}

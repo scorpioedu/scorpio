@@ -6,7 +6,20 @@ const sets: Array<Record<string, unknown>> = [];
 let tickets: Array<{ id: string; data: Record<string, unknown> }> = [];
 let failSet = false;
 
+let whereUid: string | null = null;
 const ticketsCol = {
+  where: (_f: string, _op: string, v: string) => {
+    whereUid = v;
+    return {
+      limit: () => ({
+        get: async () => ({
+          docs: tickets
+            .filter((t) => t.data.userId === whereUid)
+            .map((t) => ({ id: t.id, data: () => t.data })),
+        }),
+      }),
+    };
+  },
   orderBy: () => ticketsCol,
   limit: () => ticketsCol,
   get: async () => ({ docs: tickets.map((t) => ({ id: t.id, data: () => t.data })) }),
@@ -42,6 +55,7 @@ jest.mock("../src/lib/firebase-admin", () => ({
 
 import { GET, PATCH } from "../src/app/api/admin/support/route";
 import { POST as report } from "../src/app/api/support/report/route";
+import { GET as myReplies, POST as replySeen } from "../src/app/api/support/replies/route";
 import { summariseTickets, serialiseTicket } from "../src/lib/support/tickets";
 import { buildFeedbackPayload, feedbackAreaForPath } from "../src/lib/support/feedback";
 
@@ -173,6 +187,92 @@ describe("PATCH /api/admin/support", () => {
     });
     expect(typeof updates[0].updatedAt).toBe("string");
     expect((await res.json()).ticket.status).toBe("triaged");
+  });
+});
+
+describe("replies to the person who sent a ticket", () => {
+  const withSender = () => {
+    tickets[0].data.userId = "s1";
+    tickets[1].data.userId = "s2";
+  };
+  const asStudent = (uid: string) => verifyIdToken.mockResolvedValue({ uid });
+  const listMine = () =>
+    new NextRequest("https://scorpio.test/api/support/replies", { method: "GET", headers: H });
+  const seen = (ticketId: string) =>
+    new NextRequest("https://scorpio.test/api/support/replies", {
+      method: "POST",
+      headers: H,
+      body: JSON.stringify({ ticketId }),
+    });
+
+  test("an admin reply is stored, marks the ticket done and waits unread", async () => {
+    withSender();
+    asAdmin();
+    const res = await PATCH(patch({ id: "SC-A", reply: "  Thanks, we told your teacher.  " }));
+    expect(res.status).toBe(200);
+    expect(updates[0]).toMatchObject({
+      id: "SC-A",
+      reply: "Thanks, we told your teacher.",
+      repliedBy: "root",
+      replySeenAt: null,
+      status: "done",
+    });
+    expect(updates[0].repliedAt).toBe(updates[0].updatedAt);
+    const { ticket } = await res.json();
+    expect(ticket).toMatchObject({ reply: "Thanks, we told your teacher.", canReply: true });
+  });
+
+  test("a status sent with the reply wins over done", async () => {
+    withSender();
+    asAdmin();
+    await PATCH(patch({ id: "SC-A", reply: "Looking into it", status: "triaged" }));
+    expect(updates[0].status).toBe("triaged");
+  });
+
+  test("no reply to a ticket without an account, and no blank replies", async () => {
+    asAdmin();
+    expect((await PATCH(patch({ id: "SC-A", reply: "hi" }))).status).toBe(400);
+    withSender();
+    expect((await PATCH(patch({ id: "SC-A", reply: "   " }))).status).toBe(400);
+    expect(updates).toHaveLength(0);
+  });
+
+  test("students only see unread replies to their own tickets", async () => {
+    withSender();
+    tickets[0].data.reply = "Answer for s1";
+    tickets[0].data.repliedAt = hoursAgo(1);
+    tickets[1].data.reply = "Answer for s2";
+    tickets.push({
+      id: "SC-E",
+      data: { ticketId: "SC-E", description: "read already", userId: "s1", reply: "x", replySeenAt: hoursAgo(1) },
+    });
+    asStudent("s1");
+    const body = await (await myReplies(listMine())).json();
+    expect(body.replies).toEqual([
+      { ticketId: "SC-A", report: "new", reply: "Answer for s1", repliedAt: tickets[0].data.repliedAt },
+    ]);
+    expect(whereUid).toBe("s1");
+  });
+
+  test("the list needs a signed-in caller", async () => {
+    expect(
+      (await myReplies(new NextRequest("https://scorpio.test/api/support/replies"))).status,
+    ).toBe(401);
+  });
+
+  test("dismissing marks only your own ticket read", async () => {
+    withSender();
+    tickets[0].data.reply = "Answer";
+    asStudent("s1");
+    expect((await replySeen(seen("SC-A"))).status).toBe(200);
+    expect(updates[0]).toMatchObject({ id: "SC-A" });
+    expect(typeof updates[0].replySeenAt).toBe("string");
+
+    updates.length = 0;
+    expect((await replySeen(seen("SC-B"))).status).toBe(404); // s2's ticket
+    expect((await replySeen(seen("SC-NOPE"))).status).toBe(404);
+    expect((await replySeen(seen("../x"))).status).toBe(400);
+    expect(updates).toHaveLength(0);
   });
 });
 
