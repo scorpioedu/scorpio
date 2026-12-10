@@ -87,6 +87,17 @@ describe("parseQuantity", () => {
     [".5 kg", 0.5, "kg"],
     ["3/4 m", 0.75, "m"],
     ["$\\frac{3}{4}$ m", 0.75, "m"],
+    // What the structured math input saves.
+    ["-$\\frac{3}{4}$ m", -0.75, "m"],
+    ["$-\\frac{3}{4}$ m", -0.75, "m"],
+    ["$\\frac{12.5}{4}$ s", 3.125, "s"],
+    ["12.5 $\\frac{m}{s}$", 12.5, "(m)/(s)"],
+    ["9.8 m/$s^{2}$", 9.8, "m/ s^2"],
+    ["1.2*$10^{3}$ J", 1200, "J"],
+    ["$3.0\\times 10^{8}$ m/s", 3e8, "m/s"],
+    ["$\\frac{1}{2}$ kg·m/s", 0.5, "kg·m/s"],
+    // A "$" typed as text is saved escaped, so it can't pair with math.
+    ["\\$12.5", 12.5, ""],
     ["12.5", 12.5, ""],
   ])("%p → %d %s", (text, value, unitText) => {
     const parsed = parseQuantity(text);
@@ -151,6 +162,17 @@ describe("checkNumeric: value and tolerance", () => {
 });
 
 describe("checkNumeric: units", () => {
+  test("μ and Ω from the math editor's buttons join their unit", () => {
+    expect(frac("5 $\\mu$C", q("5e-6 C"))).toBe(1);
+    expect(frac("5 $\\mu C$", q("5e-6 C"))).toBe(1);
+    expect(frac("5 $\\mu$F", q("5e-6 F"))).toBe(1);
+    expect(frac("2 k$\\Omega$", q("2000 ohm"))).toBe(1);
+    expect(frac("3 $\\mu \\Omega$", q("3e-6 ohm"))).toBe(1);
+    expect(frac("10 $\\Omega$", q("10 ohm"))).toBe(1);
+    // A wrong prefix is still wrong, and μ as a quantity is not a prefix.
+    expect(frac("5 $\\mu$C", q("5e-3 C"))).toBe(0);
+    expect(frac("$\\mu$ = 0.30", q("0.30"))).toBe(1);
+  });
   test("km/h vs m/s: converted, full credit", () => {
     expect(frac("45 km/h", q("12.5 m/s"))).toBe(1);
     expect(frac("12.5 m/s", q("45 km/h"))).toBe(1);

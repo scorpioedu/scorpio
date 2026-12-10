@@ -6,15 +6,13 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
 import { useCallback, useEffect, useState, useRef, Suspense } from "react";
 import { useModalA11y } from "@/hooks/use-modal-a11y";
-import { getTimerExpiryAction, GRACE_PERIOD_SECONDS } from "@/lib/assignment-timer";
+import { getTimerExpiryAction, GRACE_PERIOD_SECONDS, resumeTimer } from "@/lib/assignment-timer";
 import { isCountedLeave } from "@/lib/leave-detection";
 import { useSearchParams, useRouter } from "next/navigation";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { db, uploadFilesToStorage, type WorkFile } from "@/lib/firebase";
-import { SubmittedDialog } from "@/components/student/submitted-dialog";
 import { useStudentAi } from "@/contexts/student-ai-context";
 import { useAuth } from "@/contexts/auth-context";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { useCopy } from "@/hooks/use-copy";
@@ -25,14 +23,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { motion, AnimatePresence } from "framer-motion";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
-  MessagesSquare,
   CheckCircle,
   Clock,
   Upload,
@@ -44,6 +39,7 @@ import {
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { CalculatorIcon as AnimatedCalculator } from "@animateicons/react/lucide/calculator-icon";
+import { BookOpenIcon as AnimatedBookOpen } from "@animateicons/react/lucide/book-open-icon";
 import { ChartLineIcon as AnimatedChartLine } from "@animateicons/react/lucide/chart-line-icon";
 import { HandIcon as AnimatedHand } from "@animateicons/react/lucide/hand-icon";
 import { PlayIcon as AnimatedPlay } from "@animateicons/react/lucide/play-icon";
@@ -53,7 +49,6 @@ import { UploadIcon as AnimatedUpload } from "@animateicons/react/lucide/upload-
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
 import { toast } from "@/lib/toast";
 import { MathInputField } from "@/components/math-input";
-import { MarkdownRenderer } from "@/components/markdown-renderer";
 import "katex/dist/katex.min.css";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { getAssignmentPoints } from "@/lib/assignment-points";
@@ -64,15 +59,14 @@ import {
 import { RaiseHelpPanel } from "@/components/student/raise-help-panel";
 import { errorMessage } from "@/lib/error-utils";
 import type { SolutionsResponse } from "@/app/api/assignments/[id]/solutions/types";
-import { SolutionBlock, solutionsNotice } from "./solution-block";
-import {
-  GuideLink,
-  guideUnitOf,
-  misconceptionGuideHref,
-  topicGuideHref,
-  useUnitGuides,
-} from "./guide-links";
+import { solutionsNotice } from "./solution-block";
+import { ChoiceList, QuestionStem } from "@/components/student/question-parts";
+import { FeedbackCards } from "./feedback-cards";
+import { QuestionNav } from "./question-nav";
+import { guideUnitOf, misconceptionGuideHref, topicGuideHref, useUnitGuides } from "./guide-links";
 import { ReadFirst } from "./read-first";
+import { LessonDialog, useLessons, type LessonTarget } from "@/components/guide/lesson-dialog";
+import { getCurriculum } from "@/data/curricula";
 import { lessonCourse, readFirstTopics } from "@/lib/read-first";
 
 interface Question {
@@ -146,13 +140,14 @@ function AssignmentDetailContent() {
   const { user, profile } = useAuth();
   // Hints need Raise on for the class as well as allowed on this assignment.
   const aiOn = useStudentAi() === true;
-  const [submittedId, setSubmittedId] = useState<string | null>(null);
   const [confirmBlank, setConfirmBlank] = useState(false);
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const totalPoints = getAssignmentPoints(assignment?.questions);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  /** Saving a draft: its own state, so the Submit button never looks like it is submitting. */
+  const [savingDraft, setSavingDraft] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [existingSubmission, setExistingSubmission] = useState<ExistingSubmission | null>(null);
@@ -387,30 +382,57 @@ function AssignmentDetailContent() {
               existingAnswers[ans.questionId] = ans.answer as string;
             });
             setAnswers(existingAnswers);
-          } else {
-            // Check for local start time if not submitted
-            if (assignmentData.timeLimit) {
-              const storedStart = localStorage.getItem(`assignment_start_${id}_${user.uid}`);
-              if (storedStart) {
-                const startTime = parseInt(storedStart);
-                const elapsed = Math.floor((Date.now() - startTime) / 1000);
-                const remaining = assignmentData.timeLimit * 60 - elapsed;
+          } else if (
+            !assignmentData.timeLimit &&
+            !assignmentData.lockdownMode &&
+            !firstAssignment &&
+            !assignmentData.readFirst
+          ) {
+            // No timer, no lockdown and nothing to read first, so "started" immediately. Lockdown
+            // needs the Start button: fullscreen can only be asked for from a click.
+            setHasStarted(true);
+          }
 
-                if (remaining > 0) {
-                  setTimeLeft(remaining);
-                  setHasStarted(true);
-                  setTimerActive(true);
-                } else {
-                  // Time expired while away
-                  setTimeLeft(0);
-                  setHasStarted(true);
-                  // We should probably auto-submit here or show expired state
-                  // For now, let's just set it to 0 and let the timer effect handle it
-                }
-              }
-            } else if (!firstAssignment && !assignmentData.readFirst) {
-              // No timer and nothing to read first, so "started" immediately
+          // A timed assignment that is not handed in yet (never saved, or a saved draft) carries
+          // on from when it was started on this device. Time that ran out while away hands it in.
+          const handedIn =
+            !submissionsSnap.empty && submissionsSnap.docs[0].data().status !== "draft";
+          if (assignmentData.timeLimit && !handedIn) {
+            const startKey = `assignment_start_${id}_${user.uid}`;
+            const limitKey = `assignment_limit_${id}_${user.uid}`;
+            const startedAt = Number(localStorage.getItem(startKey));
+            const startedLimit = localStorage.getItem(limitKey);
+            // The limit the clock was started under. A start saved before this was recorded counts
+            // only when nothing was saved yet (as before); a draft needs the same limit, so a limit
+            // the teacher added or changed later never hands work in the moment it opens.
+            const sameLimit =
+              startedLimit === null
+                ? submissionsSnap.empty
+                : Number(startedLimit) === Number(assignmentData.timeLimit);
+            const resumed = resumeTimer(
+              assignmentData.timeLimit,
+              startedAt,
+              Date.now(),
+              Boolean(assignmentData.requireWorkSubmission),
+            );
+            // A start from before the limit was recorded, already out of time: the page used to
+            // show 0:00 and let the student carry on, and that start may predate the time limit
+            // itself. It gets a fresh clock below rather than handing in blank work on opening.
+            const staleStart = startedLimit === null && resumed.timeLeft <= 0;
+            if (Number.isFinite(startedAt) && startedAt > 0 && sameLimit && !staleStart) {
+              if (resumed.timeLeft <= 0) timeRanOutAwayRef.current = true;
+              setTimeLeft(resumed.timeLeft);
+              setInGracePeriod(resumed.inGracePeriod);
               setHasStarted(true);
+              setTimerActive(true);
+            } else if (startedAt > 0) {
+              // Started under another limit: the clock starts over under the current one.
+              localStorage.setItem(startKey, Date.now().toString());
+              localStorage.setItem(limitKey, String(assignmentData.timeLimit));
+              setTimeLeft(Math.round(assignmentData.timeLimit * 60));
+              setInGracePeriod(false);
+              setHasStarted(true);
+              setTimerActive(true);
             }
           }
         }
@@ -454,22 +476,58 @@ function AssignmentDetailContent() {
     : [];
   const unitGuides = useUnitGuides(assignment?.curriculumId, taggedUnits);
 
+  // A question's lesson opens in a dialog over the assignment, so reading it never leaves the page
+  // (answers stay put, and a watched assignment does not count it as leaving). The lessons load the
+  // first time one is opened; Previous / Next step through this assignment's topics.
+  const [lesson, setLesson] = useState<LessonTarget | null>(null);
+  const [lessonsWanted, setLessonsWanted] = useState(false);
+  const lessonTopics = [
+    ...new Set(
+      (assignment?.questions ?? [])
+        .map((q) => q.apTopic)
+        .filter(
+          (t): t is string =>
+            typeof t === "string" && !!topicGuideHref(assignment?.curriculumId, t),
+        ),
+    ),
+  ];
+  const lessons = useLessons(assignment?.curriculumId, lessonsWanted ? lessonTopics : []);
+  const lessonApCourse = assignment?.curriculumId
+    ? getCurriculum(assignment.curriculumId)?.apCourse
+    : undefined;
+  const openLesson = (topic: string | undefined, anchor?: string) => {
+    if (!topic) return;
+    setLessonsWanted(true);
+    setLesson({ topic, ...(anchor ? { anchor } : {}) });
+  };
+
+  const timeLeftRef = useRef<number | null>(null);
+  useEffect(() => {
+    timeLeftRef.current = timeLeft;
+  }, [timeLeft]);
+
   // Timer: one interval for as long as the timer is active (H-002). Expiry is handled in the next effect.
   useEffect(() => {
     if (!timerActive) return;
 
+    // Counted from the clock, so a sleeping laptop or a slowed background tab can't stretch it.
+    const endsAt = Date.now() + Math.max(0, timeLeftRef.current ?? 0) * 1000;
     const interval = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev === null || prev <= 0) return 0;
-        return prev - 1;
-      });
+      setTimeLeft(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)));
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [timerActive]);
+  }, [timerActive, inGracePeriod]);
 
   // Latest handleSubmit (kept current by an effect after its definition), so expiry never submits a stale closure.
   const handleSubmitRef = useRef<() => Promise<void>>(async () => {});
+  /** Set when the timer hands the work in: a required upload no longer blocks it. */
+  const timeUpRef = useRef(false);
+  const [timeUp, setTimeUp] = useState(false);
+  /** Set when the time had already run out when the page opened (closed tab, saved draft). */
+  const timeRanOutAwayRef = useRef(false);
+  /** One hand-in at a time: the timer can fire while a manual submit is still uploading. */
+  const submittingRef = useRef(false);
 
   const hasGraceOption = Boolean(assignment?.requireWorkSubmission && assignment?.timeLimit);
   useEffect(() => {
@@ -481,17 +539,23 @@ function AssignmentDetailContent() {
       setTimeLeft(GRACE_PERIOD_SECONDS);
     } else if (action === "submit") {
       setTimerActive(false);
-      handleSubmitRef.current(); // Auto-submit
+      // Time is up: hand in what there is, uploaded work or not. After this render, so the latest
+      // handleSubmit (with the answers just loaded) is the one that runs.
+      timeUpRef.current = true;
+      setTimeUp(true);
+      window.setTimeout(() => handleSubmitRef.current(), 0);
     }
   }, [timerActive, timeLeft, inGracePeriod, hasGraceOption]);
 
   const handleStartAssignment = () => {
     if (!assignment || !user) return;
 
-    const now = Date.now();
-    localStorage.setItem(`assignment_start_${assignment.id}_${user.uid}`, now.toString());
-
     if (assignment.timeLimit) {
+      localStorage.setItem(`assignment_start_${assignment.id}_${user.uid}`, Date.now().toString());
+      localStorage.setItem(
+        `assignment_limit_${assignment.id}_${user.uid}`,
+        String(assignment.timeLimit),
+      );
       setTimeLeft(assignment.timeLimit * 60);
       setTimerActive(true);
     }
@@ -669,16 +733,18 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
+  const answeredCount = (assignment?.questions ?? []).filter((q) =>
+    (answers[q.id] ?? "").trim(),
+  ).length;
   const calculateProgress = () => {
-    if (!assignment) return 0;
-    const answeredCount = Object.keys(answers).length;
+    if (!assignment?.questions.length) return 0;
     return Math.round((answeredCount / assignment.questions.length) * 100);
   };
 
   const handleSaveDraft = async () => {
     if (!assignment || !user) return false;
     ignoreNextBlurRef.current = true;
-    setSubmitting(true);
+    setSavingDraft(true);
     try {
       // Fetch student name from profile or students collection
       let studentName = profile?.displayName || user.displayName || "";
@@ -726,7 +792,7 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
       toast.error("Failed to save draft.");
       return false;
     } finally {
-      setSubmitting(false);
+      setSavingDraft(false);
     }
   };
 
@@ -747,13 +813,14 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
   const handleSubmit = async () => {
     console.log("handleSubmit called");
     setSubmitError(null);
-    if (!assignment || !user) return;
+    if (!assignment || !user || submittingRef.current) return;
     ignoreNextBlurRef.current = true;
     // Validate work submission
-    if (assignment.requireWorkSubmission && uploadedFiles.length === 0) {
+    if (assignment.requireWorkSubmission && uploadedFiles.length === 0 && !timeUpRef.current) {
       toast.error("Please upload your work (PDF or images) before submitting.");
       return;
     }
+    submittingRef.current = true;
     setSubmitting(true);
     setUploadProgress({}); // Reset progress
 
@@ -830,16 +897,22 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
       });
       if (!response.ok) throw new Error((await response.json()).error || "Submission failed");
 
-      const saved = await response.json().catch(() => ({}));
       setSubmitted(true);
       if (user) celebrateFirst("submissions", user.uid, `first-hand-in:${user.uid}`);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-      // Stay here: the dialog confirms the hand-in and shows the score when grading lands.
-      if (typeof saved.id === "string") setSubmittedId(saved.id);
-      else router.push("/student/grades");
+      // Done: say so and go back to the list. Grading takes a minute; the grade shows on Grades.
+      toast.success(timeRanOutAwayRef.current ? "Time ran out, so it was handed in" : "Handed in", {
+        description: timeRanOutAwayRef.current
+          ? "The timer kept running while you were away. Your saved answers were handed in."
+          : assignment.gradingType === "manual"
+            ? "Your teacher grades this one. The grade shows under Grades when it's ready."
+            : "Multiple choice and numeric answers are checked automatically; written answers go to your teacher. Your grade shows under Grades.",
+      });
+      router.push("/student/assignments");
     } catch (error) {
       console.error("Error submitting:", error);
       setSubmitError(error instanceof Error ? error.message : String(error));
+      submittingRef.current = false;
     } finally {
       setSubmitting(false);
     }
@@ -910,12 +983,17 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
                   to copy or paste may be logged. Right-click is disabled.
                 </li>
               )}
-              {!assignment.lockdownMode && (
-                <li>
-                  You don’t have to finish in one go. Save Draft keeps your answers so you can come
-                  back.
-                </li>
-              )}
+              {!assignment.lockdownMode &&
+                (assignment.timeLimit ? (
+                  <li>
+                    Save Draft keeps your answers, but the timer keeps running while you’re away.
+                  </li>
+                ) : (
+                  <li>
+                    You don’t have to finish in one go. Save Draft keeps your answers so you can
+                    come back.
+                  </li>
+                ))}
               {aiOn && (
                 <li>
                   {assignment.allowAIHelp
@@ -1009,13 +1087,6 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
         </DialogContent>
       </Dialog>
 
-      <SubmittedDialog
-        submissionId={submittedId}
-        assignmentId={assignment.id}
-        title={assignment.title}
-        teacherGraded={assignment.gradingType === "manual"}
-      />
-
       <Dialog open={confirmBlank} onOpenChange={setConfirmBlank}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -1052,7 +1123,7 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
             <Button variant="ghost" onClick={() => router.push("/student/assignments")}>
               Leave without saving
             </Button>
-            <Button onClick={handleSaveAndLeave} disabled={submitting}>
+            <Button onClick={handleSaveAndLeave} disabled={savingDraft || submitting}>
               <ClickIcon icon={AnimatedSave} className="mr-2 h-4 w-4" />
               Save draft & leave
             </Button>
@@ -1067,67 +1138,68 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
           defaultSize={aiHelperOpen && !isMobile ? 68 : 100}
           className="h-full flex flex-col min-w-0"
         >
-          <div className="flex-1 overflow-y-auto relative scroll-smooth">
-            <div className="mx-auto max-w-4xl space-y-5 px-4 pb-16 sm:px-6">
-              <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background py-3">
-                <div className="flex items-center gap-3">
+          <div className="relative flex-1 overflow-y-auto scroll-smooth">
+            <div className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+              <div className="mx-auto grid max-w-3xl grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 px-4 py-2.5 sm:px-6">
+                <div className="flex items-center gap-2">
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={handleBackClick}
-                    className="px-2 text-sm text-muted-foreground hover:text-foreground"
+                    className="-ml-2 shrink-0 px-2 text-muted-foreground hover:text-foreground"
                   >
-                    <ClickIcon icon={AnimatedArrowLeft} className="h-4 w-4 mr-2" />
-                    Back
+                    <ClickIcon icon={AnimatedArrowLeft} className="h-4 w-4" />
+                    <span className="hidden sm:inline">Back</span>
                   </Button>
                   {assignment.lockdownMode && hasStarted && !submitted && (
-                    <div className="flex items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive">
+                    <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive">
                       <Lock className="h-3 w-3" />
                       Locked
                     </div>
                   )}
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="hidden flex-col items-end lg:flex">
-                    <span className="text-xs text-muted-foreground">Progress</span>
-                    <div className="w-24 h-1.5 bg-secondary rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-primary transition-all duration-500"
-                        style={{ width: `${calculateProgress()}%` }}
-                      />
-                    </div>
-                  </div>
-
+                <QuestionNav
+                  items={assignment.questions.map((q, i) => {
+                    const graded = isGraded
+                      ? existingSubmission?.answers?.find((a) => a.questionId === q.id)
+                      : undefined;
+                    return {
+                      id: q.id,
+                      number: i + 1,
+                      answered: !!(answers[q.id] ?? "").trim(),
+                      result: graded
+                        ? (graded.score ?? 0) >= (q.points || 10)
+                          ? "right"
+                          : (graded.score ?? 0) > 0
+                            ? "partial"
+                            : "wrong"
+                        : null,
+                    };
+                  })}
+                />
+                <div className="flex items-center justify-end gap-1.5">
                   {timeLeft !== null && !submitted && (
-                    <div className="flex flex-col items-end gap-1">
-                      {inGracePeriod && (
-                        <span className="text-xs font-semibold text-amber-700 dark:text-amber-400">
-                          GRACE PERIOD
-                        </span>
-                      )}
-                      <div
-                        className={`flex items-center gap-2 px-3 py-1.5 rounded-md font-mono font-bold text-sm ${inGracePeriod ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : timeLeft < 60 ? "bg-destructive/10 text-destructive" : "bg-secondary"}`}
-                      >
-                        <Clock className="h-3.5 w-3.5" />
-                        {formatTime(timeLeft)}
-                      </div>
+                    <div
+                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 font-mono text-sm font-semibold tabular-nums ${inGracePeriod ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : timeLeft < 60 ? "bg-destructive/10 text-destructive" : "bg-secondary"}`}
+                      title={inGracePeriod ? "Grace period: upload your work" : "Time left"}
+                    >
+                      <Clock className="h-3.5 w-3.5" aria-hidden />
+                      {inGracePeriod && <span className="font-sans text-xs">Grace</span>}
+                      {formatTime(timeLeft)}
                     </div>
                   )}
-
                   {assignment?.allowCalculator && !submitted && (
                     <Button
-                      variant={calculatorOpen ? "secondary" : "outline"}
+                      variant={calculatorOpen ? "secondary" : "ghost"}
                       size="sm"
                       onClick={() => setCalculatorOpen(!calculatorOpen)}
                       aria-label="Calculator"
                       aria-pressed={calculatorOpen}
                     >
                       <ClickIcon icon={AnimatedCalculator} className="h-4 w-4" />
-                      <span className="hidden sm:inline">Calculator</span>
+                      <span className="hidden md:inline">Calculator</span>
                     </Button>
                   )}
-
                   {aiOn && assignment?.allowAIHelp && !submitted && (
                     <Button
                       variant={aiHelperOpen ? "secondary" : "ghost"}
@@ -1136,74 +1208,74 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
                       aria-label="Raise hand"
                       aria-pressed={aiHelperOpen}
                     >
-                      <ClickIcon icon={AnimatedHand} className={`h-4 w-4`} />
-                      <span className="hidden sm:inline">Raise hand</span>
+                      <ClickIcon icon={AnimatedHand} className="h-4 w-4" />
+                      <span className="hidden md:inline">Raise hand</span>
                     </Button>
                   )}
                 </div>
               </div>
+            </div>
 
-              <section className="border-b border-border pb-4">
+            <div className="mx-auto max-w-3xl space-y-6 px-4 pb-8 pt-6 sm:px-6 sm:pt-8">
+              <header className="space-y-3">
                 <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 space-y-2">
                     <h1 className="break-words text-2xl font-semibold tracking-tight">
                       {assignment.title}
                     </h1>
-                    <CardDescription className="mt-2 max-w-2xl leading-relaxed">
-                      {assignment.description}
-                    </CardDescription>
+                    {assignment.description && (
+                      <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                        {assignment.description}
+                      </p>
+                    )}
                   </div>
                   {submitted && (
-                    <div className="flex shrink-0 flex-col items-end gap-2">
-                      <Badge variant="secondary">
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      {existingSubmission?.graded && existingSubmission?.score !== undefined && (
+                        <div className="text-3xl font-semibold tabular-nums tracking-tight">
+                          {existingSubmission.score}%
+                        </div>
+                      )}
+                      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                         {existingSubmission?.graded ? (
                           <>
-                            <CheckCircle className="h-3 w-3 mr-1" />
+                            <CheckCircle className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
                             Graded
                           </>
                         ) : (
                           <>
-                            <Clock className="h-3 w-3 mr-1" />
-                            Submitted
+                            <Clock className="h-3.5 w-3.5" aria-hidden />
+                            Submitted, waiting for a grade
                           </>
                         )}
-                      </Badge>
-                      {existingSubmission?.graded && existingSubmission?.score !== undefined && (
-                        <div className="text-2xl font-black tracking-tighter text-card-foreground">
-                          {existingSubmission.score}%
-                        </div>
-                      )}
+                      </span>
                     </div>
                   )}
                 </div>
-                <div className="mt-5 flex flex-wrap gap-2 text-xs text-muted-foreground">
-                  {assignment.dueDate && (
-                    <Badge variant="outline" className="bg-muted/50">
-                      <Clock className="mr-1.5 h-3.5 w-3.5" />
-                      Due {new Date(assignment.dueDate).toLocaleDateString()}
-                    </Badge>
-                  )}
-                  <Badge variant="outline" className="bg-muted/50">
-                    <FileText className="mr-1.5 h-3.5 w-3.5" />
-                    {assignment.questions.length}{" "}
-                    {assignment.questions.length === 1 ? "question" : "questions"}
-                  </Badge>
-                  <Badge variant="outline" className="bg-muted/50">
-                    {totalPoints} points total
-                  </Badge>
-                  {assignment.timeLimit && (
-                    <Badge variant="outline" className="bg-muted/50">
-                      {assignment.timeLimit} minute limit
-                    </Badge>
-                  )}
-                </div>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  {[
+                    assignment.dueDate &&
+                      `Due ${new Date(assignment.dueDate).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}`,
+                    `${assignment.questions.length} ${assignment.questions.length === 1 ? "question" : "questions"}`,
+                    `${totalPoints} points`,
+                    assignment.timeLimit && `${assignment.timeLimit} minute limit`,
+                  ]
+                    .filter(Boolean)
+                    .map((part, i) => (
+                      <span key={i} className="flex items-center gap-2">
+                        {i > 0 && <span aria-hidden>·</span>}
+                        {part}
+                      </span>
+                    ))}
+                </p>
                 {solutionsNotice(solutions) && (
-                  <p className="mt-3 text-xs text-muted-foreground">{solutionsNotice(solutions)}</p>
+                  <p className="text-xs text-muted-foreground">{solutionsNotice(solutions)}</p>
                 )}
-              </section>
+              </header>
 
-              <div className="space-y-4">
+              <ol className="space-y-4">
                 {assignment.questions.map((question, index) => {
+                  const points = question.points || 10;
                   const gradedAnswer = isGraded
                     ? existingSubmission?.answers?.find((a) => a.questionId === question.id)
                     : undefined;
@@ -1222,291 +1294,277 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
                         unitGuides.get(guideUnitOf(question.apTopic) ?? -1),
                       )
                     : null;
+                  const solution = solutions?.solutions[question.id];
+                  const keyAnswer = solution?.answer ?? question.correctAnswer;
+                  const verdict = gradedAnswer
+                    ? { correct: (gradedAnswer.score ?? 0) >= points }
+                    : null;
+                  const setAnswer = (value: string) =>
+                    setAnswers((prev) => ({ ...prev, [question.id]: value }));
+                  const isChoice =
+                    (question.type === "multiple-choice" && !!question.options?.length) ||
+                    question.type === "true-false";
                   return (
-                    <Card
+                    <li
                       key={question.id}
-                      className="overflow-hidden gap-0 border-border py-0 shadow-none"
+                      id={`question-${question.id}`}
+                      className="scroll-mt-20 rounded-2xl border border-border bg-card"
+                      onFocusCapture={() => setFocusedQuestionIndex(index)}
                     >
-                      <CardHeader className="bg-muted/20 border-b px-4 pt-3 [.border-b]:pb-3 sm:px-6">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <h2 className="text-sm font-semibold">Question {index + 1}</h2>
-                            {existingSubmission?.graded && (
-                              <Badge variant="secondary" className="text-[10px] font-bold">
-                                {existingSubmission.answers?.find(
-                                  (a) => a.questionId === question.id,
-                                )?.score ?? 0}{" "}
-                                / {question.points ?? 10} PTS
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {assignment.allowCalculator && !submitted && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={openGraph}
-                                className="h-7 gap-1.5 px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
-                                aria-label={`Graph for Question ${index + 1}`}
-                                title="Open the graphing calculator"
-                              >
-                                <ClickIcon icon={AnimatedChartLine} className="size-3.5" />
-                                Graph
-                              </Button>
-                            )}
-                            {guideHref && (
-                              <GuideLink href={guideHref} newTab={!submitted}>
-                                Lesson
-                              </GuideLink>
-                            )}
-                            <Badge variant="outline">{question.points || 10} pts</Badge>
-                          </div>
-                        </div>
-                      </CardHeader>
-                      <CardContent className="space-y-4 p-4 sm:p-6">
-                        <MarkdownRenderer className="prose prose-sm dark:prose-invert max-w-none text-foreground leading-relaxed">
-                          {question.text}
-                        </MarkdownRenderer>
-
-                        <div className="pt-2">
-                          {question.type === "multiple-choice" && question.options ? (
-                            <RadioGroup
-                              value={answers[question.id] || ""}
-                              onValueChange={(value) =>
-                                setAnswers({ ...answers, [question.id]: value })
-                              }
-                              disabled={submitted}
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
+                        <h2 className="flex items-center gap-2 text-sm font-medium">
+                          <span className="grid size-6 place-items-center rounded-full bg-muted text-xs tabular-nums">
+                            {index + 1}
+                          </span>
+                          <span className="sr-only">Question {index + 1}</span>
+                          <span className="text-xs font-normal text-muted-foreground">
+                            {gradedAnswer
+                              ? `${gradedAnswer.score ?? 0} / ${points} points`
+                              : `${points} points`}
+                          </span>
+                        </h2>
+                        <div className="flex items-center gap-1">
+                          {assignment.allowCalculator && !submitted && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={openGraph}
+                              className="h-7 gap-1.5 px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
+                              aria-label={`Graph for Question ${index + 1}`}
+                              title="Open the graphing calculator"
                             >
-                              {question.options.map((option, optionIndex) => (
-                                <div key={optionIndex} className="flex items-center space-x-2">
-                                  <RadioGroupItem
-                                    value={option}
-                                    id={`${question.id}-${optionIndex}`}
-                                  />
-                                  <Label htmlFor={`${question.id}-${optionIndex}`}>{option}</Label>
-                                </div>
-                              ))}
-                            </RadioGroup>
-                          ) : question.type === "true-false" ? (
-                            <RadioGroup
-                              value={answers[question.id] || ""}
-                              onValueChange={(value) =>
-                                setAnswers({ ...answers, [question.id]: value })
-                              }
-                              disabled={submitted}
+                              <ClickIcon icon={AnimatedChartLine} className="size-3.5" />
+                              Graph
+                            </Button>
+                          )}
+                          {guideHref && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openLesson(question.apTopic)}
+                              className="h-7 gap-1.5 px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
+                              aria-label={`Lesson for Question ${index + 1}`}
+                              title="Read the lesson on this topic"
                             >
-                              <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="True" id={`${question.id}-true`} />
-                                <Label htmlFor={`${question.id}-true`}>True</Label>
-                              </div>
-                              <div className="flex items-center space-x-2">
-                                <RadioGroupItem value="False" id={`${question.id}-false`} />
-                                <Label htmlFor={`${question.id}-false`}>False</Label>
-                              </div>
-                            </RadioGroup>
-                          ) : question.type === "numeric" ? (
-                            <MathInputField
-                              value={answers[question.id] || ""}
-                              onChange={(value) => setAnswers({ ...answers, [question.id]: value })}
-                              placeholder="Your answer with its unit, like 12.5 m/s"
-                              ariaLabel={`Answer to question ${index + 1}`}
-                              disabled={submitted}
-                              rows={1}
-                            />
-                          ) : question.type === "short-answer" ? (
-                            <MathInputField
-                              value={answers[question.id] || ""}
-                              onChange={(value) => setAnswers({ ...answers, [question.id]: value })}
-                              placeholder="Type your answer here…"
-                              ariaLabel={`Answer to question ${index + 1}`}
-                              disabled={submitted}
-                              rows={2}
-                            />
-                          ) : (
-                            <MathInputField
-                              value={answers[question.id] || ""}
-                              onChange={(value) => setAnswers({ ...answers, [question.id]: value })}
-                              placeholder="Type your answer here…"
-                              ariaLabel={`Answer to question ${index + 1}`}
-                              disabled={submitted}
-                              rows={4}
-                            />
+                              <ClickIcon icon={AnimatedBookOpen} className="size-3.5" />
+                              Lesson
+                            </Button>
                           )}
                         </div>
+                      </div>
+                      <div className="space-y-5 px-4 pb-5 pt-3 sm:px-6 sm:pb-6">
+                        <QuestionStem>{question.text}</QuestionStem>
 
-                        {existingSubmission?.graded && (
-                          <div className="mt-8 pt-6 border-t space-y-4">
-                            {existingSubmission.answers?.find((a) => a.questionId === question.id)
-                              ?.feedback && (
-                              <div className="bg-muted/30 rounded-xl p-5 border">
-                                <div className="flex items-center gap-2 mb-2">
-                                  <MessagesSquare className="h-4 w-4 text-primary" />
-                                  <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
-                                    Feedback
-                                  </span>
-                                </div>
-                                <div className="text-sm leading-relaxed text-foreground italic">
-                                  &quot;
-                                  {
-                                    existingSubmission.answers?.find(
-                                      (a) => a.questionId === question.id,
-                                    )?.feedback
-                                  }
-                                  &quot;
-                                </div>
-                              </div>
-                            )}
-
-                            {mistakeHref && (
-                              <GuideLink href={mistakeHref}>Why this is a common mistake</GuideLink>
-                            )}
-
-                            <SolutionBlock
-                              correctAnswer={question.correctAnswer}
-                              score={gradedAnswer?.score}
-                              points={question.points || 10}
-                              solution={solutions?.solutions[question.id]}
-                              pending={solutionsNotice(solutions)}
+                        {isChoice ? (
+                          <ChoiceList
+                            name={`q-${question.id}`}
+                            label={`Choices for question ${index + 1}`}
+                            options={
+                              question.type === "true-false"
+                                ? ["True", "False"]
+                                : (question.options ?? [])
+                            }
+                            value={answers[question.id] || ""}
+                            onChange={setAnswer}
+                            disabled={submitted}
+                            graded={verdict}
+                            keyAnswer={keyAnswer}
+                          />
+                        ) : (
+                          <div className="space-y-1.5">
+                            <MathInputField
+                              value={answers[question.id] || ""}
+                              onChange={setAnswer}
+                              placeholder={
+                                question.type === "numeric"
+                                  ? "Your answer with its unit, like 12.5 m/s"
+                                  : "Type your answer here…"
+                              }
+                              ariaLabel={`Answer to question ${index + 1}`}
+                              disabled={submitted}
+                              rows={
+                                question.type === "numeric"
+                                  ? 1
+                                  : question.type === "short-answer"
+                                    ? 2
+                                    : 4
+                              }
+                              defaultPreviewOpen={question.type === "text"}
                             />
                           </div>
                         )}
-                      </CardContent>
-                    </Card>
+
+                        {gradedAnswer && (
+                          <FeedbackCards
+                            score={gradedAnswer.score}
+                            points={points}
+                            answer={String(gradedAnswer.answer ?? answers[question.id] ?? "")}
+                            note={gradedAnswer.feedback}
+                            misconceptions={gradedAnswer.misconceptions}
+                            keyAnswer={keyAnswer}
+                            keyShownAbove={isChoice && !!keyAnswer}
+                            solution={solution}
+                            pending={solutionsNotice(solutions)}
+                            mistakeHref={mistakeHref}
+                            lessonHref={topicGuideHref(assignment.curriculumId, question.apTopic)}
+                            onOpenLesson={(anchor) => openLesson(question.apTopic, anchor)}
+                          />
+                        )}
+                      </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ol>
 
               {!submitted && assignment.requireWorkSubmission && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                      <Upload className="h-5 w-5" />
-                      Upload Your Work{" "}
-                      {assignment.requireWorkSubmission && <span className="text-red-500">*</span>}
-                    </CardTitle>
-                    <CardDescription>
+                <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-6">
+                  <div className="space-y-1">
+                    <h2 className="flex items-center gap-2 text-sm font-medium">
+                      <Upload className="h-4 w-4" aria-hidden />
+                      Upload your work <span className="text-destructive">*</span>
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
                       {inGracePeriod
                         ? "Time's up! You have 5 minutes to upload your work before automatic submission."
                         : "Upload PDFs or images of your work. Required to submit this assignment."}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="flex items-center gap-4">
-                      <input
-                        type="file"
-                        id="workFiles"
-                        accept="application/pdf,image/*"
-                        multiple
-                        onChange={handleFileChange}
-                        className="hidden"
-                        disabled={submitted}
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          lastUploadClickTime.current = Date.now();
-                          document.getElementById("workFiles")?.click();
-                        }}
-                        disabled={submitted}
-                      >
-                        <ClickIcon icon={AnimatedUpload} className="h-4 w-4 mr-2" />
-                        Choose Files
-                      </Button>
-                      <span className="text-sm text-muted-foreground">
-                        PDF or Images (Max 10MB each, images will be compressed)
-                      </span>
-                    </div>
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <input
+                      type="file"
+                      id="workFiles"
+                      accept="application/pdf,image/*"
+                      multiple
+                      onChange={handleFileChange}
+                      className="hidden"
+                      disabled={submitted}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        lastUploadClickTime.current = Date.now();
+                        document.getElementById("workFiles")?.click();
+                      }}
+                      disabled={submitted}
+                    >
+                      <ClickIcon icon={AnimatedUpload} className="h-4 w-4 mr-2" />
+                      Choose files
+                    </Button>
+                    <span className="text-xs text-muted-foreground">
+                      PDF or images, up to 10 MB each
+                    </span>
+                  </div>
 
-                    {uploadedFiles.length > 0 && (
-                      <div className="space-y-2">
-                        <Label>Uploaded Files ({uploadedFiles.length})</Label>
-                        <div className="space-y-2">
-                          {uploadedFiles.map((file, index) => (
-                            <div
-                              key={index}
-                              className="flex items-center justify-between p-2 bg-secondary rounded-md"
-                            >
-                              <div className="flex items-center gap-2 flex-1">
-                                {file.type === "application/pdf" ? (
-                                  <FileText className="h-4 w-4" />
-                                ) : (
-                                  <ImageIcon className="h-4 w-4" />
-                                )}
-                                <div className="flex-1 min-w-0">
-                                  <span className="text-sm truncate block">{file.name}</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    ({(file.size / 1024).toFixed(1)} KB)
+                  {uploadedFiles.length > 0 && (
+                    <ul className="space-y-2">
+                      {uploadedFiles.map((file, index) => (
+                        <li
+                          key={index}
+                          className="flex items-center justify-between gap-2 rounded-lg bg-secondary p-2"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-2">
+                            {file.type === "application/pdf" ? (
+                              <FileText className="h-4 w-4 shrink-0" />
+                            ) : (
+                              <ImageIcon className="h-4 w-4 shrink-0" />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <span className="block truncate text-sm">{file.name}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {(file.size / 1024).toFixed(1)} KB
+                              </span>
+                              {submitting && uploadProgress[index] !== undefined && (
+                                <div className="mt-1">
+                                  <div className="h-1.5 w-full rounded-full bg-muted">
+                                    <div
+                                      className="h-1.5 rounded-full bg-primary transition-all duration-300"
+                                      style={{ width: `${uploadProgress[index]}%` }}
+                                    />
+                                  </div>
+                                  <span className="mt-1 text-xs text-muted-foreground">
+                                    {uploadProgress[index] < 100 ? "Uploading..." : "Complete"}
                                   </span>
-                                  {submitting && uploadProgress[index] !== undefined && (
-                                    <div className="mt-1">
-                                      <div className="w-full bg-muted rounded-full h-1.5">
-                                        <div
-                                          className="bg-primary h-1.5 rounded-full transition-all duration-300"
-                                          style={{ width: `${uploadProgress[index]}%` }}
-                                        ></div>
-                                      </div>
-                                      <span className="text-xs text-muted-foreground mt-1">
-                                        {uploadProgress[index] < 100 ? "Uploading..." : "Complete"}
-                                      </span>
-                                    </div>
-                                  )}
                                 </div>
-                              </div>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => removeFile(index)}
-                                disabled={submitted || submitting}
-                              >
-                                <ClickIcon icon={AnimatedX} className="h-4 w-4" />
-                              </Button>
+                              )}
                             </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeFile(index)}
+                            disabled={submitted || submitting}
+                            aria-label={`Remove ${file.name}`}
+                          >
+                            <ClickIcon icon={AnimatedX} className="h-4 w-4" />
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
               )}
+            </div>
 
-              {!submitted && (
-                <div className="flex flex-wrap justify-end gap-2">
+            {!submitted && (
+              <div className="sticky bottom-0 z-20 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+                <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
                   {submitError && (
-                    <div className="border border-destructive/30 bg-destructive/10 text-destructive rounded p-2 text-sm text-center w-full">
+                    <div
+                      role="alert"
+                      className="w-full rounded-md border border-destructive/30 bg-destructive/10 p-2 text-center text-sm text-destructive"
+                    >
                       Submission failed: {submitError}
                     </div>
                   )}
-                  {!assignment.lockdownMode && (
-                    <Button
-                      onClick={handleSaveDraft}
-                      disabled={submitting}
-                      variant="outline"
-                      className="w-full sm:w-auto"
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <div
+                      className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-secondary"
+                      aria-hidden
                     >
-                      Save Draft
-                    </Button>
-                  )}
-                  <StatefulButton
-                    onClick={() => (blankCount > 0 ? setConfirmBlank(true) : handleSubmit())}
-                    disabled={
-                      submitting || (assignment.requireWorkSubmission && uploadedFiles.length === 0)
-                    }
-                    className="w-full sm:w-auto"
-                    state={busyState(submitting)}
-                    loadingText={
-                      Object.keys(uploadProgress).length > 0
-                        ? `Uploading… (${Math.round(Object.values(uploadProgress).reduce((a, b) => a + b, 0) / Object.keys(uploadProgress).length)}%)`
-                        : "Submitting…"
-                    }
-                    icon={<ClickIcon icon={AnimatedSend} className="size-4" />}
-                  >
-                    Submit Assignment
-                  </StatefulButton>
+                      <div
+                        className="h-full rounded-full bg-primary transition-all duration-500"
+                        style={{ width: `${calculateProgress()}%` }}
+                      />
+                    </div>
+                    <span className="truncate text-sm tabular-nums text-muted-foreground">
+                      {answeredCount} of {assignment.questions.length} answered
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {!assignment.lockdownMode && (
+                      <StatefulButton
+                        onClick={handleSaveDraft}
+                        disabled={savingDraft || submitting}
+                        variant="ghost"
+                        state={busyState(savingDraft)}
+                        loadingText="Saving…"
+                      >
+                        Save draft
+                      </StatefulButton>
+                    )}
+                    <StatefulButton
+                      onClick={() => (blankCount > 0 ? setConfirmBlank(true) : handleSubmit())}
+                      disabled={
+                        submitting ||
+                        savingDraft ||
+                        (assignment.requireWorkSubmission && uploadedFiles.length === 0 && !timeUp)
+                      }
+                      state={busyState(submitting)}
+                      loadingText={
+                        Object.keys(uploadProgress).length > 0
+                          ? `Uploading… (${Math.round(Object.values(uploadProgress).reduce((a, b) => a + b, 0) / Object.keys(uploadProgress).length)}%)`
+                          : "Submitting…"
+                      }
+                      icon={<ClickIcon icon={AnimatedSend} className="size-4" />}
+                    >
+                      Submit
+                    </StatefulButton>
+                  </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </ResizablePanel>
 
@@ -1555,6 +1613,17 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
           </>
         )}
       </AnimatePresence>
+
+      {lessonApCourse && (
+        <LessonDialog
+          course={lessonApCourse}
+          guide={lessons.guide}
+          topics={lessonTopics}
+          target={lesson}
+          onTarget={setLesson}
+          failed={lessons.failed}
+        />
+      )}
 
       {/* Scientific Calculator Floating Widget */}
       {assignment?.allowCalculator && (

@@ -2,7 +2,7 @@
 
 // Links from an assignment to the course guides: each question's topic ("Study guide") and, once
 // the work is graded, the guide's entry for a misconception the grader tagged on an answer.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { BookOpenIcon as AnimatedBookOpen } from "@animateicons/react/lucide/book-open-icon";
@@ -92,5 +92,19 @@ export function GuideLink({
       <ClickIcon icon={AnimatedBookOpen} className="size-3.5" aria-hidden />
       {children}
     </Link>
+  );
+}
+
+/** The same look as GuideLink, for a lesson that opens in the lesson dialog instead of a new page. */
+export function LessonButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-1.5 text-xs font-medium text-primary underline-offset-4 hover:underline"
+    >
+      <ClickIcon icon={AnimatedBookOpen} className="size-3.5" aria-hidden />
+      {children}
+    </button>
   );
 }
