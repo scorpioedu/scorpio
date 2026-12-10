@@ -40,6 +40,18 @@ export async function POST(req: NextRequest) {
       sameSite: "lax",
       path: "/",
     });
+    // Teachers can turn "Go straight to your portal" off; the proxy reads this to keep them on the
+    // home page. Students always skip it. The client re-posts whenever the profile changes, so the
+    // switch takes effect without signing out.
+    if (profile.role === "teacher" && profile.preferences?.autoRedirectPortal === false)
+      (await cookies()).set("scorpio_portal", "off", {
+        maxAge: expiresIn / 1000,
+        httpOnly: false,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+      });
+    else (await cookies()).delete("scorpio_portal");
     // The app posts here every time it opens (auth-context), so this is "last opened the app".
     // Hourly at most: the client re-posts whenever the profile document changes, and an
     // unconditional write here would make that a loop. Best effort; never blocks sign-in.
@@ -58,5 +70,6 @@ export async function POST(req: NextRequest) {
 export async function DELETE() {
   (await cookies()).delete("__session");
   (await cookies()).delete("scorpio_role");
+  (await cookies()).delete("scorpio_portal");
   return NextResponse.json({ status: "success" });
 }

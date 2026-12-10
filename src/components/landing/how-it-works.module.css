@@ -1,0 +1,79 @@
+/* The line along the top of the open step fills while it waits to move on. */
+.progress {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: var(--primary);
+}
+
+/* All panels share one grid cell; only the open one is visible, so the box keeps one height. */
+.panel {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.panel[data-open] {
+  visibility: visible;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .root[data-playing] .progress {
+    animation: fill 6.5s linear forwards;
+  }
+
+  /* Leaving: fade out in place, quickly, then hide. */
+  .panel {
+    transition:
+      opacity 180ms ease-out,
+      visibility 0s linear 180ms;
+  }
+
+  /* Fade only; the offset for its next entrance is set once it is invisible. */
+  .panel > div > * {
+    transition:
+      opacity 180ms ease-out,
+      transform 0s linear 180ms,
+      filter 0s linear 180ms;
+  }
+
+  .panel:not([data-open]) > div > * {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+
+  /* Arriving: a beat after the old one has gone, the text rises in, then the preview. */
+  .panel[data-open] {
+    transition:
+      opacity 0s linear 140ms,
+      visibility 0s linear 140ms;
+  }
+
+  .panel[data-open] > div > * {
+    transition:
+      opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 520ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .panel[data-open] > div > :nth-child(1) {
+    transition-delay: 140ms;
+  }
+
+  .panel[data-open] > div > :nth-child(2) {
+    transition-delay: 180ms;
+  }
+
+  .panel[data-open] > div > :nth-child(3) {
+    transition-delay: 230ms;
+  }
+}
+
+@keyframes fill {
+  to {
+    transform: scaleX(1);
+  }
+}

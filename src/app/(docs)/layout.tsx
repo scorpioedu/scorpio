@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { PageTransition } from "@/components/page-transition";
+import { motion, useReducedMotion } from "framer-motion";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { DocsSidebar } from "@/components/docs-sidebar";
 import { DocsLines } from "@/components/docs-lines";
 import { Logo } from "@/components/ui/logo";
@@ -13,8 +14,20 @@ import { MenuIcon as AnimatedMenu } from "@animateicons/react/lucide/menu-icon";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Button } from "@/components/ui/button";
 
+/*
+ * The docs pages (About, Research, Privacy and the rest): a top bar, the sidebar, and the page.
+ * Only the content box scrolls, so each new page is scrolled back to its top by hand, and it comes
+ * in with a short fade that clears a slight blur. Nothing moves for reduced motion.
+ */
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const reduced = useReducedMotion();
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [pathname]);
 
   return (
     <div className="relative flex h-dvh flex-col overflow-hidden bg-background">
@@ -39,21 +52,26 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
               className="w-72 overflow-y-auto p-0"
               aria-describedby={undefined}
             >
-              <div className="flex items-center gap-2.5 border-b border-border/60 p-5">
-                <Logo size={24} className="text-primary" />
-                <SheetTitle className="font-semibold">Scorpio Docs</SheetTitle>
+              <div className="flex h-14 items-center gap-2 border-b border-border/60 px-5">
+                <Logo size={18} aria-hidden="true" />
+                <SheetTitle className="font-inter text-base font-black tracking-tight">
+                  Scorpio
+                </SheetTitle>
+                <span className="font-mono text-xs lowercase text-muted-foreground">docs</span>
               </div>
-              <div className="p-5">
-                <DocsSidebar onNavigate={() => setMenuOpen(false)} />
+              <div className="px-3 py-6">
+                <DocsSidebar id="docs-sheet" onNavigate={() => setMenuOpen(false)} />
               </div>
             </SheetContent>
           </Sheet>
-          <Link href="/" className="flex items-center gap-2.5">
-            <Logo size={24} className="text-primary" />
-            <span className="font-semibold tracking-tight">Scorpio</span>
+          <Link
+            href="/"
+            className="flex items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
+            <Logo size={20} aria-hidden="true" />
+            <span className="font-inter text-[17px] font-black tracking-tight">Scorpio</span>
           </Link>
-          <span className="text-muted-foreground/40">/</span>
-          <span className="text-sm text-muted-foreground">Docs</span>
+          <span className="font-mono text-xs lowercase text-muted-foreground">docs</span>
         </div>
         <div className="flex items-center gap-1">
           <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
@@ -65,10 +83,10 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
         </div>
       </header>
 
-      <div className="relative z-10 min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="relative z-10 min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-6xl">
           {/* Desktop nav */}
-          <aside className="z-10 self-start sticky top-0 hidden h-[calc(100dvh-3.5rem)] w-64 shrink-0 overflow-y-auto py-10 pl-8 pr-4 md:block">
+          <aside className="sticky top-0 z-10 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 self-start overflow-y-auto py-12 pl-5 pr-4 md:block lg:pl-8">
             <DocsSidebar />
           </aside>
 
@@ -85,7 +103,15 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
                 "[&_[class*=rounded-3xl]]:!rounded-lg [&_[class*=rounded-2xl]]:!rounded-lg",
               ].join(" ")}
             >
-              <PageTransition>{children}</PageTransition>
+              <motion.div
+                key={pathname}
+                initial={reduced ? false : { opacity: 0, y: 6, filter: "blur(6px)" }}
+                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                className="relative w-full"
+              >
+                {children}
+              </motion.div>
             </main>
           </div>
         </div>

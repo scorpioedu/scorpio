@@ -1,7 +1,12 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRef } from "react";
+import { HomeScrollReveal } from "@/components/landing/home-interactions";
+import reveal from "@/components/landing/home-reveal.module.css";
+import { ColumnGuides } from "@/components/landing/line-art";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteHeader } from "@/components/landing/site-header";
 import {
@@ -14,34 +19,16 @@ import {
   statement,
 } from "@/components/landing/split-kit";
 
+/*
+ * Demos, in the home page's format: three sections. The tour video with its chapters, the two
+ * demos you can open without an account (each card is one link), and how Raise did in testing.
+ */
+
 const chapters = [
   { time: 0, label: "Tour", sub: "Classes, assignments, the student view" },
   { time: 75, label: "Hints, not answers", sub: "How Raise responds to a stuck student" },
   { time: 160, label: "Math input", sub: "Writing equations and units" },
   { time: 230, label: "Teacher workflow", sub: "Assigning, grading and reteaching" },
-];
-
-const screens = [
-  {
-    title: "Raise",
-    body: "Optional, and off unless a teacher turns it on: a student who asks gets a question or a hint back, not the final answer.",
-    src: "/ai-tutor.png",
-  },
-  {
-    title: "Problem sets",
-    body: "Pick a published set or write your own, then assign it to a class with a due date.",
-    src: "/demos/teacher-editor.png",
-  },
-  {
-    title: "Math input",
-    body: "Students write equations with units, and answers are checked symbolically.",
-    src: "/demos/math-builder.png",
-  },
-  {
-    title: "Class results",
-    body: "See who is stuck, on which step, and what to reteach tomorrow.",
-    src: "/dashboard.png",
-  },
 ];
 
 const stats = [
@@ -66,26 +53,31 @@ export default function DemosPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div id="demos-page" className={`${reveal.scope} relative isolate min-h-screen bg-background`}>
       <SiteHeader />
 
-      <main className="overflow-x-clip pt-14">
-        {/* ── Intro + video ─────────────────────────────────────────────── */}
-        <Section labelledBy="demos-heading">
-          <Split id="demos-heading" heading="Demos">
-            <p className={statement}>
-              See Scorpio in a real class
-              <span className="block text-muted-foreground">
-                Watch the tour, or open the sample classroom
-              </span>
-            </p>
-            <div className="mt-10 flex flex-wrap gap-3">
-              <PrimaryPill href="/demos/teacher">Open teacher demo</PrimaryPill>
-              <SecondaryPill href="/ai">Test Raise</SecondaryPill>
-            </div>
-          </Split>
+      <main className="relative isolate overflow-x-clip pt-14">
+        <ColumnGuides />
+        <HomeScrollReveal />
 
-          <figure className="mt-16 sm:mt-20">
+        {/* ── Tour ──────────────────────────────────────────────────────── */}
+        <Section labelledBy="demos-heading">
+          <div data-scroll-reveal className={reveal.stagger}>
+            <Split id="demos-heading" heading="Demos">
+              <p className={statement}>
+                See Scorpio in a real class
+                <span className="block text-muted-foreground">
+                  Watch the tour, or open the sample classroom
+                </span>
+              </p>
+              <div className="mt-10 flex flex-wrap gap-3">
+                <PrimaryPill href="/demos/teacher">Open teacher demo</PrimaryPill>
+                <SecondaryPill href="/ai">Test Raise</SecondaryPill>
+              </div>
+            </Split>
+          </div>
+
+          <figure data-scroll-reveal className="mt-20 sm:mt-28">
             <div className="overflow-hidden rounded-xl border border-border bg-black">
               <video
                 ref={videoRef}
@@ -100,20 +92,21 @@ export default function DemosPage() {
               </video>
             </div>
             <figcaption className="sr-only">Video chapters</figcaption>
-            <ol role="list" className="mt-2 grid list-none gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <ol
+              role="list"
+              className="mt-8 grid list-none gap-x-12 gap-y-6 border-t border-border/60 pt-8 sm:grid-cols-2 lg:grid-cols-4"
+            >
               {chapters.map((c) => (
                 <li key={c.label}>
                   <button
                     type="button"
                     onClick={() => seekTo(c.time)}
-                    className="group flex w-full flex-col rounded-xl border border-border px-4 py-3.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+                    className="group flex w-full cursor-pointer flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                   >
-                    <span className="flex items-baseline justify-between gap-3">
-                      <span className="text-[15px] font-medium">{c.label}</span>
-                      <span className="text-sm tabular-nums text-muted-foreground group-hover:text-primary">
-                        {formatTime(c.time)}
-                      </span>
+                    <span className="font-mono text-xs tabular-nums text-muted-foreground transition-colors group-hover:text-primary">
+                      {formatTime(c.time)}
                     </span>
+                    <span className="mt-2 text-[15px] font-medium">{c.label}</span>
                     <span className="mt-1 text-sm text-muted-foreground">{c.sub}</span>
                   </button>
                 </li>
@@ -122,114 +115,116 @@ export default function DemosPage() {
           </figure>
         </Section>
 
-        {/* ── Try it yourself ───────────────────────────────────────────── */}
+        {/* ── Try it ────────────────────────────────────────────────────── */}
         <Section labelledBy="try-heading">
-          <Split id="try-heading" heading="Try it yourself">
-            <p className={statement}>
-              Two demos, no account needed
-              <span className="block text-muted-foreground">
-                A sample class with data, and Raise answering your own questions
-              </span>
-            </p>
-          </Split>
-
-          <div className="mt-16 grid gap-2 sm:mt-20 md:grid-cols-2">
-            <article className={`${card} flex flex-col`}>
-              <div className="flex items-baseline justify-between gap-4">
-                <h3 className="text-lg font-medium">Teacher dashboard</h3>
-                <span className="text-sm text-muted-foreground">Sample data</span>
-              </div>
-              <p className="mt-3 text-[15px] text-muted-foreground">
-                Click through a physics class: assignments, grades and the reteach list.
+          <div data-scroll-reveal className={reveal.stagger}>
+            <Split id="try-heading" heading="Try it yourself">
+              <p className={statement}>
+                Two demos, no account needed
+                <span className="block text-muted-foreground">
+                  A sample class with data, and Raise answering your own questions
+                </span>
               </p>
-              <div className="mt-8 overflow-hidden rounded-lg border border-border">
-                <Image
-                  src="/demos/teacher-dashboard-light.webp"
-                  alt="Scorpio teacher dashboard with a sample class"
-                  width={1920}
-                  height={1080}
-                  className="h-auto w-full dark:hidden"
-                />
-                <Image
-                  src="/demos/teacher-dashboard-dark.webp"
-                  alt="Scorpio teacher dashboard with a sample class"
-                  width={1920}
-                  height={1080}
-                  className="hidden h-auto w-full dark:block"
-                />
-              </div>
-              <span aria-hidden="true" className="min-h-8 flex-1" />
-              <CircleLink href="/demos/teacher">Open the teacher demo</CircleLink>
-            </article>
-
-            <article className={`${card} flex flex-col`}>
-              <div className="flex items-baseline justify-between gap-4">
-                <h3 className="text-lg font-medium">Test Raise</h3>
-                <span className="text-sm text-muted-foreground">Three questions</span>
-              </div>
-              <p className="mt-3 text-[15px] text-muted-foreground">
-                Ask a physics question and see how Raise guides you with hints instead of giving the
-                answer.
-              </p>
-              <div className="relative mt-8 aspect-video overflow-hidden rounded-lg border border-border">
-                <Image
-                  src="/ai-tutor.png"
-                  alt="Raise answering a student's physics question with a hint"
-                  fill
-                  sizes="(min-width: 768px) 560px, 100vw"
-                  className="object-cover object-left-top"
-                />
-              </div>
-              <span aria-hidden="true" className="min-h-8 flex-1" />
-              <CircleLink href="/ai">Test Raise</CircleLink>
-            </article>
+            </Split>
           </div>
-        </Section>
 
-        {/* ── Screens ───────────────────────────────────────────────────── */}
-        <Section labelledBy="screens-heading">
-          <Split id="screens-heading" heading="Inside Scorpio">
-            <p className={statement}>
-              One place for the whole unit
-              <span className="block text-muted-foreground">
-                What students and teachers see day to day
-              </span>
-            </p>
-          </Split>
-
-          <ul role="list" className="mt-16 grid list-none gap-2 sm:mt-20 md:grid-cols-2">
-            {screens.map((s) => (
-              <li key={s.title} className={card}>
-                <h3 className="text-lg font-medium">{s.title}</h3>
-                <p className="mt-2 text-[15px] text-muted-foreground">{s.body}</p>
-                <div className="relative mt-6 aspect-[16/10] overflow-hidden rounded-lg border border-border bg-background">
+          <ul role="list" className="mt-20 grid list-none gap-2 sm:mt-28 md:grid-cols-2">
+            <li data-scroll-reveal className="grid">
+              <Link
+                href="/demos/teacher"
+                className={`${card} group flex flex-col transition-colors duration-300 hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
+              >
+                <div className="flex items-baseline justify-between gap-4">
+                  <h3 className="text-lg font-medium">Teacher dashboard</h3>
+                  <p className="text-sm text-muted-foreground">Sample data</p>
+                </div>
+                <div className="mt-6 overflow-hidden rounded-lg border border-border">
                   <Image
-                    src={s.src}
-                    alt={`${s.title} in Scorpio`}
+                    src="/demos/teacher-dashboard-light.webp"
+                    alt="Scorpio teacher dashboard with a sample class"
+                    width={1920}
+                    height={1080}
+                    className="h-auto w-full dark:hidden"
+                  />
+                  <Image
+                    src="/demos/teacher-dashboard-dark.webp"
+                    alt="Scorpio teacher dashboard with a sample class"
+                    width={1920}
+                    height={1080}
+                    className="hidden h-auto w-full dark:block"
+                  />
+                </div>
+                <p className="mt-6 flex-1 text-[15px] text-muted-foreground">
+                  Click through a physics class: assignments, grades and the reteach list.
+                </p>
+                <p className="mt-6 flex items-center justify-between gap-2 text-sm text-muted-foreground transition-colors group-hover:text-foreground">
+                  Open the teacher demo
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                  />
+                </p>
+              </Link>
+            </li>
+            <li
+              data-scroll-reveal
+              className="grid"
+              style={{ "--reveal-delay": "120ms" } as React.CSSProperties}
+            >
+              <Link
+                href="/ai"
+                className={`${card} group flex flex-col transition-colors duration-300 hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
+              >
+                <div className="flex items-baseline justify-between gap-4">
+                  <h3 className="text-lg font-medium">Test Raise</h3>
+                  <p className="text-sm text-muted-foreground">Three questions</p>
+                </div>
+                <div className="relative mt-6 aspect-video overflow-hidden rounded-lg border border-border">
+                  <Image
+                    src="/ai-tutor.png"
+                    alt="Raise answering a student's physics question with a hint"
                     fill
                     sizes="(min-width: 768px) 560px, 100vw"
                     className="object-cover object-left-top"
                   />
                 </div>
-              </li>
-            ))}
+                <p className="mt-6 flex-1 text-[15px] text-muted-foreground">
+                  Ask a physics question and see Raise reply with a hint instead of the answer. Off
+                  for students unless a teacher turns it on.
+                </p>
+                <p className="mt-6 flex items-center justify-between gap-2 text-sm text-muted-foreground transition-colors group-hover:text-foreground">
+                  Ask Raise a question
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                  />
+                </p>
+              </Link>
+            </li>
           </ul>
         </Section>
 
         {/* ── Results ───────────────────────────────────────────────────── */}
-        <Section labelledBy="results-heading">
-          <Split id="results-heading" heading="Results">
-            <p className={statement}>
-              Tested before it reaches a class
-              <span className="block text-muted-foreground">How Raise did on our own test set</span>
-            </p>
-          </Split>
+        <Section labelledBy="results-heading" className="border-b-0">
+          <div data-scroll-reveal className={reveal.stagger}>
+            <Split id="results-heading" heading="Results">
+              <p className={statement}>
+                Tested before it reaches a class
+                <span className="block text-muted-foreground">
+                  How Raise did on our own test set
+                </span>
+              </p>
+            </Split>
+          </div>
 
-          <dl className="mt-16 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:mt-20 sm:grid-cols-2 lg:grid-cols-4">
+          <dl
+            data-scroll-reveal
+            className={`${reveal.stagger} mt-20 grid gap-10 border-t border-border/60 pt-12 sm:mt-28 sm:grid-cols-2 lg:grid-cols-4 lg:gap-12`}
+          >
             {stats.map((s) => (
-              <div key={s.label} className="flex flex-col bg-background p-6">
+              <div key={s.label} className="flex flex-col">
                 <dt className="text-[15px] font-medium">{s.label}</dt>
-                <dd className="order-first mb-6 text-[clamp(2rem,3.4vw,2.6rem)] font-medium leading-none tracking-[-0.04em] tabular-nums">
+                <dd className="order-first mb-4 text-[clamp(2rem,3.4vw,2.6rem)] font-medium leading-none tracking-[-0.04em] tabular-nums">
                   {s.value}
                 </dd>
                 <dd className="mt-1 text-sm text-muted-foreground">{s.desc}</dd>
@@ -237,7 +232,7 @@ export default function DemosPage() {
             ))}
           </dl>
 
-          <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:gap-8">
+          <div className="mt-12 flex flex-col gap-4 sm:flex-row sm:gap-8">
             <CircleLink href="/research">Read the study</CircleLink>
             <CircleLink href="/demos/comprehensive_metrics.pdf" external>
               Metrics (PDF)

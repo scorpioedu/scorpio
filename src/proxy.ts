@@ -1,9 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateRequest } from "./lib/auth-verify";
 import { adminDb } from "./lib/firebase-admin";
+import { portalFor } from "./lib/auth-routes";
 import { classInvitePath, networkInvitePath, studyNextPath } from "./lib/onboarding-links";
 
 export default async function proxy(request: NextRequest) {
+  // Home page: a signed-in student, or a teacher who hasn't turned "Go straight to your portal" off,
+  // goes to their portal. This reads the cookie hints the session route sets rather than verifying
+  // the session, so visitors pay nothing; the portal checks the real session.
+  if (request.nextUrl.pathname === "/") {
+    const portal = portalFor(request);
+    return portal ? NextResponse.redirect(new URL(portal, request.url)) : NextResponse.next();
+  }
   const caller = await authenticateRequest(request);
   const path = request.nextUrl.pathname;
   const protectedPage = path.startsWith("/teacher") || path.startsWith("/student");
@@ -38,4 +46,4 @@ export default async function proxy(request: NextRequest) {
   }
   return NextResponse.next();
 }
-export const config = { matcher: ["/teacher/:path*", "/student/:path*", "/login", "/signup"] };
+export const config = { matcher: ["/", "/teacher/:path*", "/student/:path*", "/login", "/signup"] };
