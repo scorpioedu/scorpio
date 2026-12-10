@@ -278,8 +278,15 @@ const SUPERSCRIPTS: Record<string, string> = {
 /** Turns the LaTeX and Unicode students type (through the math chips) into plain text. */
 export function normaliseMathText(input: string): string {
   let s = input;
+  // The math editor saves a typed "$" as "\$" so it can't pair with math.
+  s = s.replace(/\\\$/g, " ");
   s = s.replace(/\$/g, " ");
-  s = s.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, "($1)/($2)");
+  // Plain numbers lose the brackets so a sign in front still reads: "-\frac{3}{4}" is "-3/4".
+  s = s.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_, a: string, b: string) =>
+    /^\s*\d+(?:\.\d+)?\s*$/.test(a) && /^\s*\d+(?:\.\d+)?\s*$/.test(b)
+      ? ` ${a.trim()}/${b.trim()} `
+      : `(${a})/(${b})`,
+  );
   s = s.replace(/\\(?:text|mathrm|mathit|operatorname|mbox)\s*\{([^{}]*)\}/g, " $1 ");
   s = s.replace(/\^\s*\{([^{}]*)\}/g, "^$1");
   s = s.replace(/\\(?:times|cdot)/g, "×");
@@ -294,6 +301,8 @@ export function normaliseMathText(input: string): string {
   s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g, (m) => "^" + [...m].map((c) => SUPERSCRIPTS[c]).join(""));
   s = s.replace(/[−–—]/g, "-");
   s = s.replace(/\s+/g, " ").trim();
+  // The math editor writes "-" as text and the fraction as math: "- 3/4" is "-3/4".
+  s = s.replace(/(^|[=(\s])([+-]) (?=\d)/g, "$1$2");
   return s;
 }
 

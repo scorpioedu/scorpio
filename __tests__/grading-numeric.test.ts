@@ -87,6 +87,17 @@ describe("parseQuantity", () => {
     [".5 kg", 0.5, "kg"],
     ["3/4 m", 0.75, "m"],
     ["$\\frac{3}{4}$ m", 0.75, "m"],
+    // What the structured math input saves.
+    ["-$\\frac{3}{4}$ m", -0.75, "m"],
+    ["$-\\frac{3}{4}$ m", -0.75, "m"],
+    ["$\\frac{12.5}{4}$ s", 3.125, "s"],
+    ["12.5 $\\frac{m}{s}$", 12.5, "(m)/(s)"],
+    ["9.8 m/$s^{2}$", 9.8, "m/ s^2"],
+    ["1.2*$10^{3}$ J", 1200, "J"],
+    ["$3.0\\times 10^{8}$ m/s", 3e8, "m/s"],
+    ["$\\frac{1}{2}$ kg·m/s", 0.5, "kg·m/s"],
+    // A "$" typed as text is saved escaped, so it can't pair with math.
+    ["\\$12.5", 12.5, ""],
     ["12.5", 12.5, ""],
   ])("%p → %d %s", (text, value, unitText) => {
     const parsed = parseQuantity(text);
