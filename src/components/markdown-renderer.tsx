@@ -10,7 +10,7 @@ import "katex/dist/katex.min.css";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Diagram } from "@/components/diagram";
-import { escapeProductStars, remarkSubSup } from "@/lib/markdown-text";
+import { tidyPlainMath, remarkSubSup } from "@/lib/markdown-text";
 
 interface MarkdownRendererProps {
   children: string;
@@ -80,7 +80,7 @@ export function MarkdownRenderer({
           },
         }}
       >
-        {escapeProductStars(children || "")}
+        {tidyPlainMath(children || "")}
       </ReactMarkdown>
     </div>
   );

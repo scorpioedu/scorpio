@@ -118,7 +118,9 @@ export function checkText(
   for (const ch of ["*", "~", "_", "^", "<", ">", "\\"]) {
     const re = new RegExp(`\\${ch}`, "g");
     const before = count(withoutMath, re);
-    const after = count(text, re);
+    // A product star is drawn as · or × (tidyPlainMath): it is still shown.
+    const after =
+      count(text, re) + (ch === "*" ? count(text, /[·×]/g) - count(withoutMath, /[·×]/g) : 0);
     if (after < before && !(ch === "*" && /\*\*?\S[^*]*\S?\*\*?/.test(source) && odd.size === 0)) {
       out.push({ kind: "lost-text", detail: `${before - after} “${ch}” of ${before} not shown` });
     }

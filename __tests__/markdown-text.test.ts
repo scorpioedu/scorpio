@@ -3,19 +3,26 @@
  * while real emphasis, math and code are left alone (src/lib/markdown-text.ts), and the render
  * check (src/lib/content/render-check.ts) must flag what would show wrong.
  */
-import { escapeProductStars, splitSubSup } from "@/lib/markdown-text";
+import { tidyPlainMath, splitSubSup } from "@/lib/markdown-text";
 import { checkText as check } from "@/lib/content/render-check";
 
 // Hand-built hast trees; the checker only reads type, tagName, value, properties and children.
 const checkText = (source: string, tree: object, messages: string[], kind: "inline" | "block") =>
   check(source, tree as Parameters<typeof check>[1], messages, kind);
 
-describe("escapeProductStars", () => {
-  it("escapes a * between two operands", () => {
-    expect(escapeProductStars("m*v*d")).toBe("m\\*v\\*d");
-    expect(escapeProductStars("k*Q/(2*pi*R^2)")).toBe("k\\*Q/(2\\*pi\\*R^2)");
-    expect(escapeProductStars("sqrt(2)*m*v")).toBe("sqrt(2)\\*m\\*v");
-    expect(escapeProductStars("12.2 kg*m/s")).toBe("12.2 kg\\*m/s");
+describe("tidyPlainMath", () => {
+  it("draws a * between two operands as a product dot", () => {
+    expect(tidyPlainMath("m*v*d")).toBe("m·v·d");
+    expect(tidyPlainMath("k*Q/(2*pi*R^2)")).toBe("k·Q/(2·pi·R^2)");
+    expect(tidyPlainMath("12.2 kg*m/s")).toBe("12.2 kg·m/s");
+    expect(tidyPlainMath("(2.70*10^6)*t")).toBe("(2.70×10^6)·t");
+  });
+
+  it("draws sqrt(…) as a root sign", () => {
+    expect(tidyPlainMath("sqrt(2)*m*v")).toBe("√2·m·v");
+    expect(tidyPlainMath("v = sqrt(2*g*h)")).toBe("v = √(2·g·h)");
+    expect(tidyPlainMath("v(t) = sqrt( (2*P_0*t)/m )")).toBe("v(t) = √((2·P_0·t)/m)");
+    expect(tidyPlainMath("$\\sqrt{2}$ and `sqrt(x)`")).toBe("$\\sqrt{2}$ and `sqrt(x)`");
   });
 
   it("leaves emphasis, spaced stars, math and code alone", () => {
@@ -27,9 +34,9 @@ describe("escapeProductStars", () => {
       "```dg\nfn 0.8*sqrt(x) 0..12\n```",
       "no stars at all",
     ]) {
-      expect(escapeProductStars(s)).toBe(s);
+      expect(tidyPlainMath(s)).toBe(s);
     }
-    expect(escapeProductStars("**F**=ma")).toBe("**F**=ma");
+    expect(tidyPlainMath("**F**=ma")).toBe("**F**=ma");
   });
 });
 
@@ -42,6 +49,7 @@ describe("checkText", () => {
 
   it("passes plain text that shows as typed", () => {
     expect(checkText("m*v*d", p([text("m*v*d")]), [], "inline")).toEqual([]);
+    expect(checkText("m*v*d", p([text("m·v·d")]), [], "inline")).toEqual([]);
   });
 
   it("flags KaTeX errors, raw TeX and eaten markdown", () => {

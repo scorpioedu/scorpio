@@ -21,7 +21,7 @@ import { VFile } from "vfile";
 import { CONTENT_FILES } from "../src/data/curricula/content-files";
 import { render as renderDiagram } from "../src/lib/diagram";
 import { checkText, type Finding } from "../src/lib/content/render-check";
-import { escapeProductStars, remarkSubSup } from "../src/lib/markdown-text";
+import { tidyPlainMath, remarkSubSup } from "../src/lib/markdown-text";
 
 interface Problem {
   text: string;
@@ -49,7 +49,7 @@ const processor = unified()
 
 function toTree(md: string) {
   // MarkdownRenderer escapes product stars before parsing; do the same.
-  const file = new VFile({ value: escapeProductStars(md) });
+  const file = new VFile({ value: tidyPlainMath(md) });
   const hast = processor.runSync(processor.parse(file), file);
   return { hast, messages: file.messages.map((m) => m.reason) };
 }
