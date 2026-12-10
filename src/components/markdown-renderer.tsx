@@ -10,6 +10,7 @@ import "katex/dist/katex.min.css";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Diagram } from "@/components/diagram";
+import { escapeProductStars, remarkSubSup } from "@/lib/markdown-text";
 
 interface MarkdownRendererProps {
   children: string;
@@ -33,7 +34,7 @@ export function MarkdownRenderer({
       )}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath, remarkBreaks]}
+        remarkPlugins={[remarkGfm, remarkMath, remarkBreaks, remarkSubSup]}
         rehypePlugins={[rehypeKatex]}
         components={{
           // A fenced ```dg block is a diagram, not code.
@@ -79,7 +80,7 @@ export function MarkdownRenderer({
           },
         }}
       >
-        {children || ""}
+        {escapeProductStars(children || "")}
       </ReactMarkdown>
     </div>
   );

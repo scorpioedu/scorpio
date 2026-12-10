@@ -76,8 +76,9 @@ test("teacher assigns, student turns in, teacher sees the result", async ({ brow
     await page.waitForURL(/\/student\/assignment-view\?id=/);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(title);
     await page.getByRole("radio", { name: "False" }).click();
-    await page.getByRole("button", { name: "Submit Assignment" }).click();
-    await expect(page.getByRole("dialog", { name: "Turned in" })).toBeVisible();
+    await page.getByRole("button", { name: "Submit", exact: true }).click();
+    await page.waitForURL(/\/student\/assignments$/);
+    await expect(page.getByText("Handed in").first()).toBeVisible();
     await page.goto("/student/grades");
     await expect(page.getByText(title).first()).toBeVisible();
   });
