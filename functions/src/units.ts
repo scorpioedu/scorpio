@@ -280,6 +280,11 @@ export function normaliseMathText(input: string): string {
   let s = input;
   // The math editor saves a typed "$" as "\$" so it can't pair with math.
   s = s.replace(/\\\$/g, " ");
+  // The math editor's μ and Ω buttons save math, so a unit arrives in pieces: "5 $\mu$C",
+  // "5 $\mu C$", "2 k$\Omega$". Join the prefix to its unit before the dollars become spaces.
+  s = s.replace(/\$\s*\\mu\s*\$(?=[A-Za-z])/g, "µ");
+  s = s.replace(/\\mu\s+(?=[A-Za-z]|\\Omega)/g, "µ");
+  s = s.replace(/(?<=[A-Za-zµ])\$\s*\\Omega\s*\$/g, "Ω");
   s = s.replace(/\$/g, " ");
   // Plain numbers lose the brackets so a sign in front still reads: "-\frac{3}{4}" is "-3/4".
   s = s.replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_, a: string, b: string) =>

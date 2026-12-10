@@ -162,6 +162,17 @@ describe("checkNumeric: value and tolerance", () => {
 });
 
 describe("checkNumeric: units", () => {
+  test("μ and Ω from the math editor's buttons join their unit", () => {
+    expect(frac("5 $\\mu$C", q("5e-6 C"))).toBe(1);
+    expect(frac("5 $\\mu C$", q("5e-6 C"))).toBe(1);
+    expect(frac("5 $\\mu$F", q("5e-6 F"))).toBe(1);
+    expect(frac("2 k$\\Omega$", q("2000 ohm"))).toBe(1);
+    expect(frac("3 $\\mu \\Omega$", q("3e-6 ohm"))).toBe(1);
+    expect(frac("10 $\\Omega$", q("10 ohm"))).toBe(1);
+    // A wrong prefix is still wrong, and μ as a quantity is not a prefix.
+    expect(frac("5 $\\mu$C", q("5e-3 C"))).toBe(0);
+    expect(frac("$\\mu$ = 0.30", q("0.30"))).toBe(1);
+  });
   test("km/h vs m/s: converted, full credit", () => {
     expect(frac("45 km/h", q("12.5 m/s"))).toBe(1);
     expect(frac("12.5 m/s", q("45 km/h"))).toBe(1);

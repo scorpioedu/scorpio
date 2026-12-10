@@ -409,13 +409,17 @@ function AssignmentDetailContent() {
               startedLimit === null
                 ? submissionsSnap.empty
                 : Number(startedLimit) === Number(assignmentData.timeLimit);
-            if (Number.isFinite(startedAt) && startedAt > 0 && sameLimit) {
-              const resumed = resumeTimer(
-                assignmentData.timeLimit,
-                startedAt,
-                Date.now(),
-                Boolean(assignmentData.requireWorkSubmission),
-              );
+            const resumed = resumeTimer(
+              assignmentData.timeLimit,
+              startedAt,
+              Date.now(),
+              Boolean(assignmentData.requireWorkSubmission),
+            );
+            // A start from before the limit was recorded, already out of time: the page used to
+            // show 0:00 and let the student carry on, and that start may predate the time limit
+            // itself. It gets a fresh clock below rather than handing in blank work on opening.
+            const staleStart = startedLimit === null && resumed.timeLeft <= 0;
+            if (Number.isFinite(startedAt) && startedAt > 0 && sameLimit && !staleStart) {
               if (resumed.timeLeft <= 0) timeRanOutAwayRef.current = true;
               setTimeLeft(resumed.timeLeft);
               setInGracePeriod(resumed.inGracePeriod);
