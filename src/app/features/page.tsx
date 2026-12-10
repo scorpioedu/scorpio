@@ -35,7 +35,7 @@ const core = [
   },
   {
     title: "Marked as students work",
-    body: "Multiple-choice and numeric answers are marked the moment they come in, with no AI. Students write equations with units, and answers are checked symbolically.",
+    body: "Multiple-choice and numeric answers are marked the moment they come in, with no AI. Students type answers with units, and numbers are checked against the key with unit conversion, so 45 km/h counts for 12.5 m/s.",
   },
   {
     title: "A list of what to reteach",
