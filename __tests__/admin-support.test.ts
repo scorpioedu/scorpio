@@ -251,7 +251,17 @@ describe("replies to the person who sent a ticket", () => {
     expect(body.replies).toEqual([
       { ticketId: "SC-A", report: "new", reply: "Answer for s1", repliedAt: tickets[0].data.repliedAt },
     ]);
+    expect(body.waiting).toBe(0);
     expect(whereUid).toBe("s1");
+  });
+
+  test("counts tickets still waiting for a reply, but not closed ones", async () => {
+    withSender();
+    tickets[3].data.userId = "s1"; // SC-D: done, no reply
+    asStudent("s1");
+    expect((await (await myReplies(listMine())).json()).waiting).toBe(1); // SC-A
+    tickets[0].data.reply = "Answered";
+    expect((await (await myReplies(listMine())).json()).waiting).toBe(0);
   });
 
   test("the list needs a signed-in caller", async () => {

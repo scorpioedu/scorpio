@@ -1,4 +1,5 @@
 "use client";
+import { noteReportSent } from "@/lib/support/reply-check";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
 import { useState, useRef, useEffect, useId } from "react";
@@ -279,6 +280,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
       if (!response.ok) throw new Error(data?.error || "Failed to submit report");
 
       setSubmittedTicketId(data.ticketId);
+      noteReportSent();
       setDescription("");
       setScreenshots([]);
       toast.success("Report submitted successfully.");
