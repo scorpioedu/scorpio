@@ -4,11 +4,12 @@ import { adminDb } from "@/lib/firebase-admin";
 import { errorResponse } from "@/lib/api-errors";
 import { parseJsonBody } from "@/lib/api-schema";
 import { supportReplySeenBody } from "@/lib/schemas/api-bodies";
-import { SUPPORT_TICKETS, unseenReplies } from "@/lib/support/tickets";
+import { SUPPORT_TICKETS, awaitingReplyCount, unseenReplies } from "@/lib/support/tickets";
 
 /**
- * GET /api/support/replies : replies to the caller's own tickets that they have not dismissed.
- * One equality filter on userId, so no composite index is needed.
+ * GET /api/support/replies : replies to the caller's own tickets that they have not dismissed,
+ * and `waiting`, how many of their tickets could still get one (so the app knows whether to keep
+ * checking). One equality filter on userId, so no composite index is needed.
  */
 async function handleList(_req: NextRequest, { caller, requestId }: AuthorizedContext) {
   try {
@@ -17,8 +18,8 @@ async function handleList(_req: NextRequest, { caller, requestId }: AuthorizedCo
       .where("userId", "==", caller.uid)
       .limit(100)
       .get();
-    const replies = unseenReplies(snap.docs.map((d) => ({ id: d.id, data: d.data() })));
-    return NextResponse.json({ replies });
+    const docs = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+    return NextResponse.json({ replies: unseenReplies(docs), waiting: awaitingReplyCount(docs) });
   } catch (error) {
     return errorResponse(error, "support/replies", requestId);
   }

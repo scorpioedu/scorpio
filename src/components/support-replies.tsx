@@ -1,68 +1,108 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { MessageSquareReply, X } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
+import { REPORT_SENT_EVENT } from "@/lib/support/reply-check";
 import type { TicketReply } from "@/lib/support/tickets";
 import { Button } from "@/components/ui/button";
 
-/**
- * Answers from the Scorpio team to the signed-in person's own reports (Admin › Tickets › Reply).
- * Checked once per browser session per account (most people never have one, so a page reload
- * should not cost another check); each card stays until its "Got it" is pressed, which marks it read.
- * Bottom left, so it never covers the help chat in the bottom right.
- */
-const checkedKey = (uid: string) => `scorpio:support-replies-checked:${uid}`;
+/** While a ticket waits for a reply, check again at most this often (on a page change or tab return). */
+const RECHECK_MS = 2 * 60 * 1000;
 
-function markChecked(uid: string) {
+const idleKey = (uid: string) => `scorpio:support-replies-idle:${uid}`;
+
+/** Nothing to show and no ticket waiting: skip the check for the rest of this browser session. */
+function setIdle(uid: string, idle: boolean) {
   try {
-    sessionStorage.setItem(checkedKey(uid), "1");
+    if (idle) sessionStorage.setItem(idleKey(uid), "1");
+    else sessionStorage.removeItem(idleKey(uid));
   } catch {
-    // Private mode or storage off: the next page load just checks again.
+    // Private mode or storage off: the app just checks a little more often.
   }
 }
 
-function alreadyChecked(uid: string): boolean {
+function isIdle(uid: string): boolean {
   try {
-    return sessionStorage.getItem(checkedKey(uid)) === "1";
+    return sessionStorage.getItem(idleKey(uid)) === "1";
   } catch {
     return false;
   }
 }
 
+/**
+ * Answers from the Scorpio team to the signed-in person's own reports (Admin › Tickets › Reply).
+ *
+ * Most people never send a report, so after one check that finds nothing waiting the app stops
+ * checking for the rest of the browser session. While a report waits for an answer (or one was
+ * just sent from this tab), it checks again on a page change or when the tab comes back into
+ * view, at most every two minutes. Each card stays until "Got it" marks it read.
+ * Bottom left, so it never covers the help chat in the bottom right.
+ */
 export function SupportReplies() {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
+  const pathname = usePathname();
   const [replies, setReplies] = useState<TicketReply[]>([]);
+  const lastCheck = useRef(0);
+  const inFlight = useRef(false);
 
-  useEffect(() => {
-    if (!uid || alreadyChecked(uid)) return;
-    let cancelled = false;
-    void (async () => {
+  const check = useCallback(
+    async (force = false) => {
+      if (!uid || inFlight.current) return;
+      if (!force && isIdle(uid)) return;
+      if (!force && Date.now() - lastCheck.current < RECHECK_MS) return;
+      inFlight.current = true;
+      lastCheck.current = Date.now();
       try {
         const res = await authenticatedFetch("/api/support/replies");
         if (!res.ok) return;
-        const data = (await res.json()) as { replies?: TicketReply[] };
+        const data = (await res.json()) as { replies?: TicketReply[]; waiting?: number };
         const found = data.replies ?? [];
-        // With nothing waiting, skip the check for the rest of this session.
-        if (found.length === 0) markChecked(uid);
-        if (!cancelled) setReplies(found);
+        setIdle(uid, found.length === 0 && !(data.waiting && data.waiting > 0));
+        setReplies(found);
       } catch {
-        // A missed check only delays the card to the next sign-in.
+        // A missed check is retried on the next page change or tab return.
+      } finally {
+        inFlight.current = false;
       }
-    })();
+    },
+    [uid],
+  );
+
+  // First check for this account, then again on page changes while something is waiting.
+  useEffect(() => {
+    // The setState calls happen after the fetch resolves.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void check();
+  }, [check, pathname]);
+
+  useEffect(() => {
+    if (!uid) return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    // A report just sent from this tab may be answered soon: start checking again.
+    const onReportSent = () => {
+      setIdle(uid, false);
+      lastCheck.current = Date.now(); // its answer can't be there yet
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener(REPORT_SENT_EVENT, onReportSent);
     return () => {
-      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(REPORT_SENT_EVENT, onReportSent);
+      lastCheck.current = 0;
       setReplies([]);
     };
-  }, [uid]);
+  }, [uid, check]);
 
   const current = replies[0];
   if (!uid || !current) return null;
 
   function dismiss(ticketId: string) {
-    if (uid && replies.length <= 1) markChecked(uid);
     setReplies((prev) => prev.filter((r) => r.ticketId !== ticketId));
     void authenticatedFetch("/api/support/replies", {
       method: "POST",

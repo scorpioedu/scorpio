@@ -139,3 +139,13 @@ export function unseenReplies(
       repliedAt: t.repliedAt,
     }));
 }
+
+/**
+ * How many of the reporter's tickets could still get a reply: no reply yet and not closed.
+ * While this is above zero the app keeps checking; at zero it can stop for the session.
+ */
+export function awaitingReplyCount(docs: Array<{ id: string; data: Record<string, unknown> }>): number {
+  return docs
+    .map(({ id, data }) => serialiseTicket(id, data))
+    .filter((t) => !t.reply && t.status !== "done").length;
+}
