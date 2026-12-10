@@ -27,6 +27,11 @@ export interface SerialisedTicket {
   updatedAt: string | null;
   updatedBy: string | null;
   adminNote: string;
+  /** Whether the reporter can get a reply in the app (the ticket knows who sent it). */
+  canReply: boolean;
+  reply: string | null;
+  repliedAt: string | null;
+  replySeenAt: string | null;
 }
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -65,6 +70,10 @@ export function serialiseTicket(id: string, data: Record<string, unknown>): Seri
     updatedAt: iso(data.updatedAt),
     updatedBy: strOrNull(data.updatedBy),
     adminNote: str(data.adminNote),
+    canReply: typeof data.userId === "string" && data.userId.length > 0,
+    reply: strOrNull(data.reply),
+    repliedAt: iso(data.repliedAt),
+    replySeenAt: iso(data.replySeenAt),
   };
 }
 
@@ -99,4 +108,34 @@ export function summariseTickets(
     if (t.status === "open" && now - created > ANSWER_TARGET_MS) summary.openOverTwoDays += 1;
   }
   return summary;
+}
+
+/** A reply as the person who sent the ticket sees it. */
+export interface TicketReply {
+  ticketId: string;
+  /** What they wrote, shortened, so they know which report this answers. */
+  report: string;
+  reply: string;
+  repliedAt: string | null;
+}
+
+const REPORT_PREVIEW = 140;
+
+/** Replies the reporter has not dismissed yet, newest first. */
+export function unseenReplies(
+  docs: Array<{ id: string; data: Record<string, unknown> }>,
+): TicketReply[] {
+  return docs
+    .map(({ id, data }) => serialiseTicket(id, data))
+    .filter((t) => t.reply && !t.replySeenAt)
+    .sort((a, b) => (b.repliedAt ?? "").localeCompare(a.repliedAt ?? ""))
+    .map((t) => ({
+      ticketId: t.ticketId,
+      report:
+        t.description.length > REPORT_PREVIEW
+          ? `${t.description.slice(0, REPORT_PREVIEW).trimEnd()}…`
+          : t.description,
+      reply: t.reply as string,
+      repliedAt: t.repliedAt,
+    }));
 }

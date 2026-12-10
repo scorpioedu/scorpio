@@ -42,12 +42,16 @@ async function handleList(req: NextRequest, { requestId }: AuthorizedContext) {
   }
 }
 
-/** PATCH /api/admin/support { id, status?, note? } : triage a ticket. Records who and when. */
+/**
+ * PATCH /api/admin/support { id, status?, note?, reply? } : triage a ticket. Records who and when.
+ * A reply is shown to the person who sent the ticket the next time they open the app; sending one
+ * marks the ticket done unless a status is given. Tickets with no sender id cannot get a reply.
+ */
 async function handleUpdate(req: NextRequest, { caller, requestId }: AuthorizedContext) {
   try {
     const parsed = await parseJsonBody(req, supportTicketUpdateBody, { message: "Invalid update" });
     if (!parsed.ok) return parsed.response;
-    const { id, status, note } = parsed.data;
+    const { id, status, note, reply } = parsed.data;
     const ref = adminDb.collection(SUPPORT_TICKETS).doc(id);
     const current = (await ref.get()).data();
     if (!current) return NextResponse.json({ error: "Ticket not found" }, { status: 404 });
@@ -58,6 +62,19 @@ async function handleUpdate(req: NextRequest, { caller, requestId }: AuthorizedC
     };
     if (status !== undefined) update.status = status;
     if (note !== undefined) update.adminNote = note;
+    if (reply !== undefined) {
+      if (!(typeof current.userId === "string" && current.userId)) {
+        return NextResponse.json(
+          { error: "This ticket has no account attached, so a reply can't reach anyone" },
+          { status: 400 },
+        );
+      }
+      update.reply = reply;
+      update.repliedAt = update.updatedAt;
+      update.repliedBy = caller.uid;
+      update.replySeenAt = null;
+      if (status === undefined) update.status = "done";
+    }
     await ref.update(update);
     return NextResponse.json({ ticket: serialiseTicket(id, { ...current, ...update }) });
   } catch (error) {
