@@ -25,11 +25,13 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { StudentPortfolio } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { UserAvatar } from "@/components/user-avatar";
 
 export interface InsightsStudent {
   id: string;
   name: string;
   email?: string;
+  avatar?: string;
 }
 
 const masteryLevels = ["Expert", "Advanced", "Intermediate", "Beginner"] as const;
@@ -207,22 +209,9 @@ function StudentProfileRow({
 }) {
   const updated = formatUpdated(portfolio?.lastUpdated);
   const updating = updatingStudentId === student.id;
-  const initials = student.name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part.charAt(0))
-    .join("")
-    .toUpperCase();
-
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
-      <span
-        aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary"
-      >
-        {initials}
-      </span>
+      <UserAvatar avatar={student.avatar} name={student.name} email={student.email} />
       <div className="min-w-0 flex-1 basis-24">
         <p className="break-words text-sm font-medium">{student.name}</p>
         {student.email && <p className="truncate text-xs text-muted-foreground">{student.email}</p>}

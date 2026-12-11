@@ -32,6 +32,12 @@ test('a fresh account cannot create a teacher profile',async()=>assertFails(setD
 test('student cannot self-promote, change school, or reset usage',async()=>{
  for(const change of [{role:'teacher'},{organizationId:'b'},{teacherId:'tb'},{tutorUsageCurrent:0}]) await assertFails(updateDoc(doc(db('sa'),'users/sa'),change));
 });
+test('a user can pick a built-in profile picture for themselves only',async()=>{
+ await assertSucceeds(updateDoc(doc(db('sa'),'users/sa'),{avatar:'person-01'}));
+ await assertSucceeds(updateDoc(doc(db('sa'),'users/sa'),{avatar:null}));
+ for(const avatar of [7,{id:'person-01'},'x'.repeat(41)]) await assertFails(updateDoc(doc(db('sa'),'users/sa'),{avatar}));
+ for(const other of ['sb','ta','tb']) await assertFails(updateDoc(doc(db(other),'users/sa'),{avatar:'person-01'}));
+});
 test('teacher can read own students and their submissions',async()=>{
  await assertSucceeds(getDoc(doc(db('ta'),'users/sa')));
  await assertSucceeds(getDocs(query(collection(db('ta'),'users'),where('teacherId','==','ta'),where('role','==','student'))));

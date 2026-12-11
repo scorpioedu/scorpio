@@ -29,7 +29,10 @@ service cloud.firestore {
         request.resource.data.role == 'student' && request.resource.data.teacherId == request.auth.uid &&
         request.resource.data.importedBy == request.auth.uid && request.resource.data.status == 'pending_invite';
       allow update: if signedIn() && (
-        (id == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','email','lastLoginAt','preferences','appearance','photoURL','theme']) &&
+        (id == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','email','lastLoginAt','preferences','appearance','photoURL','theme','avatar']) &&
+          // A built-in profile picture id (src/lib/avatars.ts), or null to go back to initials.
+          (request.resource.data.get('avatar', null) == null ||
+            (request.resource.data.avatar is string && request.resource.data.avatar.size() <= 40)) &&
           // D-005: Cloud Functions mail to users/{uid}.email, so it may only be set to the verified auth email.
           (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['email']) ||
             (request.resource.data.get('email', null) == request.auth.token.get('email', null) &&

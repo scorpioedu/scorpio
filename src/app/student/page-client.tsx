@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { collection, getDocs, query, where, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useStudentAi } from "@/contexts/student-ai-context";
+import { UserAvatar } from "@/components/user-avatar";
 import { useAuth } from "@/contexts/auth-context";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { WorkspaceHeader } from "@/components/ui/workspace";
@@ -94,6 +95,7 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
   const [teacherId, setTeacherId] = useState<string | null>(null);
   const [courseId, setCourseId] = useState<string | null>(null);
   const [teacherName, setTeacherName] = useState<string | null>(null);
+  const [teacherAvatar, setTeacherAvatar] = useState<string | null>(null);
   const [courseName, setCourseName] = useState<string | null>(null);
   const [courseCode, setCourseCode] = useState<string | null>(null);
   // The course roadmap the class follows (if any) and the class's own plan for it.
@@ -170,8 +172,12 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
         if (teacherId) {
           const teacherDoc = await getDoc(doc(db, "teachers", teacherId)).catch(() => null);
           if (active) setTeacherName(teacherDoc?.data()?.name || null);
+          // The picture they picked lives on their user profile, which their students may read.
+          const teacherUser = await getDoc(doc(db, "users", teacherId)).catch(() => null);
+          if (active) setTeacherAvatar(teacherUser?.data()?.avatar || null);
         } else {
           setTeacherName(null);
+          setTeacherAvatar(null);
         }
 
         let totalAssignments = 0;
@@ -496,7 +502,16 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
               </CardTitle>
               <CardDescription className="mt-1 flex flex-wrap items-center gap-2">
                 {courseCode && <Badge variant="secondary">{courseCode}</Badge>}
-                {teacherName || "Instructor"}
+                <span className="inline-flex items-center gap-1.5">
+                  {teacherName && (
+                    <UserAvatar
+                      avatar={teacherAvatar}
+                      name={teacherName}
+                      className="size-5 text-[9px]"
+                    />
+                  )}
+                  {teacherName || "Instructor"}
+                </span>
               </CardDescription>
             </div>
             <Button

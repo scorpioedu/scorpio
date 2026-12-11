@@ -24,6 +24,8 @@ export interface UserProfile {
   displayName: string;
   role: UserRole;
   photoURL?: string;
+  /** Id of the built-in profile picture they picked (src/lib/avatars.ts); unset shows initials. */
+  avatar?: string | null;
 
   // Multi-tenancy & Network
   organizationId?: string; // Root organization/department ID

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { collection, getDocs, query, where, type QueryDocumentSnapshot } from "firebase/firestore";
 import { db, cleanupStudentData } from "@/lib/firebase";
+import { UserAvatar } from "@/components/user-avatar";
 import { useAuth } from "@/contexts/auth-context";
 import { toast } from "@/lib/toast";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -36,6 +37,7 @@ interface Student {
   id: string;
   email: string;
   name?: string;
+  avatar?: string;
   createdAt?: Date;
   courseId?: string;
   courseName?: string;
@@ -142,6 +144,7 @@ export default function StudentsPage() {
                 sData.displayName ||
                 sData.name ||
                 (sData.email ? sData.email.split("@")[0] : "Student"),
+              avatar: sData.avatar,
               createdAt: sData.createdAt?.toDate
                 ? sData.createdAt.toDate()
                 : sData.createdAt
@@ -236,10 +239,21 @@ export default function StudentsPage() {
                     {students.map((student) => (
                       <TableRow key={student.id}>
                         <TableCell className="max-w-64 whitespace-normal py-3 pl-4 sm:pl-5">
-                          <p className="break-words font-medium">
-                            {student.name || student.email.split("@")[0]}
-                          </p>
-                          <p className="break-all text-xs text-muted-foreground">{student.email}</p>
+                          <div className="flex items-center gap-3">
+                            <UserAvatar
+                              avatar={student.avatar}
+                              name={student.name}
+                              email={student.email}
+                            />
+                            <div className="min-w-0">
+                              <p className="break-words font-medium">
+                                {student.name || student.email.split("@")[0]}
+                              </p>
+                              <p className="break-all text-xs text-muted-foreground">
+                                {student.email}
+                              </p>
+                            </div>
+                          </div>
                         </TableCell>
                         <TableCell className="max-w-48 whitespace-normal break-words text-muted-foreground">
                           {student.courseName || "No class assigned"}
