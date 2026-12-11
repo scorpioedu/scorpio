@@ -13,35 +13,6 @@ import { WORK_SPACE, type Format, type Item } from "./format";
 
 const letter = (i: number) => String.fromCharCode(65 + i);
 
-/** A blank to write on: a small label and a ruled line, drawn (underscores print unevenly). */
-function Blank({ label, className }: { label: string; className?: string }) {
-  return (
-    <span className={cn("flex items-end gap-1.5", className)}>
-      <span className="shrink-0 text-[0.72em] font-medium uppercase leading-[1.9] tracking-[0.08em] text-neutral-500">
-        {label}
-      </span>
-      <span className="h-[1.7em] min-w-0 flex-1 border-b border-neutral-500" aria-hidden />
-    </span>
-  );
-}
-
-/** The circle a student fills in or rings. */
-function Bubble({ children }: { children: string }) {
-  return (
-    <span className="inline-flex size-[1.5em] shrink-0 items-center justify-center rounded-full border border-neutral-500 text-[0.78em] font-medium leading-none">
-      {children}
-    </span>
-  );
-}
-
-/** Short choices sit two to a row; anything long, or with a formula on its own line, gets a row each. */
-const sideBySide = (options: string[]) =>
-  options.length > 1 && options.every((o) => o.length <= 26 && !/\n|\$\$|```/.test(o));
-
-/** Title block shared by a worksheet and the answer key. */
-const TITLE = "text-[1.6em] font-bold leading-tight tracking-[-0.015em]";
-const OVERLINE = "text-[0.72em] font-medium uppercase tracking-[0.1em] text-neutral-500";
-
 /** Text a teacher can type over, in place. Plain text only; Enter finishes. */
 function EditableLine({
   value,
@@ -262,43 +233,34 @@ export function Sheet({
 
   return (
     <section className={cn(!first && "mt-12 break-before-page print:mt-0")}>
-      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b-[1.5px] border-neutral-900 pb-3">
-        <div className="min-w-0 flex-1 basis-[55%]">
-          {format.subline && (
-            <EditableLine
-              value={subtitle}
-              onChange={onSubtitle}
-              label="Line above the title"
-              className={cn(OVERLINE, "mb-0.5")}
-            />
-          )}
-          <EditableLine
-            as="h2"
-            value={title}
-            onChange={onTitle}
-            label="Worksheet title"
-            className={TITLE}
-          />
+      {format.nameLine && (
+        <div className="mb-5 flex flex-wrap justify-between gap-x-6 gap-y-1 text-[0.93em]">
+          <span>Name ______________________________</span>
+          <span>Date ______________ Period ______</span>
         </div>
-        {format.nameLine && (
-          <div className="flex min-w-[16em] flex-1 basis-[36%] flex-col gap-1">
-            <Blank label="Name" />
-            <span className="flex gap-3">
-              <Blank label="Date" className="flex-[5]" />
-              <Blank label="Period" className="flex-[4]" />
-            </span>
-          </div>
-        )}
-      </header>
-      <ol className="mt-5">
+      )}
+      {format.subline && (
+        <EditableLine
+          value={subtitle}
+          onChange={onSubtitle}
+          label="Line above the title"
+          className="text-[0.86em] text-neutral-600"
+        />
+      )}
+      <EditableLine
+        as="h2"
+        value={title}
+        onChange={onTitle}
+        label="Worksheet title"
+        className="text-[1.3em] font-semibold leading-snug"
+      />
+      <ol className="mt-4">
         {shown.map((it, i) => (
           <li
             key={it.id}
-            className="group/problem relative break-inside-avoid border-neutral-200 pb-5 pl-9 leading-relaxed [&:not(:first-child)]:border-t [&:not(:first-child)]:pt-4"
+            className="group/problem relative break-inside-avoid pb-5 pl-8 leading-relaxed"
           >
-            <span className="absolute left-0 w-6 text-right font-bold tabular-nums group-first/problem:top-0 top-4">
-              {i + 1}.
-            </span>
+            <span className="absolute left-0 top-0 font-semibold">{i + 1}.</span>
             {editing === it.id && (
               <ProblemEditor
                 item={it}
@@ -319,7 +281,7 @@ export function Sheet({
             {/* While a problem is being edited, the paper still prints it as it was. */}
             {(editing !== it.id || it.text) && (
               <div className={cn(editing === it.id && "hidden print:block")}>
-                <div className="absolute -right-10 top-3 z-[1] flex flex-col rounded-full border border-neutral-300 bg-white opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover/problem:opacity-100 print:hidden [@media(hover:none)]:opacity-100">
+                <div className="absolute -right-10 top-0 z-[1] flex flex-col rounded-full border border-neutral-300 bg-white opacity-0 shadow-sm transition-opacity focus-within:opacity-100 group-hover/problem:opacity-100 print:hidden [@media(hover:none)]:opacity-100">
                   <Button
                     variant="ghost"
                     size="icon-sm"
@@ -358,15 +320,10 @@ export function Sheet({
                 <Maths>{it.text}</Maths>
                 {it.options.length > 0 ? (
                   <>
-                    <ol
-                      className={cn(
-                        "mt-3 grid gap-x-8 gap-y-2",
-                        sideBySide(it.options) && "grid-cols-2",
-                      )}
-                    >
+                    <ol className="mt-2 space-y-1">
                       {it.options.map((option, j) => (
-                        <li key={j} className="flex items-baseline gap-2.5">
-                          <Bubble>{letter(j)}</Bubble>
+                        <li key={j} className="flex items-baseline gap-2">
+                          <span className="shrink-0">{letter(j)}.</span>
                           <Maths inline>{option}</Maths>
                         </li>
                       ))}
@@ -377,7 +334,7 @@ export function Sheet({
                   <>
                     <div style={{ height: space.written }} aria-hidden />
                     {format.answerLine && (
-                      <Blank label="Answer" className="ml-auto w-[17em] max-w-full" />
+                      <p className="text-right">Answer: ______________________</p>
                     )}
                   </>
                 )}
@@ -435,36 +392,29 @@ export function Sheet({
 export function AnswerKey({ sets }: { sets: { key: string; title: string; items: Item[] }[] }) {
   return (
     <section className="mt-12 break-before-page print:mt-0">
-      <header className="border-b-[1.5px] border-neutral-900 pb-3">
-        <p className={OVERLINE}>For the teacher. Not for handing out.</p>
-        <h2 className={TITLE}>Answer key</h2>
-      </header>
-      {sets.map((s) => {
-        const on = s.items.filter((it) => it.on);
-        // Short answers run in columns; worked answers get the full width.
-        const short = on.every((it) => it.correct.length <= 30 && !/\n|\$\$/.test(it.correct));
-        return (
-          <div key={s.key} className="mt-5 break-inside-avoid">
-            {sets.length > 1 && <h3 className="mb-2 font-bold">{s.title}</h3>}
-            <ol className={cn("gap-x-10", short ? "columns-2" : "space-y-1.5")}>
-              {on.map((it, i) => {
+      <h2 className="text-[1.3em] font-semibold">Answer key</h2>
+      <p className="text-[0.86em] text-neutral-600">For the teacher. Not for handing out.</p>
+      {sets.map((s) => (
+        <div key={s.key} className="mt-5 break-inside-avoid">
+          <h3 className="font-semibold">{s.title}</h3>
+          <ol className="mt-2 space-y-1">
+            {s.items
+              .filter((it) => it.on)
+              .map((it, i) => {
                 const at = it.options.indexOf(it.correct);
                 return (
-                  <li key={it.id} className="relative break-inside-avoid py-1 pl-9">
-                    <span className="absolute left-0 top-1 w-6 text-right font-bold tabular-nums">
-                      {i + 1}.
-                    </span>
+                  <li key={it.id} className="relative pl-8">
+                    <span className="absolute left-0 top-0 font-semibold">{i + 1}.</span>
                     <span className="flex items-baseline gap-2">
-                      {at >= 0 && <Bubble>{letter(at)}</Bubble>}
+                      {at >= 0 && <span className="shrink-0 font-semibold">{letter(at)}.</span>}
                       {it.correct ? <Maths inline>{it.correct}</Maths> : "not set"}
                     </span>
                   </li>
                 );
               })}
-            </ol>
-          </div>
-        );
-      })}
+          </ol>
+        </div>
+      ))}
     </section>
   );
 }
