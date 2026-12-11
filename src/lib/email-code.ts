@@ -2,6 +2,7 @@ import { createHmac, randomInt, timingSafeEqual } from "crypto";
 import { adminDb } from "@/lib/firebase-admin";
 import { ClientError } from "@/lib/client-error";
 import type { SignupDetails } from "@/lib/signup-profile";
+import { isPersonalMail } from "@/lib/personal-mail";
 
 /**
  * Six-digit sign-up codes, one live code per account in `emailCodes/{uid}`. The collection is
@@ -13,28 +14,6 @@ export const MAX_ATTEMPTS = 5;
 
 const codeRef = (uid: string) => adminDb.collection("emailCodes").doc(uid);
 
-// Personal mail providers. Addresses here always get a code, which catches typos in a student's own address.
-const PERSONAL_MAIL = new Set([
-  "gmail.com",
-  "googlemail.com",
-  "yahoo.com",
-  "ymail.com",
-  "outlook.com",
-  "hotmail.com",
-  "live.com",
-  "msn.com",
-  "icloud.com",
-  "me.com",
-  "mac.com",
-  "aol.com",
-  "proton.me",
-  "protonmail.com",
-  "gmx.com",
-  "mail.com",
-  "zoho.com",
-  "yandex.com",
-]);
-
 /**
  * A student joining a class with its class code, from a school or other non-personal address, signs
  * up without a code. Many school systems only take mail from approved senders, so the code would
@@ -45,8 +24,7 @@ export function joinsClassWithoutCode(
   email: string,
   { role, code }: Pick<SignupDetails, "role" | "code">,
 ) {
-  const domain = email.split("@").pop()?.toLowerCase() ?? "";
-  return role === "student" && !!code?.trim() && !!domain && !PERSONAL_MAIL.has(domain);
+  return role === "student" && !!code?.trim() && !isPersonalMail(email);
 }
 
 // Keyed with a server secret, so a leaked document cannot be brute-forced offline. The fallback is

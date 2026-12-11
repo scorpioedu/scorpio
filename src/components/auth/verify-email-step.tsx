@@ -1,7 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { cancelSignup, resendEmailCode, startSession, verifyEmailCode } from "@/lib/firebase";
+import {
+  cancelSignup,
+  joinClassInstead,
+  resendEmailCode,
+  startSession,
+  verifyEmailCode,
+} from "@/lib/firebase";
+import { isPersonalMail } from "@/lib/personal-mail";
+import { Input } from "@/components/ui/input";
 import { OTPInput, type OTPStatus } from "@/components/motion/otp-input";
 import { Button } from "@/components/ui/button";
 import { LineLoader } from "@/components/ui/line-loader";
@@ -9,18 +17,28 @@ import { errorMessage } from "@/lib/error-utils";
 
 type Role = "teacher" | "student";
 
-/** The required last step of sign-up: the 6-digit code emailed to the new account. */
+/**
+ * The required last step of sign-up: the 6-digit code emailed to the new account. A student on a
+ * school address can join with a class code instead, since some schools block outside mail.
+ */
 export function VerifyEmailStep({
   email,
   resendInSeconds,
+  role,
   onVerified,
   onStartOver,
 }: {
   email: string;
   resendInSeconds: number;
-  onVerified: (role: Role) => void;
+  role?: Role;
+  /** `joinedClass`: the student joined a class here with its code. */
+  onVerified: (role: Role, joinedClass?: boolean) => void;
   onStartOver: () => void;
 }) {
+  const offerClassCode = role === "student" && !isPersonalMail(email);
+  const [classOpen, setClassOpen] = useState(false);
+  const [classCode, setClassCode] = useState("");
+  const [joined, setJoined] = useState(false);
   const [otp, setOtp] = useState("");
   const [status, setStatus] = useState<OTPStatus>("idle");
   const [error, setError] = useState("");
@@ -48,10 +66,35 @@ export function VerifyEmailStep({
     return () => clearTimeout(timer);
   }, [wait]);
 
-  const finish = async (role: Role) => {
+  const finish = async (role: Role, joinedClass?: boolean) => {
     setStatus("success");
     await startSession();
-    onVerified(role);
+    onVerified(role, joinedClass);
+  };
+
+  const joinClass = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!classCode.trim()) return setError("Enter your class code.");
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await joinClassInstead(classCode.trim());
+      if (result.status === "registered") {
+        setJoined(true);
+        return await finish(result.role, true);
+      }
+      setNotice("Class code saved. Enter the code from your email to finish.");
+    } catch (err) {
+      const message = errorMessage(err);
+      // The server's wording is for the sign-up form ("clear the field and join from Home later").
+      setError(
+        message?.startsWith("That class code")
+          ? "That class code doesn't match a class. Check it with your teacher."
+          : message || "Couldn't join the class. Try again.",
+      );
+    }
+    setBusy(false);
   };
 
   const verify = async (value: string) => {
@@ -107,7 +150,7 @@ export function VerifyEmailStep({
         value={otp}
         status={status}
         disabled={busy && status !== "success"}
-        successMessage="Verified. Opening Scorpio…"
+        successMessage={joined ? "Joined. Opening Scorpio…" : "Verified. Opening Scorpio…"}
         errorMessage={error}
         onChange={(value) => {
           setOtp(value);
@@ -154,6 +197,43 @@ export function VerifyEmailStep({
           Use a different email
         </Button>
       </div>
+      {offerClassCode &&
+        (classOpen ? (
+          <form onSubmit={joinClass} className="mt-5 flex flex-col gap-2">
+            <label htmlFor="join-class-code" className="text-sm text-muted-foreground">
+              Some schools block email from outside senders. Enter the class code from your teacher
+              to join without the email code.
+            </label>
+            <div className="flex gap-2">
+              <Input
+                id="join-class-code"
+                placeholder="e.g. CLASS123"
+                autoComplete="off"
+                autoCapitalize="characters"
+                value={classCode}
+                onChange={(e) => setClassCode(e.target.value)}
+                disabled={busy}
+                autoFocus
+              />
+              <Button type="submit" disabled={busy || !classCode.trim()}>
+                Join class
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">
+            School email not getting through?{" "}
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0"
+              onClick={() => setClassOpen(true)}
+              disabled={busy}
+            >
+              Join with a class code
+            </Button>
+          </p>
+        ))}
     </div>
   );
 }

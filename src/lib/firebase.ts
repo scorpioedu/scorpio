@@ -323,7 +323,7 @@ export async function convertFilesToBase64(files: File[]): Promise<WorkFile[]> {
 
 // Auth functions
 export type SignupResult =
-  | { status: "sent"; email: string; resendInSeconds: number }
+  | { status: "sent"; email: string; resendInSeconds: number; role: "teacher" | "student" }
   | { status: "registered"; role: "teacher" | "student" };
 
 /** An error from the sign-up code routes. `needsDetails`: there is nothing stored to resume. */
@@ -360,6 +360,9 @@ export const requestEmailCode = (details?: {
   name: string;
   code?: string;
 }) => postSignup("/api/auth/email-code", details ?? {});
+
+/** Joins the stored sign-up to a class by its code, for a student whose emailed code never comes. */
+export const joinClassInstead = (code: string) => postSignup("/api/auth/email-code", { code });
 
 /** Replaces the code with a new one (after the resend cooldown). */
 export const resendEmailCode = () => postSignup("/api/auth/email-code", { resend: true });

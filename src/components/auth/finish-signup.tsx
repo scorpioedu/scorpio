@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { logout, requestEmailCode, startSession } from "@/lib/firebase";
+import { logout, requestEmailCode, startSession, type SignupResult } from "@/lib/firebase";
 import { VerifyEmailStep } from "@/components/auth/verify-email-step";
 import { Button } from "@/components/ui/button";
 import { LineLoader } from "@/components/ui/line-loader";
@@ -18,7 +18,7 @@ export function FinishSignup({
   signUpPath: string;
   onVerified: (role: Role) => void;
 }) {
-  const [sent, setSent] = useState<{ email: string; resendInSeconds: number } | null>(null);
+  const [sent, setSent] = useState<Extract<SignupResult, { status: "sent" }> | null>(null);
   const [problem, setProblem] = useState("");
   const asked = useRef(false);
 
