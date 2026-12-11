@@ -46,7 +46,7 @@ afterAll(async () => { await Promise.all(admin.apps.filter(Boolean).map((app) =>
 
 test('no profile exists until the emailed code is entered, and the code is not stored readably', async () => {
   const res = await start('gm-ok', { role: 'student', name: 'Sam', code: 'ECCLASS' });
-  expect(await res.json()).toEqual({ status: 'sent', email: 'gm-ok@gmail.com', resendInSeconds: 60 });
+  expect(await res.json()).toEqual({ status: 'sent', email: 'gm-ok@gmail.com', resendInSeconds: 60, role: 'student' });
   expect(await profile('gm-ok')).toBeUndefined();
   expect(JSON.stringify((await record('gm-ok').get()).data())).not.toContain(sent['gm-ok']);
 
@@ -149,4 +149,34 @@ test('a school address still needs a code without a class code, for a teacher, o
   expect(await profile('ec-wrongclass')).toBeUndefined();
   expect((await start('ec-teach', { role: 'teacher', name: 'Tee', code: 'ECCLASS' })).status).toBe(400);
   expect(await profile('ec-teach')).toBeUndefined();
+});
+
+test('a stuck student with no class code joins by sending just the class code', async () => {
+  expect((await (await start('ec-blank', { role: 'student', name: 'Alex', code: '' })).json()).status).toBe('sent');
+  expect(await (await start('ec-blank', { code: 'ECCLASS' })).json()).toEqual({ status: 'registered', role: 'student' });
+  expect(await profile('ec-blank')).toMatchObject({ displayName: 'Alex', courseId: 'ecc', organizationId: 'ecorg' });
+  expect(verified.has('ec-blank')).toBe(false);
+  expect((await record('ec-blank').get()).exists).toBe(false);
+});
+
+test('a class code alone is refused when wrong, empty, for a teacher, or with nothing stored', async () => {
+  await start('ec-alone', { role: 'student', name: 'Alex' });
+  expect((await start('ec-alone', { code: 'NOPE' })).status).toBe(400);
+  expect((await start('ec-alone', { code: '  ' })).status).toBe(400);
+  expect(await profile('ec-alone')).toBeUndefined();
+  await record('ec-tstuck').set({ email: 'ec-tstuck@example.test', pending: { role: 'teacher', name: 'Tee', code: 'X' }, codeHash: 'x', attempts: 0, sentAt: 0, expiresAt: new Date(Date.now() + 60_000) });
+  expect((await start('ec-tstuck', { code: 'ECCLASS' })).status).toBe(400);
+  expect(await profile('ec-tstuck')).toBeUndefined();
+  expect((await start('ec-nothing', { code: 'ECCLASS' })).status).toBe(409);
+});
+
+test('on a personal address a class code alone is saved, and the emailed code is still needed', async () => {
+  await start('gm-alone', { role: 'student', name: 'Alex' });
+  const first = sent['gm-alone'];
+  expect((await (await start('gm-alone', { code: 'ECCLASS' })).json()).status).toBe('sent');
+  expect(sent['gm-alone']).toBe(first);
+  expect(await profile('gm-alone')).toBeUndefined();
+  expect((await record('gm-alone').get()).data()?.pending).toMatchObject({ code: 'ECCLASS' });
+  expect(await (await check('gm-alone', first)).json()).toMatchObject({ status: 'registered' });
+  expect(await profile('gm-alone')).toMatchObject({ courseId: 'ecc' });
 });

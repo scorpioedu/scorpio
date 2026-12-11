@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { inviteAuthPath, STUDY_HOME, studyNextPath } from "@/lib/onboarding-links";
-import { register, startSession } from "@/lib/firebase";
+import { register, startSession, type SignupResult } from "@/lib/firebase";
 import { VerifyEmailStep } from "@/components/auth/verify-email-step";
 import { InviteCelebration } from "@/components/invite-celebration";
 import { AuthSplit } from "@/components/landing/auth-split";
@@ -76,14 +76,14 @@ function SignupForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   // Set once the code is on its way: the form gives place to the code step.
-  const [sent, setSent] = useState<{ email: string; resendInSeconds: number } | null>(null);
+  const [sent, setSent] = useState<Extract<SignupResult, { status: "sent" }> | null>(null);
 
   // A student who joined no class has nothing on Home yet, so they start in Study (or the Study
   // page a link asked for).
-  const enter = (role: "teacher" | "student") => {
+  const enter = (role: "teacher" | "student", joinedClass = !!classCode.trim()) => {
     router.refresh();
     router.push(
-      role === "teacher" ? "/teacher" : (studyNext ?? (classCode.trim() ? "/student" : STUDY_HOME)),
+      role === "teacher" ? "/teacher" : (studyNext ?? (joinedClass ? "/student" : STUDY_HOME)),
     );
   };
 

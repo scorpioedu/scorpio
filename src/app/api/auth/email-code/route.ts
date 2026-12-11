@@ -34,8 +34,18 @@ export async function POST(req: NextRequest) {
 
     const { resend = false, ...fields } = parsed.data;
     const given = registerBody.safeParse(fields);
-    if (!given.success && Object.keys(fields).length) throw new ClientError("Invalid profile");
-    const details = given.success ? given.data : await pendingSignup(caller.uid);
+    // A class code on its own joins the stored sign-up: the code screen offers it to a student
+    // whose school blocks our email, or who left the class code blank on the form.
+    const codeOnly = Object.keys(fields).length === 1 && typeof fields.code === "string";
+    if (!given.success && Object.keys(fields).length && !codeOnly)
+      throw new ClientError("Invalid profile");
+    const stored = given.success ? null : await pendingSignup(caller.uid);
+    const details = given.success
+      ? given.data
+      : stored && (codeOnly ? { ...stored, code: fields.code } : stored);
+    if (codeOnly && details && details.role !== "student")
+      throw new ClientError("Only students join with a class code");
+    if (codeOnly && !fields.code?.trim()) throw new ClientError("Enter your class code");
     if (!details)
       return NextResponse.json(
         { error: "Fill in the sign-up form again to finish your account.", needsDetails: true },
@@ -61,7 +71,7 @@ export async function POST(req: NextRequest) {
         throw new ClientError("We couldn't send the code. Try again in a minute.", 502);
       }
     }
-    return NextResponse.json({ status: "sent", email, resendInSeconds });
+    return NextResponse.json({ status: "sent", email, resendInSeconds, role: pending.role });
   } catch (error) {
     return errorResponse(error, "email-code");
   }
