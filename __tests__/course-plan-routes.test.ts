@@ -50,6 +50,21 @@ jest.mock("../src/lib/firebase-admin", () => {
       },
       getAll: async (...refs: { path: string; id: string }[]) =>
         refs.map((r) => snap(r.path, r.id)),
+      // Reads and writes go straight through; a transaction write is applied, so a second
+      // request sees the first one's result.
+      runTransaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          get: async (r: { path: string; id: string }) => snap(r.path, r.id),
+          update: (r: { path: string }, data: Data) => {
+            mockWrites.push({ op: "tx.update", path: r.path, data });
+            const next = { ...mockDocs.get(r.path) };
+            for (const [k, v] of Object.entries(data)) {
+              if (v && typeof v === "object" && "__delete" in v) delete next[k];
+              else next[k] = v;
+            }
+            mockDocs.set(r.path, next);
+          },
+        }),
       batch: () => ({
         update: (r: { path: string }, data: Data) =>
           mockWrites.push({ op: "batch.update", path: r.path, data }),
@@ -161,6 +176,52 @@ describe("PATCH /api/courses/{id}/plan", () => {
     // Nothing skipped: nothing archived, and the answer says so.
     const none = await patch("c1", { plan: { order: all, skipped: [] }, unassignSkipped: true });
     expect((await none.json()).archived).toEqual([]);
+  });
+
+  test("paper marks are merged into the plan as stored, not sent as a whole plan", async () => {
+    const order = moveUnit(all, 5, -1);
+    mockDocs.set("courses/c1", {
+      teacherId: "t1",
+      curriculumId: "ap-physics-1",
+      curriculumPlan: { order, skipped: ["2C"] },
+    });
+    // Two pages, each marking a different set: both stand, and the order and skip are untouched.
+    expect((await patch("c1", { markPaper: { keys: ["1B"], on: true } })).status).toBe(200);
+    const second = await patch("c1", { markPaper: { keys: ["1A", "2C"], on: true } });
+    expect(await second.json()).toEqual({
+      id: "c1",
+      // Marking a skipped set brings it back as done.
+      plan: {
+        order,
+        skipped: [],
+        paper: ["1A", "1B", "2C"].sort((a, b) => order.indexOf(a) - order.indexOf(b)),
+      },
+    });
+    // Undo takes away only its own marks.
+    const undone = await patch("c1", { markPaper: { keys: ["1A", "2C"], on: false } });
+    expect((await undone.json()).plan).toEqual({ order, skipped: [], paper: ["1B"] });
+    // The last mark gone from a plan with nothing else changed: no plan is stored.
+    mockDocs.set("courses/c1", {
+      teacherId: "t1",
+      curriculumId: "ap-physics-1",
+      curriculumPlan: { order: all, skipped: [], paper: ["1B"] },
+    });
+    expect(await (await patch("c1", { markPaper: { keys: ["1B"], on: false } })).json()).toEqual({
+      id: "c1",
+      plan: null,
+    });
+    expect(mockDocs.get("courses/c1")!.curriculumPlan).toBeUndefined();
+  });
+
+  test("paper marks: unknown sets, no course, other teachers and mixed requests are refused", async () => {
+    expect((await patch("c1", { markPaper: { keys: ["zz"], on: true } })).status).toBe(400);
+    expect((await patch("c1", { markPaper: { keys: [], on: true } })).status).toBe(400);
+    expect((await patch("plain", { markPaper: { keys: ["1A"], on: true } })).status).toBe(400);
+    expect((await patch("other", { markPaper: { keys: ["1A"], on: true } })).status).toBe(403);
+    expect((await patch("c1", { markPaper: { keys: ["1A"], on: true }, plan: null })).status).toBe(
+      400,
+    );
+    expect(mockWrites).toEqual([]);
   });
 
   test("the course as written, or null, removes the stored plan", async () => {

@@ -52,7 +52,10 @@ const keys = (cards: { key: string }[]) => cards.map((c) => c.key);
 function board(
   copies: ClassAssignment[],
   progress: Record<string, SetProgress> | null,
-  opts: { plan?: { order: string[]; skipped: string[] }; published?: typeof published } = {},
+  opts: {
+    plan?: { order: string[]; skipped: string[]; paper?: string[] };
+    published?: typeof published;
+  } = {},
 ) {
   const roadmap = deriveRoadmap(ID, opts.published ?? published, copies, opts.plan);
   return boardColumns(roadmap, progress, STUDENTS, NOW);
@@ -248,6 +251,7 @@ describe("board stats", () => {
     );
     expect(boardStats(b)).toEqual({
       assigned: 4,
+      paper: 0,
       // 32 sets, two skipped; unpublished ones still count as to come.
       total: 30,
       average: 80,
@@ -260,6 +264,7 @@ describe("board stats", () => {
   test("an empty class has no average", () => {
     expect(boardStats(board([], null))).toEqual({
       assigned: 0,
+      paper: 0,
       total: 32,
       average: null,
       needsYou: 0,
@@ -282,5 +287,33 @@ describe("planned dates", () => {
     expect(planned.has("1B")).toBe(false);
     expect(planned.get("1C")).toEqual(start);
     expect(planned.get("1D")!.getTime()).toBeGreaterThan(start.getTime());
+  });
+});
+
+describe("sets done on paper", () => {
+  const plan = { order: all, skipped: ["1D"], paper: ["1A", "1B"] };
+
+  test("a paper set is done without an assignment, and is not offered again", () => {
+    const b = board([], null, { plan });
+    expect(keys(b.done).sort()).toEqual(["1A", "1B"]);
+    expect(keys(b.upNext)).not.toContain("1A");
+    expect(setStatuses(b).get("1A")).toBe("done");
+    expect(boardStats(b)).toMatchObject({ assigned: 2, paper: 2, average: null, total: 31 });
+    const unit1 = deriveRoadmap(ID, published, [], plan)[0];
+    expect(unit1.assignable.map((s) => s.set.key)).toEqual(["1C"]);
+  });
+
+  test("an online assignment wins over the paper mark", () => {
+    const b = board([copy("1A", future)], byKey(prog("1A", { submitted: 2 })), { plan });
+    expect(keys(b.assigned)).toEqual(["1A"]);
+    expect(keys(b.done)).toEqual(["1B"]);
+    expect(boardStats(b).paper).toBe(1);
+  });
+
+  test("a paper set gets no projected date", () => {
+    const roadmap = deriveRoadmap(ID, published, [], plan);
+    const pacing = paceCourse(roadmap, { start: NOW, spacing: 2, isSchoolDay: () => true });
+    expect(plannedDates(pacing).has("1A")).toBe(false);
+    expect(plannedDates(pacing).has("1C")).toBe(true);
   });
 });

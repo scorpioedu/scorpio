@@ -490,7 +490,7 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
             </Button>
           </CardContent>
         </Card>
-      ) : showSetup ? (
+      ) : showSetup && !firstClass?.onPaper ? (
         <SetupChecklist
           progress={setupProgress}
           className={firstClass?.name}

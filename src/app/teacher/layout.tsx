@@ -28,6 +28,14 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
   const onboarding = pathname?.startsWith("/teacher/welcome") ?? false;
   // Raise is full-screen like the student version: it has its own chat list and a way back.
   const fullScreen = pathname?.startsWith("/teacher/raise") ?? false;
+  // A worksheet (/teacher/print) is the paper itself: nothing around it, and the page scrolls (and
+  // prints) whole instead of inside the app's scrolling pane.
+  if (pathname?.startsWith("/teacher/print"))
+    return (
+      <ProtectedRoute allowedRole="teacher">
+        <SelectedClassProvider>{children}</SelectedClassProvider>
+      </ProtectedRoute>
+    );
 
   return (
     <ProtectedRoute allowedRole="teacher">

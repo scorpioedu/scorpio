@@ -1,3 +1,4 @@
+import { PAPER_NEEDS_COURSE_MESSAGE } from "@/lib/class-mode";
 import { NextResponse } from "next/server";
 import { withAuthorizedRequest } from "@/lib/auth-verify";
 import { adminDb } from "@/lib/firebase-admin";
@@ -9,10 +10,11 @@ const classId = (pathname: string) =>
   decodeURIComponent(pathname.split("/").filter(Boolean).at(-1) ?? "");
 
 /**
- * PATCH /api/courses/{id} { name?, period?, description?, archived?, studentAi? } -> { id }
+ * PATCH /api/courses/{id} { name?, period?, description?, archived?, studentAi?, onPaper? } -> { id }
  * The owner renames a class, sets its period or description, archives it (hidden from the
  * teacher's pickers; students and assignments are untouched) and restores it, or turns Raise on
- * or off for its students.
+ * or off for its students, or switches the class between online and on paper (worksheets only;
+ * assignments it already has are kept).
  */
 export const PATCH = withAuthorizedRequest(
   async (req, { caller, requestId }) => {
@@ -27,6 +29,8 @@ export const PATCH = withAuthorizedRequest(
       if (!course || course.teacherId !== caller.uid)
         return NextResponse.json({ error: "Access denied" }, { status: 403 });
       const { archived, ...fields } = parsed.data;
+      if (fields.onPaper === true && !course.curriculumId)
+        return NextResponse.json({ error: PAPER_NEEDS_COURSE_MESSAGE }, { status: 400 });
       const update: Record<string, unknown> = { ...fields };
       // With Raise off for the class, its assignment settings cannot still allow hints.
       if (fields.studentAi === false && course.assignmentDefaults?.allowAIHelp === true)

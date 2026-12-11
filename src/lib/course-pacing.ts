@@ -46,7 +46,8 @@ export interface PacingOptions {
 export function paceCourse(roadmap: RoadmapUnit[], opts: PacingOptions): Pacing {
   const isSchoolDay = opts.isSchoolDay ?? isWeekday;
   const spacing = Math.max(1, Math.floor(opts.spacing));
-  const wanted = roadmap.flatMap((u) => u.sets.filter((s) => !s.skipped));
+  // A set done on paper is behind the class: it gets no date.
+  const wanted = roadmap.flatMap((u) => u.sets.filter((s) => !s.skipped && !s.paper));
   const real = wanted.filter((s) => s.assigned && s.dueDate);
   const todo = wanted.filter((s) => !(s.assigned && s.dueDate));
   const latest = real.reduce<Date | null>(
@@ -60,7 +61,7 @@ export function paceCourse(roadmap: RoadmapUnit[], opts: PacingOptions): Pacing 
 
   const units = roadmap.map((u) => {
     const sets: PacedSet[] = u.sets
-      .filter((s) => !s.skipped)
+      .filter((s) => !s.skipped && !s.paper)
       .map((s) =>
         s.assigned && s.dueDate
           ? { key: s.set.key, unit: u.unit, due: s.dueDate, source: "assigned" as const }

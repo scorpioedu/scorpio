@@ -16,6 +16,7 @@ import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
 import { chooseClass } from "@/lib/teacher-edit";
 import { classStudentAiOn } from "@/lib/student-ai";
+import { classOnPaper } from "@/lib/class-mode";
 
 export interface TeacherClass {
   id: string;
@@ -31,6 +32,8 @@ export interface TeacherClass {
   assignmentDefaults: unknown;
   /** Whether students in the class may use Raise. */
   studentAi: boolean;
+  /** A paper class: worksheets only, nothing assigned online (src/lib/class-mode.ts). */
+  onPaper: boolean;
   archived: boolean;
   createdAt: string;
 }
@@ -77,6 +80,7 @@ export function toTeacherClass(id: string, d: Record<string, unknown>): TeacherC
     daysOff: d.daysOff ?? null,
     assignmentDefaults: d.assignmentDefaults ?? null,
     studentAi: classStudentAiOn(d),
+    onPaper: classOnPaper(d),
     archived: d.archivedAt != null,
     createdAt: str(d.createdAt),
   };
@@ -134,6 +138,21 @@ export function SelectedClassProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async () => {
     if (uid) apply(await fetchClasses(uid));
+  }, [uid, apply]);
+
+  // Print opens in its own tab and marks sets there: coming back to this tab shows them.
+  useEffect(() => {
+    if (!uid) return;
+    let last = Date.now();
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 5000) return;
+      last = Date.now();
+      fetchClasses(uid)
+        .then(apply)
+        .catch(() => undefined);
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
   }, [uid, apply]);
 
   const setChoice = useCallback((id: string) => {

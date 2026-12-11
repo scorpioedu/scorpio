@@ -1,3 +1,4 @@
+import { classOnPaper, PAPER_NEEDS_COURSE_MESSAGE } from "@/lib/class-mode";
 import { NextResponse } from "next/server";
 import { withAuthorizedRequest } from "@/lib/auth-verify";
 import { adminDb } from "@/lib/firebase-admin";
@@ -31,6 +32,8 @@ export const PATCH = withAuthorizedRequest(
       const course = (await ref.get()).data();
       if (!course || course.teacherId !== caller.uid)
         return NextResponse.json({ error: "Access denied" }, { status: 403 });
+      if (curriculumId === null && classOnPaper(course))
+        return NextResponse.json({ error: PAPER_NEEDS_COURSE_MESSAGE }, { status: 400 });
       const changed = (course.curriculumId ?? null) !== curriculumId;
       await ref.update({ curriculumId, ...(changed ? { curriculumPlan: null } : {}) });
       return NextResponse.json({ id, curriculumId });

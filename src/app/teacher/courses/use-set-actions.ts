@@ -20,6 +20,7 @@ import type { ClassAssignment, RoadmapSet, RoadmapUnit } from "@/lib/curriculum-
 import {
   isDefaultPlan,
   toggleSkipped,
+  withPaper,
   withSkipped,
   type CurriculumPlan,
 } from "@/lib/curriculum-plan";
@@ -39,12 +40,18 @@ export interface Assigning {
 }
 
 export interface SetRowActions {
+  /** A paper class: sets are printed, never assigned, so the row's button is Print. */
+  paperOnly?: boolean;
+  /** The chosen class, for the Print link. */
+  classId?: string;
   /** Assign this one set (opens the assign dialog with just it). */
   onAssignSet?: (s: RoadmapSet) => void;
   /** Assign this one set at once, due on the given day (dropped on a day of the Calendar). */
   onAssignOn?: (s: RoadmapSet, due: Date) => void;
   /** Skip or un-skip the set for this class (only for classes that follow the course). */
   onToggleSkip?: (s: RoadmapSet) => void;
+  /** Mark the set done on paper for this class, or take the mark away. */
+  onTogglePaper?: (s: RoadmapSet) => void;
   /** Change the class copy's due date. Throw to keep the picker open. */
   onChangeDue?: (s: RoadmapSet, due: Date | null) => Promise<void>;
   /** The class copy was archived or restored from its menu. */
@@ -369,13 +376,47 @@ export function useSetActions({
     }
   }
 
+  /** Count a set as done on paper (a printed worksheet), or stop counting it. */
+  async function togglePaper(s: RoadmapSet) {
+    if (!follows || !plan || !selected) return;
+    const key = s.set.key;
+    const on = !s.paper;
+    // The server merges the mark into the plan as stored: a set marked from the print page in
+    // another tab is not lost because this page loaded the plan earlier.
+    const mark = async (next: boolean) => {
+      const res = await authenticatedFetch(`/api/courses/${encodeURIComponent(selected.id)}/plan`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ markPaper: { keys: [key], on: next } }),
+      });
+      if (!res.ok) throw new Error(await apiError(res, "Could not save the change."));
+      data.patchClass(selected.id, { curriculumPlan: (await res.json()).plan ?? null });
+    };
+    try {
+      await mark(on);
+      undoToast(
+        on
+          ? `${key} counts as done on paper for ${selected.name}`
+          : `${key} no longer counts as done on paper`,
+        () => mark(!on),
+      );
+    } catch (e) {
+      toast.error(message(e, "Could not save the change."));
+    }
+  }
+
   const canPlan = follows && !!plan;
   const rowActions: SetRowActions | undefined = selected
     ? {
-        onAssignSet: (s) =>
-          openAssign({ label: `${s.set.key}: ${s.set.title}`, sets: toAssignable([s]) }),
-        onAssignOn: (s, due) => void assignNow(s, due),
+        // A paper class is locked to worksheets: nothing in Courses can assign to it.
+        paperOnly: selected.onPaper,
+        classId: selected.id,
+        onAssignSet: selected.onPaper
+          ? undefined
+          : (s) => openAssign({ label: `${s.set.key}: ${s.set.title}`, sets: toAssignable([s]) }),
+        onAssignOn: selected.onPaper ? undefined : (s, due) => void assignNow(s, due),
         onToggleSkip: canPlan ? (s) => void toggleSkip(s) : undefined,
+        onTogglePaper: canPlan ? (s) => void togglePaper(s) : undefined,
         onChangeDue: changeDue,
         onCopyChanged: () => void data.refreshClass(),
       }

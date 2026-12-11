@@ -15,6 +15,7 @@ import {
   List as ListIcon,
   ListOrdered,
   UserPlus,
+  Lock,
 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
@@ -344,13 +345,14 @@ export default function CoursesClient() {
     if (!want || !selected || published === null) return;
     assignParam.current = null;
     setParam("assign", null);
+    if (selected.onPaper) return;
     const unit = roadmap.find((u) => String(u.unit) === want);
     if (unit) {
       if (unit.assignable.length) openUnit(unit);
       return;
     }
     const s = roadmap.flatMap((u) => u.sets).find((x) => x.set.key === want);
-    if (s && s.published && !s.assigned && !s.skipped)
+    if (s && s.published && !s.assigned && !s.skipped && !s.paper)
       setAssigning({ label: `${s.set.key}: ${s.set.title}`, sets: toAssignable([s]) });
   }, [roadmap, selected, published, openUnit, toAssignable]);
 
@@ -470,7 +472,7 @@ export default function CoursesClient() {
           </Select>
         )}
         {/* On the List each unit has its own Assign button; the Calendar gets this one. */}
-        {ready && next && !editing && onCalendar && (
+        {ready && next && !editing && onCalendar && !selected?.onPaper && (
           <Button
             onClick={() => openUnit(next)}
             disabled={busy !== null}
@@ -627,50 +629,70 @@ export default function CoursesClient() {
         </section>
       ) : classes === null ? null : (
         <>
-          {selected && (shownElsewhere || (canView && progress?.students === 0)) && (
-            // The class's loose ends, as one quiet box with a line each.
-            <ul className="space-y-1.5 rounded-2xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
-              {canView && progress?.students === 0 && (
-                <li className="flex gap-2.5">
-                  <UserPlus className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <span>
-                    No students yet. Share the join code{" "}
-                    <span className="font-mono font-semibold text-foreground">{selected.code}</span>{" "}
-                    or an invite link from{" "}
-                    <Link className="underline underline-offset-2" href="/teacher/students">
-                      Classes
-                    </Link>
-                    . Sets you assign now will be waiting for them.
-                  </span>
-                </li>
-              )}
-              {shownElsewhere && (
-                <li className="flex gap-2.5">
-                  <History className="mt-0.5 size-4 shrink-0" aria-hidden />
-                  <span>
-                    {elsewhere.length === 1 ? "1 set" : `${elsewhere.length} sets`} from{" "}
-                    {elsewhereCourses.join(" and ")} {elsewhere.length === 1 ? "is" : "are"} still
-                    assigned from before the course changed. Students see{" "}
-                    {elsewhere.length === 1 ? "it" : "them"} under Other assignments; find{" "}
-                    {elsewhere.length === 1 ? "it" : "them"} in{" "}
-                    <Link className="underline underline-offset-2" href="/teacher/assignments">
-                      My Assignments
-                    </Link>
-                    .
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => dismissElsewhere(selected.id, elsewhere.length)}
-                    className="-my-0.5 ml-auto shrink-0 rounded-md p-0.5 hover:bg-muted hover:text-foreground"
-                    aria-label="Dismiss this note"
-                    title="Dismiss"
-                  >
-                    <ClickIcon icon={AnimatedX} className="size-4" aria-hidden />
-                  </button>
-                </li>
-              )}
-            </ul>
+          {selected?.onPaper && canView && (
+            // Said once, at the top: what this class can and cannot do.
+            <p className="flex items-start gap-2.5 rounded-2xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+              <Lock className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>
+                <span className="font-medium text-foreground">
+                  {selected.name} is on paper: worksheets only.
+                </span>{" "}
+                Print a set, then mark it done. Nothing can be assigned online. To change that,
+                switch the class to On Scorpio in its settings under{" "}
+                <Link className="underline underline-offset-2" href="/teacher/students">
+                  Classes
+                </Link>
+                .
+              </span>
+            </p>
           )}
+          {selected &&
+            (shownElsewhere || (canView && progress?.students === 0 && !selected.onPaper)) && (
+              // The class's loose ends, as one quiet box with a line each.
+              <ul className="space-y-1.5 rounded-2xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+                {canView && progress?.students === 0 && !selected.onPaper && (
+                  <li className="flex gap-2.5">
+                    <UserPlus className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <span>
+                      No students yet. Share the join code{" "}
+                      <span className="font-mono font-semibold text-foreground">
+                        {selected.code}
+                      </span>{" "}
+                      or an invite link from{" "}
+                      <Link className="underline underline-offset-2" href="/teacher/students">
+                        Classes
+                      </Link>
+                      . Sets you assign now will be waiting for them.
+                    </span>
+                  </li>
+                )}
+                {shownElsewhere && (
+                  <li className="flex gap-2.5">
+                    <History className="mt-0.5 size-4 shrink-0" aria-hidden />
+                    <span>
+                      {elsewhere.length === 1 ? "1 set" : `${elsewhere.length} sets`} from{" "}
+                      {elsewhereCourses.join(" and ")} {elsewhere.length === 1 ? "is" : "are"} still
+                      assigned from before the course changed. Students see{" "}
+                      {elsewhere.length === 1 ? "it" : "them"} under Other assignments; find{" "}
+                      {elsewhere.length === 1 ? "it" : "them"} in{" "}
+                      <Link className="underline underline-offset-2" href="/teacher/assignments">
+                        My Assignments
+                      </Link>
+                      .
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => dismissElsewhere(selected.id, elsewhere.length)}
+                      className="-my-0.5 ml-auto shrink-0 rounded-md p-0.5 hover:bg-muted hover:text-foreground"
+                      aria-label="Dismiss this note"
+                      title="Dismiss"
+                    >
+                      <ClickIcon icon={AnimatedX} className="size-4" aria-hidden />
+                    </button>
+                  </li>
+                )}
+              </ul>
+            )}
 
           {!written ? (
             <Card className="shadow-none" role="status">
@@ -879,13 +901,14 @@ export default function CoursesClient() {
       )}
       <SetPreviewDialog
         canShowKey
+        classId={selected?.id}
         target={preview}
         onClose={() => setPreview(null)}
         onAssign={
-          selected && preview
+          selected && preview && !selected.onPaper
             ? () => {
                 const s = roadmap.flatMap((u) => u.sets).find((x) => x.set.key === preview.set.key);
-                if (s && s.published && !s.assigned && !s.skipped) {
+                if (s && s.published && !s.assigned && !s.skipped && !s.paper) {
                   setPreview(null);
                   setAssigning({ label: `${s.set.key}: ${s.set.title}`, sets: toAssignable([s]) });
                 }

@@ -1,6 +1,7 @@
 import { pickSetProblems } from "@/lib/set-pick";
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
+import { classOnPaper, PAPER_CLASS_MESSAGE } from "@/lib/class-mode";
 import { withAuthorizedRequest } from "@/lib/auth-verify";
 import { adminDb, adminFieldWithValue } from "@/lib/firebase-admin";
 import { mergeAnswerKey, splitAssignmentQuestions } from "@/lib/assignment-security";
@@ -73,6 +74,8 @@ export const POST = withAuthorizedRequest(
       course = (await adminDb.collection("courses").doc(courseId).get()).data();
       if (course?.teacherId !== caller.uid)
         return NextResponse.json({ error: "Invalid class" }, { status: 403 });
+      if (classOnPaper(course))
+        return NextResponse.json({ error: PAPER_CLASS_MESSAGE }, { status: 409 });
       classDefaults = parseAssignmentDefaults(course.assignmentDefaults);
     }
 

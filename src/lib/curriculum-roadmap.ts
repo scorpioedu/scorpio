@@ -116,6 +116,8 @@ export interface RoadmapSet {
   dueDate: Date | null;
   /** The class leaves this set out (its plan); it is never offered for assigning. */
   skipped: boolean;
+  /** The class did this set on paper (its plan): it counts as done and is not offered for assigning. */
+  paper?: boolean;
   /** The class copy's own title when assigned (the teacher may have renamed it). */
   copyTitle?: string | null;
   /** An archived copy of this set in the class: assigning restores it instead of copying again. */
@@ -156,7 +158,7 @@ export function deriveRoadmap(
       const into = a.archived ? archivedByKey : assignedByKey;
       if (!into.has(a.curriculumSetKey)) into.set(a.curriculumSetKey, a);
     }
-  const { order, skipped } = normalisePlan(curriculumId, plan);
+  const { order, skipped, paper = [] } = normalisePlan(curriculumId, plan);
   const position = new Map(order.map((key, i) => [key, i]));
   const at = (key: string) => position.get(key) ?? Number.MAX_SAFE_INTEGER;
   const firstOfUnit = new Map<number, number>();
@@ -178,6 +180,8 @@ export function deriveRoadmap(
           dueDate: assignedByKey.get(set.key)?.dueDate ?? null,
           // An assigned set is being done, so it is not skipped (see livePlan).
           skipped: skipped.includes(set.key) && !assignedByKey.has(set.key),
+          // Assigned online wins over a paper mark: the class's results say where it stands.
+          ...(paper.includes(set.key) && !assignedByKey.has(set.key) ? { paper: true } : {}),
           ...(assignedByKey.get(set.key)?.title
             ? { copyTitle: assignedByKey.get(set.key)!.title }
             : {}),
@@ -194,7 +198,7 @@ export function deriveRoadmap(
             : {}),
         }));
       const wanted = sets.filter((s) => s.published && !s.skipped);
-      const assignable = wanted.filter((s) => !s.assigned);
+      const assignable = wanted.filter((s) => !s.assigned && !s.paper);
       return {
         unit: u.unit,
         info: u.info,

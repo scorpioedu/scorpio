@@ -108,7 +108,8 @@ function CreateAssignmentForm() {
   const initialCourseId = searchParams?.get("courseId");
   const { user, profile } = useAuth();
   const { classes, classId: selectedClassId } = useSelectedClass({ allowAll: true, mirror: false });
-  const courses: CourseItem[] = classes ?? [];
+  // A paper class is worksheets only: it cannot take an online assignment, so it is not offered.
+  const courses: CourseItem[] = (classes ?? []).filter((c) => !c.onPaper);
   const [chosenCourseId, setChosenCourseId] = useState("");
   const selectedCourseId =
     chosenCourseId ||

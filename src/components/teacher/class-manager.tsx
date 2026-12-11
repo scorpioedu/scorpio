@@ -1,5 +1,7 @@
 "use client";
 
+import { ClassModeChoice } from "@/components/teacher/class-mode-choice";
+import { lastClassOnPaper, rememberClassOnPaper } from "@/lib/class-mode";
 import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { pressed } from "@/lib/confetti";
 import { celebrateFirst } from "@/lib/first-time";
@@ -46,6 +48,8 @@ export interface TeacherClass {
   assignmentDefaults?: unknown;
   /** Whether students in the class may use Raise. Missing means off. */
   studentAi?: boolean;
+  /** A paper class: worksheets only. Missing means online. */
+  onPaper?: boolean;
 }
 
 /** Copies a class's join link or code. The button that asked shows success; a failure toasts. */
@@ -92,6 +96,7 @@ export function useClassManager({
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
   const [curriculum, setCurriculum] = useState<string | null>(null);
+  const [onPaper, setOnPaper] = useState(false);
   const [newDefaults, setNewDefaults] = useState<AssignmentDefaults | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState("");
@@ -100,16 +105,20 @@ export function useClassManager({
 
   function changeDialog(open: boolean) {
     if (open && !code) setCode(newClassCode());
+    // A new class starts the way the teacher's last one did.
+    if (open) setOnPaper(lastClassOnPaper());
     if (!open) setError("");
     setDialogOpen(open);
   }
 
   async function create() {
-    if (!user || !name.trim() || !code.trim()) return;
+    if (!user || !name.trim() || (!onPaper && !code.trim())) return;
+    if (onPaper && !curriculum) return setError("Pick the course this class prints from.");
     setError("");
     setCreating(true);
     const from = pressed();
-    const trimmedCode = code.trim();
+    // A paper class never shows its code, so an emptied field gets a fresh one.
+    const trimmedCode = code.trim() || newClassCode();
     try {
       const response = await authenticatedFetch("/api/courses", {
         method: "POST",
@@ -118,7 +127,8 @@ export function useClassManager({
           name,
           code: trimmedCode,
           ...(curriculum ? { curriculumId: curriculum } : {}),
-          ...(newDefaults ? { assignmentDefaults: newDefaults } : {}),
+          ...(newDefaults && !onPaper ? { assignmentDefaults: newDefaults } : {}),
+          ...(onPaper ? { onPaper: true } : {}),
         }),
       });
       const result = await response.json();
@@ -130,8 +140,10 @@ export function useClassManager({
         code: trimmedCode,
         teacherId: user.uid,
         curriculumId: curriculum,
-        ...(newDefaults ? { assignmentDefaults: newDefaults } : {}),
+        ...(newDefaults && !onPaper ? { assignmentDefaults: newDefaults } : {}),
+        ...(onPaper ? { onPaper: true } : {}),
       };
+      rememberClassOnPaper(onPaper);
       setClasses((current) => [created, ...current]);
       setName("");
       setCode("");
@@ -160,10 +172,16 @@ export function useClassManager({
         <DialogHeader>
           <DialogTitle>New class</DialogTitle>
           <DialogDescription>
-            Students join with the class code or the invite link.
+            {onPaper
+              ? "A paper class is worksheets only. Students do not join it."
+              : "Students join with the class code or the invite link."}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label>How students do the work</Label>
+            <ClassModeChoice id="new-class-mode" onPaper={onPaper} onChange={setOnPaper} />
+          </div>
           <div className="space-y-2">
             <Label htmlFor="new-class-name">Class name</Label>
             <Input
@@ -173,7 +191,7 @@ export function useClassManager({
               onChange={(e) => setName(e.target.value)}
             />
           </div>
-          <div className="space-y-2">
+          <div className={onPaper ? "hidden" : "space-y-2"}>
             <Label htmlFor="new-class-code">Class code</Label>
             <Input
               id="new-class-code"
@@ -204,10 +222,12 @@ export function useClassManager({
             <Label htmlFor="new-class-course">Course</Label>
             <CourseSelect id="new-class-course" value={curriculum} onChange={setCurriculum} />
             <p className="text-xs text-muted-foreground">
-              Optional. A class follows one course; you can change it later in the class settings.
+              {onPaper
+                ? "The course whose sets you print. You can change it later in the class settings."
+                : "Optional. A class follows one course; you can change it later in the class settings."}
             </p>
           </div>
-          <div className="space-y-2">
+          <div className={onPaper ? "hidden" : "space-y-2"}>
             {newDefaults ? (
               <>
                 <Label>Assignment settings</Label>
@@ -245,7 +265,7 @@ export function useClassManager({
         <DialogFooter>
           <StatefulButton
             onClick={create}
-            disabled={creating || !name.trim() || !code.trim()}
+            disabled={creating || !name.trim() || (!onPaper && !code.trim())}
             className="cursor-pointer"
             state={busyState(creating)}
             loadingText="Creating…"
@@ -273,7 +293,16 @@ export function useClassManager({
                 <span className="font-normal text-muted-foreground"> · Period {c.period}</span>
               ) : null}
             </p>
-            <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+            {c.onPaper && (
+              <p className="mt-0.5 text-xs text-muted-foreground">On paper · worksheets only</p>
+            )}
+            <div
+              className={
+                c.onPaper
+                  ? "hidden"
+                  : "mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground"
+              }
+            >
               <span className="font-mono font-medium text-foreground/80">{c.code}</span>
               <CopyButton
                 onCopy={() => copyClassInvite(c, false)}

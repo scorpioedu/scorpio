@@ -151,6 +151,21 @@ describe("PATCH /api/assignments/{id}", () => {
     expect(updates("assignments/a1")[1].archivedAt).toBeNull();
   });
 
+  test("a paper class is worksheets only: an archived copy cannot be put back", async () => {
+    mockDocs.set("courses/c1", { teacherId: "t1", onPaper: true });
+    // Archiving is still allowed (the copy goes away from students).
+    expect((await patch("a1", { archived: true })).status).toBe(200);
+    mockDocs.set("assignments/a1", { ...mockDocs.get("assignments/a1"), archivedAt: new Date() });
+    const res = await patch("a1", { archived: false });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/on paper/);
+    expect(updates("assignments/a1")).toHaveLength(1);
+    // Other edits to the copy are not affected, and an online class restores as before.
+    expect((await patch("a1", { title: "Forces 2" })).status).toBe(200);
+    mockDocs.set("courses/c1", { teacherId: "t1" });
+    expect((await patch("a1", { archived: false })).status).toBe(200);
+  });
+
   test("a changed key re-grades that answer, keeps the others, and splits the key", async () => {
     const res = await patch("a1", {
       questions: [

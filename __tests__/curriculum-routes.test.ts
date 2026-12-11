@@ -543,6 +543,22 @@ describeWithContent("class follows a course", () => {
     expect(mockDocs.get("courses/c1")!.curriculumId).toBeUndefined();
   });
 
+  test("a paper class always follows a course", async () => {
+    const make = (body: Data) =>
+      createClass(post("/api/courses", { name: "AP", code: "ABCDEF12", ...body }));
+    expect((await make({ onPaper: true })).status).toBe(400);
+    expect(mockWrites).toEqual([]);
+    expect((await make({ onPaper: true, curriculumId: "ap-physics-1" })).status).toBe(200);
+    expect(mockWrites.find((w) => w.path.startsWith("courses/"))!.data).toMatchObject({
+      onPaper: true,
+      curriculumId: "ap-physics-1",
+    });
+    // And cannot stop following one while it is on paper.
+    mockDocs.set("courses/c1", { teacherId: "t1", curriculumId: "ap-physics-1", onPaper: true });
+    expect((await patch("c1", { curriculumId: null })).status).toBe(400);
+    expect((await patch("c1", { curriculumId: "ap-physics-2" })).status).toBe(200);
+  });
+
   test("creating a class can follow a known course; unknown is 400 and creates nothing", async () => {
     const make = (body: Data) =>
       createClass(post("/api/courses", { name: "AP", code: "ABCDEF12", ...body }));
