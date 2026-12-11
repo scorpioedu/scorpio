@@ -179,6 +179,26 @@ test("a teacher prints a set, changes the worksheet and counts it as done on pap
     await page.emulateMedia({ media: "screen" });
   });
 
+  await test.step("the answer key prints by itself, for one copy next to thirty worksheets", async () => {
+    await page.evaluate(() => {
+      window.print = () => undefined;
+    });
+    await page.getByRole("button", { name: "Options" }).click();
+    await page.getByRole("button", { name: "Print only the answer key" }).click();
+    await page.emulateMedia({ media: "print" });
+    const sheet = page.locator("main.worksheet");
+    await expect(sheet.getByRole("heading", { name: "Answer key" })).toBeVisible();
+    await expect(sheet).toContainText("KEY-1B-2");
+    await expect(problems(page).first()).toBeHidden();
+    await expect(page.getByRole("button", { name: "Print only the answer key" })).toBeHidden();
+    // Nothing went to students, so it does not ask to count the set; the worksheet prints again after.
+    await closePrintDialog(page);
+    await expect(page.getByRole("button", { name: "Mark done" })).toHaveCount(0);
+    await expect(problems(page).first()).toBeVisible();
+    await page.emulateMedia({ media: "screen" });
+    await page.keyboard.press("Escape");
+  });
+
   await test.step("it saves as a PDF, and fits a phone screen", async () => {
     const pdf = await page.pdf({ format: "Letter" });
     expect(pdf.byteLength).toBeGreaterThan(5_000);

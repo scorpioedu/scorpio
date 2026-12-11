@@ -389,9 +389,18 @@ export function Sheet({
   );
 }
 
-export function AnswerKey({ sets }: { sets: { key: string; title: string; items: Item[] }[] }) {
+export function AnswerKey({
+  sets,
+  alone,
+  className,
+}: {
+  sets: { key: string; title: string; items: Item[] }[];
+  /** Printed by itself: it starts the paper, with no page break before it. */
+  alone?: boolean;
+  className?: string;
+}) {
   return (
-    <section className="mt-12 break-before-page print:mt-0">
+    <section className={cn(!alone && "mt-12 break-before-page print:mt-0", className)}>
       <h2 className="text-[1.3em] font-semibold">Answer key</h2>
       <p className="text-[0.86em] text-neutral-600">For the teacher. Not for handing out.</p>
       {sets.map((s) => (

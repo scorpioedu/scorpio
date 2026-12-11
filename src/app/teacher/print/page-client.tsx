@@ -147,6 +147,8 @@ export default function PrintClient() {
   const [scope, setScope] = useState<"set" | "unit">("set");
   const [format, setFormatState] = useState<Format>(loadFormat);
   const [answerKey, setAnswerKey] = useState(false);
+  // The key printed by itself (one copy for the teacher, while the worksheet goes out in thirty).
+  const [keyOnly, setKeyOnly] = useState(false);
   // The teacher's own changes, kept on this device under their account. `saved` is what was there
   // when the page opened; `edits` is what they have changed since (it wins).
   const uid = useAuth().user?.uid ?? "";
@@ -232,10 +234,17 @@ export default function PrintClient() {
   // stands only while those are still the sets on screen.
   const shownKeys = wanted.map((s) => s.key).join();
   useEffect(() => {
-    const ask = () => setOffer(shownKeys);
+    // Printing only the key hands nothing to students, so there is nothing to count as done.
+    const ask = () => {
+      if (keyOnly) setKeyOnly(false);
+      else setOffer(shownKeys);
+    };
     window.addEventListener("afterprint", ask);
     return () => window.removeEventListener("afterprint", ask);
-  }, [shownKeys]);
+  }, [shownKeys, keyOnly]);
+  useEffect(() => {
+    if (keyOnly) window.print();
+  }, [keyOnly]);
   const wantedIds = wanted.map((s) => publishedId(s.key)).filter((id): id is string => !!id);
   const missing = wantedIds.filter((id) => !(id in pools)).join(",");
 
@@ -404,10 +413,22 @@ export default function PrintClient() {
                   <SlidersHorizontal aria-hidden /> Options
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-72 space-y-4">
+              <PopoverContent align="end" className="w-72 space-y-4 print:hidden">
                 <Option checked={answerKey} onChange={setAnswerKey}>
                   Print the answer key (own page)
                 </Option>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  disabled={!ready}
+                  onClick={() => setKeyOnly(true)}
+                >
+                  <Printer aria-hidden /> Print only the answer key
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  One key for you, without printing it with every copy.
+                </p>
                 <hr className="border-border" />
                 <Choices
                   label="Font"
@@ -503,20 +524,26 @@ export default function PrintClient() {
           </p>
         ) : (
           <>
-            {sheets.map((s, i) => (
-              <Sheet
-                key={s.key}
-                first={i === 0}
-                title={s.title}
-                subtitle={subtitle || curriculum.name}
-                items={s.items}
-                format={format}
-                onTitle={(title) => edit(s.key, { title })}
-                onSubtitle={setSubtitle}
-                onItems={(items) => edit(s.key, { items })}
-              />
-            ))}
-            {answerKey && <AnswerKey sets={sheets} />}
+            <div className={cn(keyOnly && "print:hidden")}>
+              {sheets.map((s, i) => (
+                <Sheet
+                  key={s.key}
+                  first={i === 0}
+                  title={s.title}
+                  subtitle={subtitle || curriculum.name}
+                  items={s.items}
+                  format={format}
+                  onTitle={(title) => edit(s.key, { title })}
+                  onSubtitle={setSubtitle}
+                  onItems={(items) => edit(s.key, { items })}
+                />
+              ))}
+            </div>
+            {keyOnly ? (
+              <AnswerKey sets={sheets} alone className={cn(!answerKey && "hidden print:block")} />
+            ) : (
+              answerKey && <AnswerKey sets={sheets} />
+            )}
           </>
         )}
       </main>
