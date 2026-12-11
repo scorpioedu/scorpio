@@ -242,6 +242,7 @@ export default function StudentsPage() {
                           <div className="flex items-center gap-3">
                             <UserAvatar
                               avatar={student.avatar}
+                              uid={student.id}
                               name={student.name}
                               email={student.email}
                             />

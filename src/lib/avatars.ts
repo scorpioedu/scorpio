@@ -1,7 +1,14 @@
 /**
  * Profile pictures: a user picks one of the built-in avatars (src/components/avatar-art.tsx) and
- * its id is stored as `users/{uid}.avatar`. With no choice the app shows their initials.
+ * its id is stored as `users/{uid}.avatar`. With no choice the app shows their initials, so nobody
+ * is ever given a face they did not choose.
  */
+
+/**
+ * Stored as the avatar by someone who chose their initials over any of the pictures. It looks the
+ * same as no choice, but records that they have chosen (the student Home card stops asking).
+ */
+export const INITIALS_AVATAR = "initials";
 
 /** Up to two initials from a name, falling back to the email and then to `fallback`. */
 export function initialsOf(name?: string | null, email?: string | null, fallback = "U"): string {

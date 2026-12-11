@@ -1,9 +1,9 @@
 import { findAvatar } from "../src/components/avatar-art";
-import { initialsOf } from "../src/lib/avatars";
+import { INITIALS_AVATAR, initialsOf } from "../src/lib/avatars";
 
 describe("profile pictures", () => {
   it("finds no picture for unset, unknown or non-string values", () => {
-    for (const value of [undefined, null, "", "retired-avatar", 3]) {
+    for (const value of [undefined, null, "", "retired-avatar", INITIALS_AVATAR, 3]) {
       expect(findAvatar(value)).toBeUndefined();
     }
   });

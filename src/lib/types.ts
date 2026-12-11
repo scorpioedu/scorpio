@@ -16,6 +16,8 @@ export interface UserPreferences {
   welcomeSkipped?: boolean;
   /** Teachers: id of the newest "What's new" entry they dismissed (src/lib/whats-new.ts). */
   whatsNewSeen?: string;
+  /** Students: they closed the "Pick your profile picture" card on Home without picking. */
+  avatarNudgeDismissed?: boolean;
 }
 
 export interface UserProfile {

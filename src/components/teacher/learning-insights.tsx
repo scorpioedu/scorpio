@@ -211,7 +211,12 @@ function StudentProfileRow({
   const updating = updatingStudentId === student.id;
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
-      <UserAvatar avatar={student.avatar} name={student.name} email={student.email} />
+      <UserAvatar
+        avatar={student.avatar}
+        uid={student.id}
+        name={student.name}
+        email={student.email}
+      />
       <div className="min-w-0 flex-1 basis-24">
         <p className="break-words text-sm font-medium">{student.name}</p>
         {student.email && <p className="truncate text-xs text-muted-foreground">{student.email}</p>}

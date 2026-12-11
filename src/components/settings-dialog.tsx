@@ -184,6 +184,7 @@ export function SettingsDialog({
               <div className="flex items-center gap-3">
                 <UserAvatar
                   avatar={profile?.avatar}
+                  uid={user?.uid}
                   name={profile?.displayName || user?.displayName}
                   email={user?.email}
                   className="size-11 text-sm"
@@ -201,6 +202,8 @@ export function SettingsDialog({
                 <AvatarPicker
                   uid={user.uid}
                   value={profile?.avatar}
+                  name={profile?.displayName || user.displayName}
+                  email={user.email}
                   seenBy={
                     studentRole ? "Your teacher" : role === "teacher" ? "Your students" : undefined
                   }

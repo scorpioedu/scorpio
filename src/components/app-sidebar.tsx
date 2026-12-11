@@ -262,6 +262,7 @@ function SustainabilityDialogItem({ label }: { label: string }) {
  */
 function ProfileSettingsButton({
   avatar,
+  uid,
   fallback,
   displayName,
   name,
@@ -269,6 +270,7 @@ function ProfileSettingsButton({
   isCollapsed,
 }: {
   avatar?: string | null;
+  uid?: string;
   /** The role label, for the initials when there is no name or email. */
   fallback: string;
   /** The person's own name, if any; `name` may be the role label instead. */
@@ -296,6 +298,7 @@ function ProfileSettingsButton({
           >
             <UserAvatar
               avatar={avatar}
+              uid={uid}
               name={displayName}
               email={email}
               fallback={fallback}
@@ -345,6 +348,7 @@ function SidebarFooterSection({
       {collapseInTopBar ? (
         <ProfileSettingsButton
           avatar={profile?.avatar}
+          uid={user?.uid}
           fallback={roleLabel}
           displayName={displayName}
           name={displayName || roleLabel}
@@ -357,6 +361,7 @@ function SidebarFooterSection({
           <div className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-muted/40 group-data-[state=collapsed]/sidebar:justify-center">
             <UserAvatar
               avatar={profile?.avatar}
+              uid={user?.uid}
               name={displayName}
               email={email}
               fallback={roleLabel}

@@ -11,6 +11,8 @@ export interface AvatarSpec {
   id: string;
   /** Read by screen readers in the picker. */
   label: string;
+  /** The colour behind the picture; initials tiles borrow these colours too. */
+  background: string;
 }
 
 export const AVATARS: readonly AvatarSpec[] = [];

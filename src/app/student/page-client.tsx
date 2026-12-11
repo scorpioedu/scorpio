@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { collection, getDocs, query, where, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useStudentAi } from "@/contexts/student-ai-context";
+import { AvatarNudge } from "@/components/student/avatar-nudge";
 import { UserAvatar } from "@/components/user-avatar";
 import { useAuth } from "@/contexts/auth-context";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -441,6 +442,8 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
         />
       </WorkspaceHeader>
 
+      <AvatarNudge />
+
       {enrollmentError ? (
         <Card className="shadow-none">
           <CardHeader>
@@ -506,6 +509,7 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
                   {teacherName && (
                     <UserAvatar
                       avatar={teacherAvatar}
+                      uid={teacherId ?? undefined}
                       name={teacherName}
                       className="size-5 text-[9px]"
                     />
