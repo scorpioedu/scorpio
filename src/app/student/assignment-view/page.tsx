@@ -198,8 +198,8 @@ function AssignmentDetailContent() {
   const draftReadyRef = useRef(false);
   /** The answers the server draft last held, to tell whether there is anything to sync. */
   const lastSyncedRef = useRef<Answers>({});
-  /** One server save at a time (manual or automatic). */
-  const savingRef = useRef(false);
+  /** One server save at a time (manual or automatic): the one in flight, if any. */
+  const savingRef = useRef<Promise<boolean> | null>(null);
   /** The latest server save, kept current by an effect after its definition. */
   const syncDraftRef = useRef<() => Promise<void>>(async () => {});
   /** The current answers, for the autosave timer and for answers typed during a save. */
@@ -823,17 +823,32 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
    * Saves the answers as the server draft. `quiet` is the autosave: no toasts, no button state, and
    * a failure leaves the copy in this browser to be synced next time.
    */
-  const saveDraftToServer = async (quiet: boolean) => {
+  const saveDraftToServer = async (quiet: boolean): Promise<boolean> => {
+    if (!assignment || !user || submittingRef.current || submitted) return false;
+    if (savingRef.current) {
+      // An autosave is running. The next tick picks up anything newer; a click waits for it and
+      // then saves, so "Save draft & leave" never silently stays put.
+      if (quiet) return false;
+      await savingRef.current.catch(() => false);
+    }
+    const run = writeDraft(quiet);
+    savingRef.current = run;
+    try {
+      return await run;
+    } finally {
+      if (savingRef.current === run) savingRef.current = null;
+    }
+  };
+
+  const writeDraft = async (quiet: boolean): Promise<boolean> => {
     if (!assignment || !user) return false;
-    if (savingRef.current || submittingRef.current || submitted) return false;
-    savingRef.current = true;
     if (quiet) {
       setAutosaveStatus("saving");
     } else {
       ignoreNextBlurRef.current = true;
       setSavingDraft(true);
     }
-    const sent = answers;
+    const sent = answersRef.current;
     try {
       // Fetch student name from profile or students collection
       let studentName = profile?.displayName || user.displayName || "";
@@ -886,7 +901,6 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
       if (!quiet) toast.error("Failed to save draft.");
       return false;
     } finally {
-      savingRef.current = false;
       if (!quiet) setSavingDraft(false);
     }
   };
