@@ -23,6 +23,21 @@ export interface WhatsNewEntry {
 
 export const WHATS_NEW: WhatsNewEntry[] = [
   {
+    id: "2026-12-11-profile-pictures",
+    date: "2026-12-11",
+    title: "Profile pictures",
+    items: [
+      {
+        text: "You and your students can now pick a profile picture from a set of pixel portraits, or keep your initials. Yours is in Settings, which opens from your name at the bottom of the sidebar.",
+      },
+      {
+        text: "Students are asked once, on their Home page. Their pictures show next to their names in your class roster.",
+        href: "/teacher/students",
+        linkLabel: "Open your classes",
+      },
+    ],
+  },
+  {
     id: "2026-11-27-student-raise-off",
     date: "2026-11-27",
     title: "Raise is now off for students unless you turn it on",
