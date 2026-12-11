@@ -1,3 +1,4 @@
+import { classOnPaper, PAPER_CLASS_MESSAGE } from "@/lib/class-mode";
 import { NextResponse } from "next/server";
 import { hintsAllowedFor } from "@/lib/student-ai";
 import { withAuthorizedRequest } from "@/lib/auth-verify";
@@ -56,6 +57,17 @@ export const PATCH = withAuthorizedRequest(
             { error: "Turn on Raise for this class before allowing hints on an assignment." },
             { status: 400 },
           );
+      }
+      // A paper class is worksheets only: a hidden or archived copy cannot be put back in front of
+      // its students (the same lock POST /api/assignments and /clone apply).
+      if (archived === false && current.archivedAt != null) {
+        const courseId = current.courseId;
+        const course =
+          typeof courseId === "string" && courseId && !courseId.includes("/")
+            ? (await adminDb.collection("courses").doc(courseId).get()).data()
+            : undefined;
+        if (classOnPaper(course))
+          return NextResponse.json({ error: PAPER_CLASS_MESSAGE }, { status: 409 });
       }
       if (title !== undefined) update.title = title;
       if (dueDate !== undefined) {

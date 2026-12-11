@@ -9,6 +9,20 @@ export interface CurriculumPlan {
   order: string[];
   /** Keys the class leaves out. */
   skipped: string[];
+  /**
+   * Keys the class did on paper (a printed worksheet): they count as done without an assignment.
+   * Left out when there are none. A key is never both skipped and on paper.
+   */
+  paper?: string[];
+}
+
+/** The plan's parts beyond its order, as they are stored (no empty `paper`). */
+function marks(order: readonly string[], skipped: readonly string[], paper: readonly string[]) {
+  const onPaper = order.filter((k) => paper.includes(k) && !skipped.includes(k));
+  return {
+    skipped: order.filter((k) => skipped.includes(k)),
+    ...(onPaper.length ? { paper: onPaper } : {}),
+  };
 }
 
 /** "4A" -> 4. */
@@ -40,7 +54,7 @@ function grouped(order: readonly string[]): Map<number, string[]> {
 export function normalisePlan(curriculumId: string, raw: unknown): CurriculumPlan {
   const all = defaultOrder(curriculumId);
   const known = new Set(all);
-  const r = (raw ?? {}) as { order?: unknown; skipped?: unknown };
+  const r = (raw ?? {}) as { order?: unknown; skipped?: unknown; paper?: unknown };
   const stored = Array.isArray(r.order)
     ? [...new Set(r.order.filter((k): k is string => typeof k === "string" && known.has(k)))]
     : [];
@@ -52,7 +66,10 @@ export function normalisePlan(curriculumId: string, raw: unknown): CurriculumPla
   const skipped = Array.isArray(r.skipped)
     ? all.filter((k) => (r.skipped as unknown[]).includes(k))
     : [];
-  return { order: [...units.values()].flat(), skipped };
+  const paper = Array.isArray(r.paper)
+    ? all.filter((k) => (r.paper as unknown[]).includes(k) && !skipped.includes(k))
+    : [];
+  return { order: [...units.values()].flat(), skipped, ...(paper.length ? { paper } : {}) };
 }
 
 /** Strict check for the route: the order must list every set once, with each unit's sets together. */
@@ -62,7 +79,7 @@ export function parsePlan(
 ): { ok: true; plan: CurriculumPlan } | { ok: false; error: string } {
   const all = defaultOrder(curriculumId);
   if (!all.length) return { ok: false, error: "Unknown course" };
-  const r = (raw ?? {}) as { order?: unknown; skipped?: unknown };
+  const r = (raw ?? {}) as { order?: unknown; skipped?: unknown; paper?: unknown };
   if (!Array.isArray(r.order) || !Array.isArray(r.skipped))
     return { ok: false, error: "A plan needs an order and a list of skipped sets" };
   const known = new Set(all);
@@ -84,16 +101,21 @@ export function parsePlan(
   }
   if (!r.skipped.every((k) => typeof k === "string" && known.has(k)))
     return { ok: false, error: "Unknown set in the skipped list" };
-  return {
-    ok: true,
-    plan: { order, skipped: all.filter((k) => (r.skipped as string[]).includes(k)) },
-  };
+  if (r.paper !== undefined && r.paper !== null) {
+    if (!Array.isArray(r.paper) || !r.paper.every((k) => typeof k === "string" && known.has(k)))
+      return { ok: false, error: "Unknown set in the on-paper list" };
+  }
+  const skipped = all.filter((k) => (r.skipped as string[]).includes(k));
+  const paper = Array.isArray(r.paper)
+    ? all.filter((k) => (r.paper as string[]).includes(k) && !skipped.includes(k))
+    : [];
+  return { ok: true, plan: { order, skipped, ...(paper.length ? { paper } : {}) } };
 }
 
 /** True when the plan changes nothing, so the class doc does not need one. */
 export function isDefaultPlan(curriculumId: string, plan: CurriculumPlan): boolean {
   const all = defaultOrder(curriculumId);
-  return plan.skipped.length === 0 && plan.order.join() === all.join();
+  return plan.skipped.length === 0 && !plan.paper?.length && plan.order.join() === all.join();
 }
 
 /** Move a whole unit one place earlier (-1) or later (1). Out of range leaves the order alone. */
@@ -122,7 +144,25 @@ export function toggleSkipped(plan: CurriculumPlan, key: string): CurriculumPlan
   const skipped = plan.skipped.includes(key)
     ? plan.skipped.filter((k) => k !== key)
     : [...plan.skipped, key];
-  return { order: plan.order, skipped: plan.order.filter((k) => skipped.includes(k)) };
+  return { order: plan.order, ...marks(plan.order, skipped, plan.paper ?? []) };
+}
+
+/** Is the set marked done on paper? */
+export function isOnPaper(plan: CurriculumPlan, key: string): boolean {
+  return !!plan.paper?.includes(key);
+}
+
+/** Mark sets done on paper (`on`) or take the mark away. Marking a skipped set un-skips it. */
+export function withPaper(
+  plan: CurriculumPlan,
+  keys: readonly string[],
+  on: boolean,
+): CurriculumPlan {
+  const paper = on
+    ? [...(plan.paper ?? []), ...keys]
+    : (plan.paper ?? []).filter((k) => !keys.includes(k));
+  const skipped = on ? plan.skipped.filter((k) => !keys.includes(k)) : plan.skipped;
+  return { order: plan.order, ...marks(plan.order, skipped, paper) };
 }
 
 /** Skip a set (no change when it is skipped already). */
@@ -136,7 +176,10 @@ export function withSkipped(plan: CurriculumPlan, key: string): CurriculumPlan {
  */
 export function livePlan(plan: CurriculumPlan, assignedKeys: ReadonlySet<string>): CurriculumPlan {
   const skipped = plan.skipped.filter((k) => !assignedKeys.has(k));
-  return skipped.length === plan.skipped.length ? plan : { order: plan.order, skipped };
+  const paper = (plan.paper ?? []).filter((k) => !assignedKeys.has(k));
+  return skipped.length === plan.skipped.length && paper.length === (plan.paper?.length ?? 0)
+    ? plan
+    : { order: plan.order, ...marks(plan.order, skipped, paper) };
 }
 
 /** Put a whole unit at position `to` among the units (drag and drop). Out of range is clamped. */

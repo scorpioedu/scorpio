@@ -5,7 +5,8 @@
 // Name, period and description save together (Save, in the footer); the assignment settings have
 // their own Save; everything else saves at once.
 import { useState, type ReactNode } from "react";
-import { ArchiveRestore, Loader2 } from "lucide-react";
+import { ArchiveRestore, Loader2, Lock } from "lucide-react";
+import { ClassModeChoice } from "@/components/teacher/class-mode-choice";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArchiveIcon as AnimatedArchive } from "@animateicons/react/lucide/archive-icon";
 import { RotateCcwIcon as AnimatedRotateCcw } from "@animateicons/react/lucide/rotate-ccw-icon";
@@ -47,6 +48,8 @@ export interface ClassSettingsValue {
   assignmentDefaults?: unknown;
   /** Whether students in the class may use Raise. Missing means off. */
   studentAi?: boolean;
+  /** A paper class: worksheets only. Missing means online. */
+  onPaper?: boolean;
 }
 
 async function call(path: string, method: string, body?: unknown) {
@@ -63,12 +66,16 @@ async function call(path: string, method: string, body?: unknown) {
 function Section({
   title,
   description,
+  hidden,
   children,
 }: {
   title: string;
   description?: ReactNode;
+  /** Left out altogether (a paper class has no online settings). */
+  hidden?: boolean;
   children: ReactNode;
 }) {
+  if (hidden) return null;
   return (
     <section className="space-y-3 py-5 first:pt-4 last:pb-4">
       <div className="space-y-0.5">
@@ -106,6 +113,26 @@ const RAISE_CAUTIONS: { title: string; text: string }[] = [
   },
 ];
 
+/** What switching a class to paper does, shown before it happens. */
+const PAPER_SWITCH_POINTS: { title: string; text: string }[] = [
+  {
+    title: "Worksheets only.",
+    text: "You print each set and mark it done yourself. Assign is replaced by Print everywhere in Course.",
+  },
+  {
+    title: "Nothing new goes online.",
+    text: "You cannot assign sets to this class, and its join code and Raise settings are hidden.",
+  },
+  {
+    title: "Nothing is deleted.",
+    text: "Assignments the class already has stay open to its students, with their results.",
+  },
+  {
+    title: "You can switch back.",
+    text: "Choose On Scorpio here at any time and everything works as before.",
+  },
+];
+
 export function ClassSettingsDialog({
   value,
   open,
@@ -122,14 +149,15 @@ export function ClassSettingsDialog({
   const [name, setName] = useState(value.name);
   const [period, setPeriod] = useState(value.period ?? "");
   const [description, setDescription] = useState(value.description ?? "");
-  const [busy, setBusy] = useState<"" | "save" | "code" | "archive" | "course" | "defaults" | "ai">(
-    "",
-  );
-  const [confirm, setConfirm] = useState<"" | "code" | "delete" | "ai">("");
+  const [busy, setBusy] = useState<
+    "" | "save" | "code" | "archive" | "course" | "defaults" | "ai" | "mode"
+  >("");
+  const [confirm, setConfirm] = useState<"" | "code" | "delete" | "ai" | "paper">("");
   const [defaults, setDefaults] = useState<AssignmentDefaults>(() =>
     resolveAssignmentDefaults(value.assignmentDefaults),
   );
   const path = `/api/courses/${encodeURIComponent(value.id)}`;
+  const paper = value.onPaper === true;
   const dirty =
     name.trim() !== value.name ||
     period.trim() !== (value.period ?? "") ||
@@ -236,6 +264,28 @@ export function ClassSettingsDialog({
     }
   };
 
+  /** Online or on paper saves at once, with Undo. Going to paper asks first: it locks the class. */
+  const setOnPaper = async (onPaper: boolean) => {
+    const change = async (next: boolean) => {
+      await call(path, "PATCH", { onPaper: next });
+      onChanged({ onPaper: next });
+    };
+    setBusy("mode");
+    try {
+      await change(onPaper);
+      undoToast(
+        onPaper
+          ? `"${value.name}" is on paper now: worksheets only.`
+          : `"${value.name}" is online now. You can assign sets again.`,
+        () => change(!onPaper),
+      );
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not change the class");
+    } finally {
+      setBusy("");
+    }
+  };
+
   const regenerate = async () => {
     setBusy("code");
     try {
@@ -334,7 +384,31 @@ export function ClassSettingsDialog({
               />
             </Section>
 
-            <Section title="Raise for students">
+            <Section
+              title="How students do the work"
+              description={
+                paper
+                  ? "This class is on paper. It is locked to worksheets until you switch it to On Scorpio."
+                  : undefined
+              }
+            >
+              <ClassModeChoice
+                id="class-mode"
+                onPaper={paper}
+                disabled={busy !== ""}
+                note={false}
+                // Going to paper asks first; coming back is immediate.
+                onChange={(next) => (next ? setConfirm("paper") : void setOnPaper(false))}
+              />
+              {paper && !value.curriculumId && (
+                <p role="alert" className="text-xs text-destructive">
+                  Pick a course below: a paper class prints its worksheets from one.
+                </p>
+              )}
+            </Section>
+
+            {/* Everything below this point is about students working online. */}
+            <Section title="Raise for students" hidden={paper}>
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-0.5">
                   <Label htmlFor="class-student-ai">Let students in this class use Raise</Label>
@@ -356,6 +430,7 @@ export function ClassSettingsDialog({
             </Section>
 
             <Section
+              hidden={paper}
               title="New assignments start with"
               description="Settings for assignments you make in this class from now on. You can still change one assignment, and existing ones are not touched."
             >
@@ -379,6 +454,7 @@ export function ClassSettingsDialog({
             </Section>
 
             <Section
+              hidden={paper}
               title="Join code"
               description="Students join the class with this code. A new code stops the old one working; students already in the class stay in it."
             >
@@ -487,6 +563,43 @@ export function ClassSettingsDialog({
               }}
             >
               Turn on Raise
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={confirm === "paper"} onOpenChange={(o) => !o && setConfirm("")}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Switch this class to paper?</DialogTitle>
+            <DialogDescription>
+              &ldquo;{value.name}&rdquo; will be locked to worksheets until you switch it back.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-2.5 text-sm">
+            {PAPER_SWITCH_POINTS.map(({ title, text }) => (
+              <li key={title} className="flex gap-2.5">
+                <span
+                  aria-hidden
+                  className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/60"
+                />
+                <span>
+                  <span className="font-medium text-foreground">{title}</span>{" "}
+                  <span className="text-muted-foreground">{text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirm("")}>
+              Keep it online
+            </Button>
+            <Button
+              onClick={() => {
+                setConfirm("");
+                void setOnPaper(true);
+              }}
+            >
+              <Lock /> Switch to paper
             </Button>
           </DialogFooter>
         </DialogContent>

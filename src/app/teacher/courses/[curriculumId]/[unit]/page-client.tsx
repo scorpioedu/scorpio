@@ -7,7 +7,8 @@
 // course: a unit of another course is not shown for that class.
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { User, Users, UsersRound } from "lucide-react";
+import { Printer, User, Users, UsersRound } from "lucide-react";
+import { printHref } from "@/lib/print-href";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
@@ -244,6 +245,8 @@ export default function UnitGuideClient({
   }, [topicGuides.guide]);
 
   const follows = selected?.curriculumId === curriculumId;
+  // A paper class is worksheets only: its sets are printed, never assigned.
+  const paperOnly = selected?.onPaper === true;
   const roadmap = useMemo(
     () =>
       deriveRoadmap(
@@ -394,7 +397,7 @@ export default function UnitGuideClient({
               <p className="max-w-2xl leading-relaxed text-muted-foreground">{info.summary}</p>
             )}
           </div>
-          {classReady && roadmapUnit.assignable.length > 0 && (
+          {classReady && !paperOnly && roadmapUnit.assignable.length > 0 && (
             <Button asChild>
               <Link href={assignHref(unit)}>
                 <ClickIcon icon={AnimatedPlus} aria-hidden />{" "}
@@ -447,7 +450,9 @@ export default function UnitGuideClient({
               const result = s.assigned ? progress?.sets[s.set.key] : undefined;
               const outOf = result ? Math.max(students, result.submitted) : 0;
               const title = setDisplayTitle(curriculumId, s);
-              const canAssign = classReady && !!s.published && !s.assigned && !s.skipped;
+              const open_ = classReady && !!s.published && !s.assigned && !s.skipped && !s.paper;
+              const canAssign = open_ && !paperOnly;
+              const canPrint = open_ && paperOnly;
               const caught = p?.misconceptions ?? [];
               const seen = caught.filter((m) => hit.has(m.tag)).length;
               return (
@@ -487,7 +492,9 @@ export default function UnitGuideClient({
                           {hasClass && !classReady
                             ? "Loading…"
                             : hasClass || !s.published
-                              ? STATUS_LABEL[st]
+                              ? s.paper
+                                ? "Done on paper"
+                                : STATUS_LABEL[st]
                               : "Ready to assign"}
                         </span>
                         {s.assigned && s.dueDate && <span>· due {shortDate(s.dueDate)}</span>}
@@ -607,6 +614,16 @@ export default function UnitGuideClient({
                         <Link href={assignHref(s.set.key)}>
                           <ClickIcon icon={AnimatedPlus} aria-hidden />{" "}
                           {s.archivedId ? "Restore" : "Assign"}
+                        </Link>
+                      </Button>
+                    )}
+                    {canPrint && (
+                      <Button size="sm" asChild>
+                        <Link
+                          href={printHref(curriculumId, s.set.key, selected?.id)}
+                          target="_blank"
+                        >
+                          <Printer aria-hidden /> Print
                         </Link>
                       </Button>
                     )}
@@ -816,7 +833,12 @@ export default function UnitGuideClient({
         )}
       </nav>
 
-      <SetPreviewDialog canShowKey target={preview} onClose={() => setPreview(null)} />
+      <SetPreviewDialog
+        canShowKey
+        classId={selected?.id}
+        target={preview}
+        onClose={() => setPreview(null)}
+      />
       <LessonDialog
         course={curriculum.apCourse}
         guide={topicGuides.guide}

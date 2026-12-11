@@ -12,6 +12,8 @@ import {
   toggleSkipped,
   unitOrder,
   withSkipped,
+  withPaper,
+  isOnPaper,
 } from "../src/lib/curriculum-plan";
 import { deriveRoadmap, nextUnit } from "../src/lib/curriculum-roadmap";
 import { paceCourse, respaceDueDates, shiftDueDates } from "../src/lib/course-pacing";
@@ -279,5 +281,43 @@ describe("starting a course part-way through", () => {
     const p2 = planStartingAt("ap-physics-2", "10A");
     expect(p2.skipped).toEqual(["9A", "9B", "9C", "9D"]);
     expect(parsePlan("ap-physics-2", p2).ok).toBe(true);
+  });
+});
+
+describe("sets done on paper", () => {
+  const base = { order: all, skipped: ["1D"] };
+
+  test("marking and unmarking", () => {
+    const marked = withPaper(base, ["1B", "1A"], true);
+    expect(marked.paper).toEqual(["1A", "1B"]); // kept in plan order
+    expect(isOnPaper(marked, "1A")).toBe(true);
+    expect(withPaper(marked, ["1A", "1B"], false)).toEqual(base); // no empty list left behind
+  });
+
+  test("a set is never both skipped and on paper", () => {
+    const marked = withPaper(base, ["1D"], true);
+    expect(marked).toEqual({ order: all, skipped: [], paper: ["1D"] });
+    expect(toggleSkipped(marked, "1D")).toEqual({ order: all, skipped: ["1D"] });
+  });
+
+  test("stored plans: read leniently, checked strictly", () => {
+    expect(normalisePlan(ID, { order: all, skipped: ["1D"], paper: ["1D", "1A", "zz"] })).toEqual({
+      order: all,
+      skipped: ["1D"],
+      paper: ["1A"],
+    });
+    expect(normalisePlan(ID, base)).toEqual(base); // older plans have no list
+    expect(parsePlan(ID, { ...base, paper: ["1A"] })).toEqual({
+      ok: true,
+      plan: { ...base, paper: ["1A"] },
+    });
+    expect(parsePlan(ID, { ...base, paper: ["zz"] }).ok).toBe(false);
+    expect(isDefaultPlan(ID, { order: all, skipped: [], paper: ["1A"] })).toBe(false);
+  });
+
+  test("a set the class has assigned is no longer on paper", () => {
+    const marked = withPaper(base, ["1A", "1B"], true);
+    expect(livePlan(marked, new Set(["1A"])).paper).toEqual(["1B"]);
+    expect(livePlan(marked, new Set(["2A"]))).toBe(marked);
   });
 });

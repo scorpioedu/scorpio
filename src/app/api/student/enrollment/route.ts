@@ -1,3 +1,4 @@
+import { PAPER_JOIN_MESSAGE } from "@/lib/class-mode";
 import { NextResponse } from "next/server";
 import { authenticateRequest, withAuthorizedRequest } from "@/lib/auth-verify";
 import { findClassByCode } from "@/lib/class-enrollment";
@@ -34,6 +35,9 @@ export const POST = withAuthorizedRequest(
             error: "This class code is invalid or the class is no longer available.",
             status: 400,
           };
+        // A paper class is worksheets only: nobody new joins it. A student already in it stays.
+        if (course.onPaper && profile.courseId !== course.courseId)
+          return { error: PAPER_JOIN_MESSAGE, status: 409 };
         // A plain join never moves a student out of a class; "switch" does, in this same transaction,
         // so a failed join can't leave them in no class at all.
         if (action !== "switch" && profile.courseId && profile.courseId !== course.courseId) {
@@ -48,7 +52,11 @@ export const POST = withAuthorizedRequest(
       }
       // joinedClassAt feeds the admin activation funnel; rejoining the same class keeps the first date.
       const joinedClassAt =
-        action === "leave" ? null : profile.courseId === enrollment.courseId ? undefined : new Date();
+        action === "leave"
+          ? null
+          : profile.courseId === enrollment.courseId
+            ? undefined
+            : new Date();
       const update = joinedClassAt === undefined ? enrollment : { ...enrollment, joinedClassAt };
       transaction.set(userRef, update, { merge: true });
       transaction.set(studentRef, update, { merge: true });

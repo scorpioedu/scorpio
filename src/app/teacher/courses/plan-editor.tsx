@@ -248,8 +248,20 @@ export function PlanEditor({
           </span>
         </p>
         <div className="flex gap-2">
-          {!isDefaultPlan(curriculumId, saved) && (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => save(null)}>
+          {/* Reset is about the order and what is skipped: sets done on paper stay done. */}
+          {!isDefaultPlan(curriculumId, { order: saved.order, skipped: saved.skipped }) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                save(
+                  saved.paper?.length
+                    ? { order: defaultOrder(curriculumId), skipped: [], paper: saved.paper }
+                    : null,
+                )
+              }
+            >
               Reset to the course as written
             </Button>
           )}

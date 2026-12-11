@@ -86,6 +86,18 @@ describe("class settings", () => {
     expect(mockDocs.get("courses/c1")!.archivedAt).toBeNull();
   });
 
+  test("a class goes on paper only when it follows a course", async () => {
+    const res = await PATCH(req("/api/courses/c1", "PATCH", { onPaper: true }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/course/);
+    expect(mockDocs.get("courses/c1")!.onPaper).toBeUndefined();
+    mockDocs.set("courses/c1", { ...mockDocs.get("courses/c1"), curriculumId: "ap-physics-1" });
+    expect((await PATCH(req("/api/courses/c1", "PATCH", { onPaper: true }))).status).toBe(200);
+    expect(mockDocs.get("courses/c1")!.onPaper).toBe(true);
+    expect((await PATCH(req("/api/courses/c1", "PATCH", { onPaper: false }))).status).toBe(200);
+    expect(mockDocs.get("courses/c1")!.onPaper).toBe(false);
+  });
+
   test("only the owner; nothing empty", async () => {
     expect((await PATCH(req("/api/courses/c2", "PATCH", { name: "Mine" }))).status).toBe(403);
     expect((await PATCH(req("/api/courses/c1", "PATCH", {}))).status).toBe(400);

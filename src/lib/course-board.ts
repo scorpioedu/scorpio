@@ -31,7 +31,10 @@ export interface BoardColumns {
   assigned: BoardCard[];
   /** Assigned and waiting for the teacher: written answers to grade, or answers to check after a key change. */
   needsYou: BoardCard[];
-  /** Assigned, nothing waiting, and nobody still owes it. Latest due date first. */
+  /**
+   * Assigned, nothing waiting, and nobody still owes it; or done on paper (not assigned, no numbers).
+   * Latest due date first.
+   */
   done: BoardCard[];
 }
 
@@ -65,6 +68,7 @@ export function boardColumns(
       };
       if (!s.assigned) {
         if (s.skipped) out.parked.push({ ...card, reason: "skipped" });
+        else if (s.paper) out.done.push(card);
         else if (!s.published)
           out.parked.push({
             ...card,
@@ -117,8 +121,10 @@ export function filterBoard(columns: BoardColumns, unit: number | null): BoardCo
 }
 
 export interface BoardStats {
-  /** Sets the class has been assigned. */
+  /** Sets the class has been assigned, or has done on paper. */
   assigned: number;
+  /** How many of those were done on paper. */
+  paper: number;
   /** Sets the class will do: assigned ones plus those still to come (skipped sets left out). */
   total: number;
   /** Mean of the assigned sets' average scores, or null when nothing is graded. */
@@ -139,6 +145,7 @@ export function boardStats(columns: BoardColumns): BoardStats {
   const sum = (n: (c: BoardCard) => number) => out.reduce((total, c) => total + n(c), 0);
   return {
     assigned: out.length,
+    paper: out.filter((c) => c.s.paper).length,
     total:
       out.length +
       columns.upNext.length +

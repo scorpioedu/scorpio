@@ -18,6 +18,8 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { PencilIcon as AnimatedPencil } from "@animateicons/react/lucide/pencil-icon";
 import { PlusIcon as AnimatedPlus } from "@animateicons/react/lucide/plus-icon";
 import { assignmentHref } from "@/lib/assignment-actions";
+import { printHref } from "@/lib/print-href";
+import { Printer } from "lucide-react";
 import { Maths } from "./maths";
 import {
   Dialog,
@@ -51,6 +53,7 @@ export function SetPreviewDialog({
   target,
   onClose,
   onAssign,
+  classId,
   assignLabel = "Assign this set",
   assignBusy = false,
   keyNote = "Answers are shown once the set is assigned to your class.",
@@ -60,6 +63,8 @@ export function SetPreviewDialog({
   onClose: () => void;
   /** Assign this set to the chosen class (shown when it is published and not assigned yet). */
   onAssign?: () => void;
+  /** The chosen class, for the Print link. */
+  classId?: string;
   /** The main button's words where it does something else (the Library copies the set). */
   assignLabel?: string;
   assignBusy?: boolean;
@@ -165,6 +170,13 @@ export function SetPreviewDialog({
                 {assignBusy ? "Copying…" : assignLabel}
               </Button>
             )
+          )}
+          {target.publishedId && set.key && (
+            <Button variant="outline" size="sm" asChild>
+              <Link href={printHref(target.curriculumId, set.key, classId)} target="_blank">
+                <Printer aria-hidden /> Print
+              </Link>
+            </Button>
           )}
         </div>
 

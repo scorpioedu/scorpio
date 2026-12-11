@@ -6,7 +6,7 @@
 // with a status mark (told apart by shape), its AP topics, its due date and how the class did.
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, FileCheck, Printer } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ChevronRightIcon as AnimatedChevronRight } from "@animateicons/react/lucide/chevron-right-icon";
 import { EllipsisIcon as AnimatedEllipsis } from "@animateicons/react/lucide/ellipsis-icon";
@@ -29,6 +29,7 @@ import {
 import { DueDateChip } from "@/components/teacher/due-date-chip";
 import { AssignmentActionsMenu } from "@/components/teacher/assignment-actions-menu";
 import { assignmentHref } from "@/lib/assignment-actions";
+import { printHref } from "@/lib/print-href";
 import {
   Accordion,
   AccordionContent,
@@ -175,7 +176,11 @@ function SetRow({
   const profile = shownProfile(curriculumId, s.set.key, s.assigned ? s.questionCount : null);
   const p = progress?.sets[s.set.key];
   const title = setDisplayTitle(curriculumId, s);
-  const canAssign = hasClass && !!s.published && !s.assigned && !s.skipped && !!actions.onAssignSet;
+  const canAssign =
+    hasClass && !!s.published && !s.assigned && !s.skipped && !s.paper && !!actions.onAssignSet;
+  // In a paper class the one thing to do with a set is print it.
+  const canPrint =
+    hasClass && !!actions.paperOnly && !!s.published && !s.assigned && !s.skipped && !s.paper;
   const skipped = status === "skipped";
   const waiting = toCheck(p);
   const preview = () =>
@@ -219,7 +224,9 @@ function SetRow({
           )}
           <TopicChips topics={s.set.topics} course={course} />
           {hasClass && (
-            <span className={cn("text-xs font-medium", SET_TONE[status])}>{SET_LABEL[status]}</span>
+            <span className={cn("text-xs font-medium", SET_TONE[status])}>
+              {s.paper ? "Done on paper" : canPrint ? "Not printed yet" : SET_LABEL[status]}
+            </span>
           )}
         </p>
         <p className="break-words text-[13px] leading-snug text-muted-foreground">
@@ -244,7 +251,7 @@ function SetRow({
             ) : s.skipped ? null : !s.published ? (
               AVAILABILITY_LABEL[s.availability]
             ) : hasClass ? (
-              s.archivedId ? (
+              s.archivedId && !actions.paperOnly ? (
                 "Archived · assign to restore it"
               ) : null
             ) : (
@@ -254,6 +261,13 @@ function SetRow({
           {canAssign && (
             <Button size="sm" variant="outline" onClick={() => actions.onAssignSet!(s)}>
               <ClickIcon icon={AnimatedPlus} aria-hidden /> {s.archivedId ? "Restore" : "Assign"}
+            </Button>
+          )}
+          {canPrint && (
+            <Button size="sm" variant="outline" asChild>
+              <Link href={printHref(curriculumId, s.set.key, actions.classId)} target="_blank">
+                <Printer aria-hidden /> Print
+              </Link>
             </Button>
           )}
           {s.assignmentId ? (
@@ -275,6 +289,16 @@ function SetRow({
                       <DropdownMenuItem onSelect={preview}>
                         <Eye /> Preview
                       </DropdownMenuItem>
+                      {s.published && (
+                        <DropdownMenuItem asChild>
+                          <Link
+                            href={printHref(curriculumId, s.set.key, actions.classId)}
+                            target="_blank"
+                          >
+                            <Printer /> Print
+                          </Link>
+                        </DropdownMenuItem>
+                      )}
                       {actions.onToggleSkip && (
                         <DropdownMenuItem onSelect={() => actions.onToggleSkip!(s)}>
                           <EyeOff /> Skip and unassign
@@ -305,6 +329,21 @@ function SetRow({
                 <DropdownMenuItem onSelect={preview}>
                   <Eye /> Preview
                 </DropdownMenuItem>
+                {s.published && (
+                  <DropdownMenuItem asChild>
+                    <Link
+                      href={printHref(curriculumId, s.set.key, actions.classId)}
+                      target="_blank"
+                    >
+                      <Printer /> Print
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                {s.published && actions.onTogglePaper && (
+                  <DropdownMenuItem onSelect={() => actions.onTogglePaper!(s)}>
+                    <FileCheck /> {s.paper ? "Not done on paper" : "Mark done on paper"}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onSelect={() => actions.onToggleSkip!(s)}>
                   <EyeOff /> Skip for this class
                 </DropdownMenuItem>
@@ -371,7 +410,8 @@ export function RoadmapTab({
   // Work out where every unit stands. "Up next" is a single unit: the first one not started yet.
   const standing = (u: RoadmapUnit): UnitState | "unstarted" => {
     const wanted = u.sets.filter((s) => !s.skipped);
-    const out = u.sets.filter((s) => s.assigned);
+    // Started means out with students or done on paper.
+    const out = u.sets.filter((s) => s.assigned || s.paper);
     const finished = out.filter((s) => status.get(s.set.key) === "done").length;
     if (wanted.length === 0) return "skipped";
     if (finished === wanted.length) return "done";
@@ -506,6 +546,7 @@ export function RoadmapTab({
           {shownRows.map(({ u, wanted, out, state }) => {
             const isNext = state === "next";
             const assigned = wanted.filter((s) => s.assigned).length;
+            const onPaper = wanted.filter((s) => s.paper).length;
             const insight = progress?.units.find((x) => x.unit === u.unit);
             const statuses = u.sets.map((s) => status.get(s.set.key) ?? "upNext");
             const averages = u.sets
@@ -535,8 +576,10 @@ export function RoadmapTab({
               : state === "skipped"
                 ? "Left out of this class's plan"
                 : state === "next" || state === "later"
-                  ? `${u.sets.length} sets${assigned === 0 ? " · not assigned yet" : ""}`
-                  : `${assigned} of ${wanted.length} sets assigned`;
+                  ? `${u.sets.length} sets${assigned === 0 ? (actions?.paperOnly ? " · none printed yet" : " · not assigned yet") : ""}`
+                  : actions?.paperOnly && assigned === 0
+                    ? `${onPaper} of ${wanted.length} sets done on paper`
+                    : `${assigned} of ${wanted.length} sets assigned${onPaper > 0 ? ` · ${onPaper} on paper` : ""}`;
             return (
               <AccordionItem
                 key={u.unit}
@@ -629,7 +672,7 @@ export function RoadmapTab({
                           Unit guide <ClickIcon icon={AnimatedChevronRight} aria-hidden />
                         </Link>
                       </Button>
-                      {hasClass && u.assignable.length > 0 && (
+                      {hasClass && !actions?.paperOnly && u.assignable.length > 0 && (
                         <Button
                           size="sm"
                           variant="outline"

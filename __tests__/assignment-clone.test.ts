@@ -264,6 +264,17 @@ describe("POST /api/assignments/clone", () => {
     expect(mockCommits).toBe(0);
   });
 
+  test("a paper class is worksheets only: nothing is copied into it", async () => {
+    mockDocs.set("courses/c1", { teacherId: "teacher1", onPaper: true });
+    const res = await post({ sourceId: "src1", courseId: "c1" });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toMatch(/on paper/);
+    expect(newAssignment()).toBeUndefined();
+    // Switched back online, the same request goes through.
+    mockDocs.set("courses/c1", { teacherId: "teacher1", onPaper: false });
+    expect((await post({ sourceId: "src1", courseId: "c1" })).status).toBe(200);
+  });
+
   test("403 for private or other-network assignments, students, and classes the caller does not own", async () => {
     mockDocs.set("assignments/src1", { ...source, visibility: "private" });
     expect((await post({ sourceId: "src1" })).status).toBe(403);

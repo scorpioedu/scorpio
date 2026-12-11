@@ -71,7 +71,7 @@ export function Toaster() {
     <div
       className={cn(
         // Above dialogs and menus, so a toast fired from one shows.
-        "pointer-events-none fixed left-1/2 top-4 z-[200] flex -translate-x-1/2 justify-center",
+        "pointer-events-none fixed left-1/2 top-4 z-[200] flex -translate-x-1/2 justify-center print:hidden",
         CARD,
       )}
     >

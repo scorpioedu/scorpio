@@ -1,3 +1,4 @@
+import { classOnPaper, PAPER_CLASS_MESSAGE } from "@/lib/class-mode";
 import { NextRequest, NextResponse } from "next/server";
 import { authenticateRequest, withAuthorizedRequest } from "@/lib/auth-verify";
 import { adminDb } from "@/lib/firebase-admin";
@@ -24,6 +25,8 @@ export const POST = withAuthorizedRequest(
       course = (await adminDb.collection("courses").doc(data.courseId).get()).data();
       if (course?.teacherId !== caller.uid)
         return NextResponse.json({ error: "Invalid class" }, { status: 403 });
+      if (classOnPaper(course))
+        return NextResponse.json({ error: PAPER_CLASS_MESSAGE }, { status: 409 });
     }
     // Hints need Raise on for the class; an assignment in no class, or in one with Raise off, has none.
     data.allowAIHelp = hintsAllowedFor(course, data.allowAIHelp);

@@ -105,7 +105,7 @@ function PacingCard({
               <span className="min-w-0 break-words font-medium">{apUnitLabel(u.unit, course)}</span>
               <span className="text-muted-foreground">
                 {u.sets.length === 0
-                  ? "Skipped"
+                  ? "Nothing to schedule (skipped or done on paper)"
                   : `${range(u.sets[0].due, u.finish!)} · ${u.allAssigned ? "assigned" : "projected"}`}
               </span>
             </li>
@@ -114,7 +114,7 @@ function PacingCard({
         {pacing.finish && (
           <p className="text-sm">
             {pacing.remaining === 0
-              ? "Every set is assigned. The last one is due "
+              ? "Nothing is left to assign. The last set is due "
               : "At this pace the course finishes "}
             <strong>
               {pacing.finish.toLocaleDateString(undefined, {

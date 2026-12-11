@@ -163,4 +163,10 @@ describe("grouping in the class's order", () => {
     // Without the class's course nothing is known, and grouping is by key as before.
     expect(groupByUnit(mixed).map((g) => g.id)).toEqual(["unit-1", "unit-2"]);
   });
+
+  test("sets the class did on paper are not counted for the student", () => {
+    const plan = { order: defaultOrder(ID), skipped: [], paper: ["1A", "1B"] };
+    const r = buildStudentRoadmap(ID, plan, [a("1C"), a("1D")], [s("a1C", "graded", 90)])!;
+    expect(r.units[0]).toMatchObject({ unit: 1, planned: 2, done: 1 });
+  });
 });

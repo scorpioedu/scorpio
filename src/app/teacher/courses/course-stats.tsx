@@ -60,7 +60,9 @@ export function CourseStats({
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <dt className="text-sm font-semibold">Course progress</dt>
           <dd className="text-xs text-muted-foreground">
-            {stats.assigned} of {stats.total} sets assigned{pace}
+            {stats.assigned} of {stats.total} sets{" "}
+            {stats.paper > 0 ? "assigned or on paper" : "assigned"}
+            {pace}
           </dd>
         </div>
         <div

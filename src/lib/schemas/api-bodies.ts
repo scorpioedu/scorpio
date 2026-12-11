@@ -229,6 +229,8 @@ export const courseBody = z.object({
   curriculumId: z.string().trim().min(1).max(64).optional(),
   /** Optional: settings every assignment in the class starts with (see src/lib/assignment-defaults.ts). */
   assignmentDefaults: assignmentDefaultsSchema.optional(),
+  /** Optional: a paper class, locked to printed worksheets (src/lib/class-mode.ts). */
+  onPaper: z.boolean().optional(),
 });
 // Either the class's settings (replaced whole, or cleared with null), or only the number of problems
 // the teacher last chose in the assign dialog (remembered beside the settings, which it leaves alone).
@@ -245,6 +247,8 @@ export const updateCourseBody = z
     archived: z.boolean(),
     // Whether students in the class may use Raise (src/lib/student-ai.ts). Off unless set.
     studentAi: z.boolean(),
+    // Whether the class is on paper: worksheets only, nothing assigned online (src/lib/class-mode.ts).
+    onPaper: z.boolean(),
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, "Nothing to change");
@@ -258,10 +262,18 @@ export const coursePlanBody = z.object({
     .object({
       order: z.array(z.string().max(8)).max(200),
       skipped: z.array(z.string().max(8)).max(200),
+      paper: z.array(z.string().max(8)).max(200).optional(),
     })
     .nullable()
     .optional(),
   daysOff: z.array(z.unknown()).max(200).nullable().optional(),
+  /**
+   * Instead of a plan: count these sets as done on paper (or stop counting them). The server applies
+   * it to the plan as stored, so a page holding an older copy of the plan cannot undo other changes.
+   */
+  markPaper: z
+    .object({ keys: z.array(z.string().max(8)).min(1).max(200), on: z.boolean() })
+    .optional(),
   /**
    * With a plan: also take the skipped sets away from the class, by archiving the class's copies of
    * them (hidden from students, work kept). Sent when a teacher skips a set; not when a class starts

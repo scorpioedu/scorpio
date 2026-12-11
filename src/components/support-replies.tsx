@@ -115,7 +115,7 @@ export function SupportReplies() {
     <section
       role="status"
       aria-labelledby="support-reply-heading"
-      className="fixed bottom-4 left-4 z-50 w-[min(24rem,calc(100vw-2rem))] rounded-xl border bg-popover p-4 text-popover-foreground shadow-lg"
+      className="fixed bottom-4 left-4 z-50 w-[min(24rem,calc(100vw-2rem))] rounded-xl border bg-popover p-4 text-popover-foreground shadow-lg print:hidden"
     >
       <div className="flex items-start gap-3">
         <MessageSquareReply className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />

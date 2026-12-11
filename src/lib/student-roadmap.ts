@@ -64,7 +64,7 @@ export function buildStudentRoadmap(
 ): StudentRoadmap | null {
   const curriculum = getCurriculum(curriculumId);
   if (!curriculum) return null;
-  const { order, skipped } = normalisePlan(curriculum.id, plan);
+  const { order, skipped, paper = [] } = normalisePlan(curriculum.id, plan);
   const position = new Map(order.map((k, i) => [k, i]));
   const byKey = new Map<string, RoadmapAssignment>();
   for (const a of assignments)
@@ -82,7 +82,10 @@ export function buildStudentRoadmap(
   const units: StudentUnit[] = [];
   for (const unit of unitOrder(order)) {
     const keys = order.filter((k) => keyUnit(k) === unit);
-    const plannedKeys = keys.filter((k) => byKey.has(k) || !skipped.includes(k));
+    // A set the class did on paper is not coming to the student's screen: it is not counted.
+    const plannedKeys = keys.filter(
+      (k) => byKey.has(k) || (!skipped.includes(k) && !paper.includes(k)),
+    );
     if (plannedKeys.length === 0) continue;
     const assigned = plannedKeys.filter((k) => byKey.has(k));
     const doneKeys = assigned.filter((k) => handedIn.has(byKey.get(k)!.id));
