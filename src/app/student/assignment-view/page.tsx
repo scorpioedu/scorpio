@@ -68,6 +68,22 @@ import { ReadFirst } from "./read-first";
 import { LessonDialog, useLessons, type LessonTarget } from "@/components/guide/lesson-dialog";
 import { getCurriculum } from "@/data/curricula";
 import { lessonCourse, readFirstTopics } from "@/lib/read-first";
+import {
+  clearLocalDraft,
+  localDraftKey,
+  pickStartingAnswers,
+  readLocalDraft,
+  sameAnswers,
+  toMillis,
+  writeLocalDraft,
+  type Answers,
+} from "@/lib/answer-draft";
+
+/** How often unsent answers are synced to the server draft while the student is working. */
+const AUTOSAVE_INTERVAL_MS = 30_000;
+
+/** What the autosave label says: nothing until the first change. */
+type AutosaveStatus = "idle" | "unsaved" | "saving" | "saved" | "local";
 
 interface Question {
   id: string;
@@ -127,6 +143,29 @@ interface ChatMessage {
   content: string;
 }
 
+/** A quiet word beside the progress bar saying where the answers are. */
+function AutosaveLabel({ status }: { status: AutosaveStatus }) {
+  if (status === "idle") return null;
+  const text =
+    status === "saving" ? "Saving…" : status === "saved" ? "Saved" : "Saved on this device";
+  return (
+    <span
+      role="status"
+      aria-live="polite"
+      title={
+        status === "local"
+          ? "Couldn't reach Scorpio just now. Your answers are kept in this browser and will sync when it's back."
+          : status === "unsaved"
+            ? "Your answers are kept in this browser and sync to your account every 30 seconds."
+            : undefined
+      }
+      className="shrink-0 text-xs text-muted-foreground"
+    >
+      {text}
+    </span>
+  );
+}
+
 function AssignmentDetailContent() {
   const isMobile = useIsMobile();
   const searchParams = useSearchParams();
@@ -151,6 +190,23 @@ function AssignmentDetailContent() {
   const [submitted, setSubmitted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [existingSubmission, setExistingSubmission] = useState<ExistingSubmission | null>(null);
+
+  // Autosave: every change is copied to this browser at once, and synced to the server draft
+  // every AUTOSAVE_INTERVAL_MS (and when the tab is hidden). Lockdown keeps only the local copy.
+  const [autosaveStatus, setAutosaveStatus] = useState<AutosaveStatus>("idle");
+  /** Set once the stored answers are loaded, so the empty answers on mount never overwrite the copy. */
+  const draftReadyRef = useRef(false);
+  /** The answers the server draft last held, to tell whether there is anything to sync. */
+  const lastSyncedRef = useRef<Answers>({});
+  /** One server save at a time (manual or automatic): the one in flight, if any. */
+  const savingRef = useRef<Promise<boolean> | null>(null);
+  /** The latest server save, kept current by an effect after its definition. */
+  const syncDraftRef = useRef<() => Promise<void>>(async () => {});
+  /** The current answers, for the autosave timer and for answers typed during a save. */
+  const answersRef = useRef<Answers>(answers);
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
 
   // Timer State
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
@@ -381,7 +437,20 @@ function AssignmentDetailContent() {
             (existingData.answers as SubmissionAnswer[] | undefined)?.forEach((ans) => {
               existingAnswers[ans.questionId] = ans.answer as string;
             });
-            setAnswers(existingAnswers);
+            lastSyncedRef.current = existingAnswers;
+            if (existingData.status === "draft") {
+              // A copy in this browser newer than the server draft (typed after the last sync).
+              const restored = pickStartingAnswers(
+                existingAnswers,
+                toMillis(existingData.updatedAt),
+                readLocalDraft(localDraftKey(id, user.uid)),
+              );
+              setAnswers(restored.answers);
+              if (restored.fromLocal) setAutosaveStatus("unsaved");
+            } else {
+              clearLocalDraft(localDraftKey(id, user.uid));
+              setAnswers(existingAnswers);
+            }
           } else if (
             !assignmentData.timeLimit &&
             !assignmentData.lockdownMode &&
@@ -392,6 +461,15 @@ function AssignmentDetailContent() {
             // needs the Start button: fullscreen can only be asked for from a click.
             setHasStarted(true);
           }
+          if (submissionsSnap.empty) {
+            // Nothing on the server yet, but answers typed here before the first sync.
+            const local = readLocalDraft(localDraftKey(id, user.uid));
+            if (local && !sameAnswers(local.answers, {})) {
+              setAnswers(local.answers);
+              setAutosaveStatus("unsaved");
+            }
+          }
+          draftReadyRef.current = true;
 
           // A timed assignment that is not handed in yet (never saved, or a saved draft) carries
           // on from when it was started on this device. Time that ran out while away hands it in.
@@ -741,10 +819,36 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
     return Math.round((answeredCount / assignment.questions.length) * 100);
   };
 
-  const handleSaveDraft = async () => {
+  /**
+   * Saves the answers as the server draft. `quiet` is the autosave: no toasts, no button state, and
+   * a failure leaves the copy in this browser to be synced next time.
+   */
+  const saveDraftToServer = async (quiet: boolean): Promise<boolean> => {
+    if (!assignment || !user || submittingRef.current || submitted) return false;
+    if (savingRef.current) {
+      // An autosave is running. The next tick picks up anything newer; a click waits for it and
+      // then saves, so "Save draft & leave" never silently stays put.
+      if (quiet) return false;
+      await savingRef.current.catch(() => false);
+    }
+    const run = writeDraft(quiet);
+    savingRef.current = run;
+    try {
+      return await run;
+    } finally {
+      if (savingRef.current === run) savingRef.current = null;
+    }
+  };
+
+  const writeDraft = async (quiet: boolean): Promise<boolean> => {
     if (!assignment || !user) return false;
-    ignoreNextBlurRef.current = true;
-    setSavingDraft(true);
+    if (quiet) {
+      setAutosaveStatus("saving");
+    } else {
+      ignoreNextBlurRef.current = true;
+      setSavingDraft(true);
+    }
+    const sent = answersRef.current;
     try {
       // Fetch student name from profile or students collection
       let studentName = profile?.displayName || user.displayName || "";
@@ -762,7 +866,7 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
       const answersArray = assignment.questions.map((q) => ({
         questionId: q.id,
         questionText: q.text,
-        answer: answers[q.id] || "",
+        answer: sent[q.id] || "",
       }));
 
       const submissionData = {
@@ -785,16 +889,65 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
       setExistingSubmission({ ...submissionData, id: result.id });
-      toast.success("Draft saved!");
+      lastSyncedRef.current = sent;
+      // Answers typed while the request was out still need a sync.
+      setAutosaveStatus(sameAnswers(answersRef.current, sent) ? "saved" : "unsaved");
+      if (!quiet) toast.success("Draft saved!");
       return true;
     } catch (error) {
       console.error("Error saving draft:", error);
-      toast.error("Failed to save draft.");
+      // The answers are still in this browser; the label says so instead of a toast every 30 s.
+      setAutosaveStatus("local");
+      if (!quiet) toast.error("Failed to save draft.");
       return false;
     } finally {
-      setSavingDraft(false);
+      if (!quiet) setSavingDraft(false);
     }
   };
+
+  const handleSaveDraft = () => saveDraftToServer(false);
+
+  // Every change goes to this browser's copy at once.
+  useEffect(() => {
+    if (!draftReadyRef.current || !assignment || !user || submitted) return;
+    writeLocalDraft(localDraftKey(assignment.id, user.uid), answers);
+    if (!sameAnswers(answers, lastSyncedRef.current)) setAutosaveStatus("unsaved");
+  }, [answers, assignment, user, submitted]);
+
+  useEffect(() => {
+    syncDraftRef.current = async () => {
+      if (assignment?.lockdownMode) {
+        // Lockdown never saves a server draft (reopening one would skip the fullscreen start).
+        if (!sameAnswers(answersRef.current, lastSyncedRef.current)) setAutosaveStatus("local");
+        return;
+      }
+      if (sameAnswers(answersRef.current, lastSyncedRef.current)) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        setAutosaveStatus("local");
+        return;
+      }
+      await saveDraftToServer(true);
+    };
+  });
+
+  // Sync the server draft every so often, and when the tab is hidden (a phone switching apps, a
+  // closed laptop), while the student is working.
+  const autosaveOn = Boolean(assignment && user && hasStarted && !submitted);
+  useEffect(() => {
+    if (!autosaveOn) return;
+    const interval = window.setInterval(() => void syncDraftRef.current(), AUTOSAVE_INTERVAL_MS);
+    const onHide = () => {
+      if (document.visibilityState === "hidden") void syncDraftRef.current();
+    };
+    const onOnline = () => void syncDraftRef.current();
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [autosaveOn]);
 
   const handleBackClick = () => {
     if (submitted || !hasStarted) {
@@ -898,6 +1051,7 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
       if (!response.ok) throw new Error((await response.json()).error || "Submission failed");
 
       setSubmitted(true);
+      clearLocalDraft(localDraftKey(assignment.id, user.uid));
       if (user) celebrateFirst("submissions", user.uid, `first-hand-in:${user.uid}`);
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       // Done: say so and go back to the list. Grading takes a minute; the grade shows on Grades.
@@ -1531,6 +1685,7 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
                     <span className="truncate text-sm tabular-nums text-muted-foreground">
                       {answeredCount} of {assignment.questions.length} answered
                     </span>
+                    <AutosaveLabel status={autosaveStatus} />
                   </div>
                   <div className="flex items-center gap-2">
                     {!assignment.lockdownMode && (
