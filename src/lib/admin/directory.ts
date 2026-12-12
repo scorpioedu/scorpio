@@ -22,6 +22,8 @@ export interface DirectoryUser {
   name: string;
   email: string;
   role: DirectoryRole;
+  /** Id of the profile picture they picked, if any (src/lib/avatars.ts). */
+  avatar: string | null;
   isAdmin: boolean;
   disabled: boolean;
   networkName: string | null;
@@ -34,6 +36,7 @@ export interface DirectoryUser {
 export interface ProfileRow extends UserRow {
   displayName?: unknown;
   email?: unknown;
+  avatar?: unknown;
 }
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
@@ -61,6 +64,7 @@ export function buildDirectory(
       name: nameOf(p),
       email: emailOf(p),
       role: p.role === "teacher" || p.role === "student" ? p.role : "other",
+      avatar: str(p.avatar) || null,
       isAdmin: a?.isAdmin ?? false,
       disabled: a?.disabled ?? false,
       networkName: orgId ? (orgNames.get(orgId) ?? orgId) : null,
@@ -78,6 +82,7 @@ export function buildDirectory(
       name: a.name,
       email: a.email,
       role: "incomplete",
+      avatar: null,
       isAdmin: a.isAdmin,
       disabled: a.disabled,
       networkName: null,

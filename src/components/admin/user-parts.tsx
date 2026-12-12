@@ -1,5 +1,6 @@
 "use client";
 
+import { UserAvatar } from "@/components/user-avatar";
 import { ago } from "@/lib/admin/format";
 import type { DirectoryRole, DirectoryUser, RoleFilter } from "@/lib/admin/directory";
 import { RefreshButton as AnimatedRefreshButton } from "@/components/ui/refresh-button";
@@ -30,12 +31,6 @@ const ROLE: Record<DirectoryRole, { label: string; badge: string; avatar: string
   },
 };
 
-function initials({ name, email, uid }: DirectoryUser) {
-  const words = name.split(/\s+/).filter(Boolean);
-  if (words.length > 1) return (words[0][0] + words[words.length - 1][0]).toUpperCase();
-  return (words[0] || email || uid).slice(0, 2).toUpperCase();
-}
-
 const isActiveNow = (iso: string | null) => !!iso && Date.now() - Date.parse(iso) < HOUR;
 
 /** Avatar (with a green dot if active in the last hour), name and email. */
@@ -44,15 +39,13 @@ export function Person({ user }: { user: DirectoryUser }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
       <span className="relative shrink-0">
-        <span
-          aria-hidden="true"
-          className={cn(
-            "grid size-9 place-items-center rounded-xl border text-xs font-bold",
-            ROLE[user.role].avatar,
-          )}
-        >
-          {initials(user)}
-        </span>
+        <UserAvatar
+          avatar={user.avatar}
+          name={user.name}
+          email={user.email}
+          fallback={user.uid}
+          className={cn("rounded-xl border font-bold", ROLE[user.role].avatar)}
+        />
         {activeNow && (
           <span
             title="Active in the last hour"

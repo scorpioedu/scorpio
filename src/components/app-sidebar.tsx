@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
+import { UserAvatar } from "@/components/user-avatar";
 import {
   AnimatedSidebar,
   AnimatedSidebarClose,
@@ -260,12 +261,20 @@ function SustainabilityDialogItem({ label }: { label: string }) {
  * the avatar, named in a tooltip. The Settings code loads the first time it is opened.
  */
 function ProfileSettingsButton({
-  initials,
+  avatar,
+  uid,
+  fallback,
+  displayName,
   name,
   email,
   isCollapsed,
 }: {
-  initials: string;
+  avatar?: string | null;
+  uid?: string;
+  /** The role label, for the initials when there is no name or email. */
+  fallback: string;
+  /** The person's own name, if any; `name` may be the role label instead. */
+  displayName: string;
   name: string;
   email: string;
   isCollapsed: boolean;
@@ -287,9 +296,14 @@ function ProfileSettingsButton({
             }}
             className="group/profile flex w-full cursor-pointer items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[state=collapsed]/sidebar:justify-center"
           >
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-primary/20 bg-primary/10 text-xs font-bold text-primary">
-              {initials}
-            </span>
+            <UserAvatar
+              avatar={avatar}
+              uid={uid}
+              name={displayName}
+              email={email}
+              fallback={fallback}
+              className="rounded-xl border border-primary/20 font-bold"
+            />
             <span className="min-w-0 flex-1 group-data-[state=collapsed]/sidebar:hidden">
               <span className="block truncate text-sm font-semibold leading-tight text-foreground">
                 {name}
@@ -328,28 +342,15 @@ function SidebarFooterSection({
   const displayName = profile?.displayName || user?.displayName || "";
   const email = user?.email || profile?.email || "";
 
-  const initials = (() => {
-    if (displayName && typeof displayName === "string" && displayName.trim()) {
-      return displayName
-        .split(" ")
-        .filter(Boolean)
-        .map((n) => n[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2);
-    }
-    if (email && typeof email === "string" && email.trim()) {
-      return email.slice(0, 2).toUpperCase();
-    }
-    return roleLabel.slice(0, 2).toUpperCase();
-  })();
-
   return (
     <AnimatedSidebarFooter className="gap-2.5 border-t border-border/30 p-3">
       {/* With the collapse button in the top bar, the profile row itself opens Settings. */}
       {collapseInTopBar ? (
         <ProfileSettingsButton
-          initials={initials}
+          avatar={profile?.avatar}
+          uid={user?.uid}
+          fallback={roleLabel}
+          displayName={displayName}
           name={displayName || roleLabel}
           email={email}
           isCollapsed={isCollapsed}
@@ -358,9 +359,14 @@ function SidebarFooterSection({
         <>
           {/* User profile card */}
           <div className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-muted/40 group-data-[state=collapsed]/sidebar:justify-center">
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary text-xs font-bold border border-primary/20">
-              {initials}
-            </span>
+            <UserAvatar
+              avatar={profile?.avatar}
+              uid={user?.uid}
+              name={displayName}
+              email={email}
+              fallback={roleLabel}
+              className="rounded-xl border border-primary/20 font-bold"
+            />
             <div className="min-w-0 flex-1 group-data-[state=collapsed]/sidebar:hidden">
               <p className="truncate text-sm font-semibold text-foreground leading-tight">
                 {displayName || roleLabel}

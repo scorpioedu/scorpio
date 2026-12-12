@@ -54,8 +54,8 @@ export function NetworkStudents({
         const fetchedStudents = studentSnaps
           .flatMap((snap) => snap.docs)
           .map((doc) => {
-            const { displayName, name, email } = doc.data();
-            return { id: doc.id, name: displayName || name || "Student", email };
+            const { displayName, name, email, avatar } = doc.data();
+            return { id: doc.id, name: displayName || name || "Student", email, avatar };
           });
         const portsData: Record<string, StudentPortfolio> = {};
 

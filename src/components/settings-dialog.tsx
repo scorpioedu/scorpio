@@ -18,7 +18,8 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarPicker } from "@/components/avatar-picker";
+import { UserAvatar } from "@/components/user-avatar";
 import { useAuth } from "@/contexts/auth-context";
 import { useStudentAi } from "@/contexts/student-ai-context";
 import {
@@ -112,22 +113,6 @@ export function SettingsDialog({
     }
   };
 
-  const getInitials = (name: string | null | undefined, email?: string | null) => {
-    if (name && typeof name === "string" && name.trim()) {
-      return name
-        .split(" ")
-        .filter(Boolean)
-        .map((n) => n[0])
-        .join("")
-        .toUpperCase()
-        .slice(0, 2);
-    }
-    if (email && typeof email === "string" && email.trim()) {
-      return email.slice(0, 2).toUpperCase();
-    }
-    return "U";
-  };
-
   const handlePasswordReset = async () => {
     if (!user?.email) return;
     try {
@@ -197,12 +182,13 @@ export function SettingsDialog({
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             <TabsContent value="account" className="m-0 space-y-6">
               <div className="flex items-center gap-3">
-                <Avatar className="size-11">
-                  <AvatarImage src={user?.photoURL || ""} alt="" />
-                  <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-                    {getInitials(user?.displayName, user?.email)}
-                  </AvatarFallback>
-                </Avatar>
+                <UserAvatar
+                  avatar={profile?.avatar}
+                  uid={user?.uid}
+                  name={profile?.displayName || user?.displayName}
+                  email={user?.email}
+                  className="size-11 text-sm"
+                />
                 <div className="min-w-0">
                   <p className="truncate font-medium">{user?.displayName || "Your account"}</p>
                   <p className="truncate text-sm text-muted-foreground">
@@ -211,6 +197,18 @@ export function SettingsDialog({
                   </p>
                 </div>
               </div>
+
+              {user && (
+                <AvatarPicker
+                  uid={user.uid}
+                  value={profile?.avatar}
+                  name={profile?.displayName || user.displayName}
+                  email={user.email}
+                  seenBy={
+                    studentRole ? "Your teacher" : role === "teacher" ? "Your students" : undefined
+                  }
+                />
+              )}
 
               <SettingsSection title="Preferences">
                 {!studentRole && (

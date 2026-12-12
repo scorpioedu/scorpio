@@ -16,6 +16,8 @@ export interface UserPreferences {
   welcomeSkipped?: boolean;
   /** Teachers: id of the newest "What's new" entry they dismissed (src/lib/whats-new.ts). */
   whatsNewSeen?: string;
+  /** Students: they closed the "Pick your profile picture" card on Home without picking. */
+  avatarNudgeDismissed?: boolean;
 }
 
 export interface UserProfile {
@@ -24,6 +26,8 @@ export interface UserProfile {
   displayName: string;
   role: UserRole;
   photoURL?: string;
+  /** Id of the built-in profile picture they picked (src/lib/avatars.ts); unset shows initials. */
+  avatar?: string | null;
 
   // Multi-tenancy & Network
   organizationId?: string; // Root organization/department ID
