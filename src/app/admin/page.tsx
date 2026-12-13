@@ -106,7 +106,7 @@ export default function AdminOverviewPage() {
             />
           </div>
         </div>
-        <div className="overflow-x-auto rounded-lg border border-border/60 bg-card/80">
+        <div className="overflow-x-auto rounded-lg border border-border/60 bg-card">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
               <tr>

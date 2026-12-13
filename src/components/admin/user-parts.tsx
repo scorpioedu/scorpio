@@ -44,6 +44,7 @@ export function Person({ user }: { user: DirectoryUser }) {
           name={user.name}
           email={user.email}
           fallback={user.uid}
+          photoURL={user.photoURL}
           className={cn("rounded-xl border font-bold", ROLE[user.role].avatar)}
         />
         {activeNow && (
@@ -113,7 +114,7 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex max-w-full gap-1 overflow-x-auto rounded-full border border-border/60 bg-card/80 p-1"
+      className="flex max-w-full gap-1 overflow-x-auto rounded-full border border-border/60 bg-card p-1"
     >
       {options.map((o) => (
         <button

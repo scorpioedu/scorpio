@@ -2,7 +2,7 @@
  * The hero's entrance, in order: the headline developing word by word, the button, then the live
  * class window and the pitch beside it. Every step waits while the splash or the role gate is open, so the
  * sequence starts when the page is seen. Each element sets its own start in `--d` (ms); words also
- * set `--i`. The window's own clock (hero-live-class.tsx) also waits for the splash.
+ * set `--i`. The window's own clock (hero-flow.tsx) also waits for the splash.
  */
 @media (prefers-reduced-motion: no-preference) {
   .word {
@@ -26,40 +26,74 @@
     transform: translateY(-2px);
   }
 
-  /* A new answer: the list steps down one row and the new row comes up out of a soft blur. */
-  .feed {
-    animation: feed-step 520ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .feedNew {
-    animation: develop-row 700ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
+  /* A piece of the product picture that has just changed comes up out of a soft blur. */
   .swap {
-    animation: rise 500ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: rise 420ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .reveal {
-    transition: transform 900ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .dot {
+  /* Leaving panel: fade and soften out quickly inside the solid window card, then hide. */
+  .panel {
     transition:
-      left 900ms cubic-bezier(0.22, 1, 0.36, 1),
-      top 900ms cubic-bezier(0.22, 1, 0.36, 1);
+      opacity 200ms ease-out,
+      transform 220ms ease-out,
+      filter 200ms ease-out,
+      visibility 0s linear 200ms;
   }
 
-  .livePulse {
-    animation: live 2400ms ease-in-out infinite;
+  .panel:not([data-open]) {
+    transform: translateY(-4px);
+    filter: blur(3px);
   }
 
-  /* When the period starts over, everything jumps back at once instead of running backwards. */
-  .resetting :is(.reveal, .dot) {
-    transition: none;
+  .panel > * {
+    transition:
+      opacity 180ms ease-out,
+      transform 0s linear 200ms,
+      filter 0s linear 200ms;
   }
 
-  .resetting {
-    animation: fade-in 500ms ease-out;
+  .panel:not([data-open]) > * {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(4px);
+  }
+
+  /* Arriving panel: a short beat after the outgoing view clears, rows rise in one after another. */
+  .panel[data-open] {
+    transform: none;
+    filter: none;
+    transition:
+      opacity 0s linear 110ms,
+      visibility 0s linear 110ms;
+  }
+
+  .panel[data-open] > * {
+    transition:
+      opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .panel[data-open] > :nth-child(1) {
+    transition-delay: 110ms;
+  }
+
+  .panel[data-open] > :nth-child(2) {
+    transition-delay: 155ms;
+  }
+
+  .panel[data-open] > :nth-child(3) {
+    transition-delay: 200ms;
+  }
+
+  /* The caret of text being typed. */
+  .caret {
+    animation: caret 900ms steps(1) infinite;
+  }
+
+  /* The line under the three steps fills for as long as its step lasts. */
+  .stepLine {
+    animation: step-line linear both;
   }
 
   /* The headline's course: the slot glides to each name's width while the names cross in a blur. */
@@ -68,15 +102,15 @@
   }
 
   .nameIn {
-    animation: blur-in 600ms cubic-bezier(0.33, 1, 0.68, 1) 80ms both;
+    animation: blur-in 480ms cubic-bezier(0.33, 1, 0.68, 1) 60ms both;
   }
 
   .nameOut {
-    animation: blur-out 480ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
+    animation: blur-out 380ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
   }
 
   /* Hold everything at its first frame while the splash or the first-visit role gate covers the page. */
-  :global(html:has(#scorpio-intro[open])) :is(.word, .step, .livePulse) {
+  :global(html:has(#scorpio-intro[open])) :is(.word, .step) {
     animation-play-state: paused;
   }
 
@@ -102,9 +136,18 @@
   pointer-events: none;
 }
 
-.reveal {
-  transform-box: fill-box;
-  transform-origin: left center;
+/* All panels share one grid cell inside the stationary window card so height and chrome stay steady. */
+.panel {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.panel[data-open] {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 @keyframes fade-in {
@@ -133,7 +176,7 @@
 
 @keyframes blur-in {
   from {
-    filter: blur(12px);
+    filter: blur(8px);
     opacity: 0;
     transform: translateY(0.08em);
   }
@@ -146,7 +189,7 @@
 
 @keyframes blur-out {
   to {
-    filter: blur(12px);
+    filter: blur(8px);
     opacity: 0;
     transform: translateY(-0.08em);
   }
@@ -165,50 +208,14 @@
   }
 }
 
-@keyframes feed-step {
-  from {
-    transform: translateY(-34px);
-  }
-}
-
-@keyframes develop-row {
-  from {
-    filter: blur(6px);
+@keyframes caret {
+  50% {
     opacity: 0;
   }
-  to {
-    filter: none;
-    opacity: 1;
-  }
 }
 
-@keyframes live {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgb(52 211 153 / 0.5);
-  }
-  50% {
-    box-shadow: 0 0 0 4px rgb(52 211 153 / 0);
-  }
-}
-
-/* Live dot of the chart's end point. */
-@media (prefers-reduced-motion: no-preference) {
-  .endDot {
-    animation: end-glow 2400ms ease-in-out infinite;
-  }
-
-  :global(html:has(#scorpio-intro[open])) .endDot {
-    animation-play-state: paused;
-  }
-}
-
-@keyframes end-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in oklch, var(--primary) 45%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 6px color-mix(in oklch, var(--primary) 0%, transparent);
+@keyframes step-line {
+  from {
+    transform: scaleX(0);
   }
 }

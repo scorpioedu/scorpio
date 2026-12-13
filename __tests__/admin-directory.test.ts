@@ -63,12 +63,47 @@ const users = buildDirectory(
     },
     { id: "s1", role: "student", displayName: "Sam", teacherId: "t1", createdAt: at(1) },
     { id: "s2", role: "student", createdAt: at(4) },
+    {
+      id: "s3",
+      role: "student",
+      name: "Legacy Name",
+      email: "old@x.test",
+      teacherId: "t1",
+      organizationId: "old-org",
+    },
+    {
+      id: "csv1",
+      role: "student",
+      status: "pending_invite",
+      displayName: "CSV Import",
+      email: "csv@x.test",
+      teacherId: "t1",
+      createdAt: at(0),
+    },
     { id: "x", role: "researcher", displayName: "Zed" },
   ],
   [{ id: "o1", name: "Lincoln HS" }],
   new Map([
-    ["t1", account({ email: "dana@school.test", lastActiveAt: at(3), isAdmin: true })],
-    ["s2", account({ email: "solo@x.test", name: "Solo", disabled: true, lastActiveAt: at(6) })],
+    [
+      "t1",
+      account({
+        email: "dana@school.test",
+        photoURL: "https://example.test/dana.png",
+        lastActiveAt: at(3),
+        isAdmin: true,
+      }),
+    ],
+    [
+      "s2",
+      account({
+        email: "solo@x.test",
+        name: "Solo",
+        photoURL: "https://example.test/solo.png",
+        disabled: true,
+        lastActiveAt: at(6),
+      }),
+    ],
+    ["s3", account({ email: "new@x.test" })],
     ["new", account({ email: "half@x.test", createdAt: at(0), lastActiveAt: at(0) })],
   ]),
 );
@@ -88,22 +123,32 @@ describe("buildDirectory", () => {
     expect(by("t1").lastActiveAt).toBe(at(0));
   });
   it("lists Auth accounts with no profile once, as incomplete", () => {
-    expect(users).toHaveLength(5);
+    expect(users).toHaveLength(6);
     expect(by("new")).toMatchObject({ role: "incomplete", joinedAt: at(0) });
     expect(by("x").role).toBe("other");
+  });
+  it("excludes pending_invite roster placeholders, uses legacy name, prefers Auth email & teacher org, and keeps photoURL for admins only", () => {
+    expect(users.find((u) => u.uid === "csv1")).toBeUndefined();
+    expect(by("s3")).toMatchObject({
+      name: "Legacy Name",
+      email: "new@x.test",
+      networkName: "Lincoln HS",
+    });
+    expect(by("t1").photoURL).toBe("https://example.test/dana.png");
+    expect(by("s2").photoURL).toBeNull();
   });
 });
 
 describe("filtering and sorting", () => {
   it("searches name, email, network and teacher within a role", () => {
-    expect(ids(filterUsers(users, "everyone", "LINCOLN"))).toEqual(["t1", "s1"]);
-    expect(ids(filterUsers(users, "student", "dana"))).toEqual(["s1"]);
+    expect(ids(filterUsers(users, "everyone", "LINCOLN"))).toEqual(["t1", "s1", "s3"]);
+    expect(ids(filterUsers(users, "student", "dana"))).toEqual(["s1", "s3"]);
     expect(ids(filterUsers(users, "incomplete"))).toEqual(["new"]);
   });
   it("sorts newest first, A to Z, reversed, and always puts unknowns last", () => {
-    expect(ids(sortUsers(users, "joinedAt"))).toEqual(["new", "s1", "s2", "t1", "x"]);
-    expect(ids(sortUsers(users, "joinedAt", true))).toEqual(["t1", "s2", "s1", "new", "x"]);
-    expect(ids(sortUsers(users, "name"))).toEqual(["t1", "new", "s1", "s2", "x"]);
+    expect(ids(sortUsers(users, "joinedAt"))).toEqual(["new", "s1", "s2", "t1", "s3", "x"]);
+    expect(ids(sortUsers(users, "joinedAt", true))).toEqual(["t1", "s2", "s1", "new", "s3", "x"]);
+    expect(ids(sortUsers(users, "name"))).toEqual(["t1", "new", "s3", "s1", "s2", "x"]);
   });
 });
 

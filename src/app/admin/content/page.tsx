@@ -310,7 +310,7 @@ function DraftEditor({ draft, onChange }: { draft: Draft; onChange: (d: Draft) =
                   size="sm"
                   onClick={() => set("options", [...(p.options ?? []), ""])}
                 >
-                  <ClickIcon icon={AnimatedPlus} /> Option
+                  <ClickIcon icon={AnimatedPlus} className="size-4" /> Option
                 </Button>
               )}
             </fieldset>
@@ -395,7 +395,7 @@ function DraftEditor({ draft, onChange }: { draft: Draft; onChange: (d: Draft) =
                       )
                     }
                   >
-                    <ClickIcon icon={AnimatedTrash2} />
+                    <ClickIcon icon={AnimatedTrash2} className="size-4" />
                   </Button>
                 )}
               </div>
@@ -412,7 +412,7 @@ function DraftEditor({ draft, onChange }: { draft: Draft; onChange: (d: Draft) =
                   ])
                 }
               >
-                <ClickIcon icon={AnimatedPlus} /> Wrong answer
+                <ClickIcon icon={AnimatedPlus} className="size-4" /> Wrong answer
               </Button>
             )}
           </fieldset>
@@ -486,7 +486,7 @@ function DraftEditor({ draft, onChange }: { draft: Draft; onChange: (d: Draft) =
                 {busy === "approve" ? (
                   <Loader2 className="animate-spin" />
                 ) : (
-                  <ClickIcon icon={AnimatedCircleCheck} />
+                  <ClickIcon icon={AnimatedCircleCheck} className="size-4" />
                 )}{" "}
                 I checked the answer: approve
               </Button>
@@ -671,7 +671,7 @@ export default function ContentReviewPage() {
             {generating ? (
               <Loader2 className="animate-spin" />
             ) : (
-              <ClickIcon icon={AnimatedSparkles} />
+              <ClickIcon icon={AnimatedSparkles} className="size-4" />
             )}
             {generating ? "Drafting and checking…" : "Draft problems"}
           </Button>

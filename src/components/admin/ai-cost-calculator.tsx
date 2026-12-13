@@ -74,10 +74,13 @@ export function AICostCalculator() {
                 Investment Estimator
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <ClickIcon
-                      icon={AnimatedCircleQuestionMark}
-                      className="h-4 w-4 text-zinc-400 cursor-help inline-flex ml-2 transition-all hover:text-black dark:hover:text-white"
-                    />
+                    <button
+                      type="button"
+                      aria-label="About network budgeting"
+                      className="ml-2 inline-flex items-center justify-center rounded-full align-middle text-zinc-400 transition-colors hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-white"
+                    >
+                      <ClickIcon icon={AnimatedCircleQuestionMark} className="size-4" />
+                    </button>
                   </TooltipTrigger>
                   <TooltipContent className="max-w-[320px] p-0 overflow-hidden border-zinc-200/50 shadow-2xl rounded-2xl">
                     <div className="bg-zinc-900 p-4 text-white">

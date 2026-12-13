@@ -29,6 +29,7 @@ export function toMillis(value: unknown): number | null {
 export interface UserRow {
   id: string;
   role?: unknown;
+  status?: unknown;
   organizationId?: unknown;
   teacherId?: unknown;
   createdAt?: unknown;
@@ -65,6 +66,7 @@ export interface UserSummary {
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
 export function summariseUsers(users: UserRow[], orgs: OrgRow[], now = Date.now()): UserSummary {
+  const realUsers = users.filter((u) => u.status !== "pending_invite");
   const orgMap = new Map<string, OrgUserCount>();
   for (const o of orgs) {
     orgMap.set(o.id, {
@@ -78,10 +80,10 @@ export function summariseUsers(users: UserRow[], orgs: OrgRow[], now = Date.now(
 
   // Students often carry only teacherId; their organization is inherited from the teacher.
   const teacherOrg = new Map<string, string | null>();
-  for (const u of users) if (u.role === "teacher") teacherOrg.set(u.id, str(u.organizationId));
+  for (const u of realUsers) if (u.role === "teacher") teacherOrg.set(u.id, str(u.organizationId));
 
   const summary: UserSummary = {
-    total: users.length,
+    total: realUsers.length,
     teachers: 0,
     students: 0,
     other: 0,
@@ -92,7 +94,7 @@ export function summariseUsers(users: UserRow[], orgs: OrgRow[], now = Date.now(
     organizations: [],
   };
 
-  for (const u of users) {
+  for (const u of realUsers) {
     const created = toMillis(u.createdAt);
     if (created != null && now - created <= 7 * DAY_MS) summary.newLast7d += 1;
     if (created != null && now - created <= 30 * DAY_MS) summary.newLast30d += 1;
@@ -108,8 +110,9 @@ export function summariseUsers(users: UserRow[], orgs: OrgRow[], now = Date.now(
 
     const teacherId = str(u.teacherId);
     const orgId =
-      str(u.organizationId) ??
-      (isStudent && teacherId ? (teacherOrg.get(teacherId) ?? null) : null);
+      (isStudent && teacherId && teacherOrg.has(teacherId)
+        ? (teacherOrg.get(teacherId) ?? str(u.organizationId))
+        : str(u.organizationId)) ?? null;
     if (!orgId) {
       if (isTeacher) summary.unaffiliated.teachers += 1;
       else summary.unaffiliated.students += 1;

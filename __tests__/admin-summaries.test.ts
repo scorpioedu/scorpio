@@ -1,4 +1,9 @@
-import { summariseActivation, summariseUsage, summariseUsers, toMillis } from "../src/lib/admin/summaries";
+import {
+  summariseActivation,
+  summariseUsage,
+  summariseUsers,
+  toMillis,
+} from "../src/lib/admin/summaries";
 
 const NOW = Date.parse("2026-11-19T12:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -32,11 +37,18 @@ describe("summariseUsers", () => {
     { id: "t2", role: "teacher" },
     { id: "s3", role: "student", teacherId: "t2" },
     { id: "s4", role: "student", organizationId: "gone" },
+    {
+      id: "s5",
+      role: "student",
+      status: "pending_invite",
+      teacherId: "t1",
+      createdAt: new Date(NOW - DAY),
+    },
     { id: "x", role: "admin" },
   ];
   const s = summariseUsers(users, orgs, NOW);
 
-  it("counts by role and recency", () => {
+  it("counts by role and recency and ignores pending_invite placeholders", () => {
     expect(s).toMatchObject({
       total: 7,
       teachers: 2,

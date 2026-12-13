@@ -26,11 +26,11 @@ import { Latex } from "@/components/latex";
 interface Formula {
   id: string;
   name: string;
-  formula: string;
+  formula?: string;
   latex: string;
-  description: string;
+  description?: string;
   category: string;
-  variables: { [key: string]: string };
+  variables?: { [key: string]: string };
 }
 
 const CATEGORIES = [
@@ -303,14 +303,16 @@ export default function Vault() {
 
   const allFormulas = [...FORMULAS, ...customFormulas];
 
+  const searchQuery = search.toLowerCase();
+
   const filteredFormulas = allFormulas.filter((formula) => {
     // Check if formula is restricted by teacher
     if (restrictedIds.includes(formula.id)) return false;
 
     const matchesSearch =
-      formula.name.toLowerCase().includes(search.toLowerCase()) ||
-      formula.formula.toLowerCase().includes(search.toLowerCase()) ||
-      formula.description.toLowerCase().includes(search.toLowerCase());
+      (formula.name ?? "").toLowerCase().includes(searchQuery) ||
+      (formula.formula ?? formula.latex ?? "").toLowerCase().includes(searchQuery) ||
+      (formula.description ?? "").toLowerCase().includes(searchQuery);
     const matchesCategory = activeCategory === "all" || formula.category === activeCategory;
     return matchesSearch && matchesCategory;
   });

@@ -2,8 +2,8 @@
 
 // Everything about one class in one place, one section per kind of setting: details, course, Raise
 // for students, the settings new assignments start with, the join code, and archive or delete.
-// Name, period and description save together (Save, in the footer); the assignment settings have
-// their own Save; everything else saves at once.
+// Name, period, description, and the assignment settings save together (Save, in the footer);
+// everything else saves at once.
 import { useState, type ReactNode } from "react";
 import { ArchiveRestore, Loader2, Lock } from "lucide-react";
 import { ClassModeChoice } from "@/components/teacher/class-mode-choice";
@@ -149,25 +149,31 @@ export function ClassSettingsDialog({
   const [name, setName] = useState(value.name);
   const [period, setPeriod] = useState(value.period ?? "");
   const [description, setDescription] = useState(value.description ?? "");
-  const [busy, setBusy] = useState<
-    "" | "save" | "code" | "archive" | "course" | "defaults" | "ai" | "mode"
-  >("");
+  const [busy, setBusy] = useState<"" | "save" | "code" | "archive" | "course" | "ai" | "mode">("");
   const [confirm, setConfirm] = useState<"" | "code" | "delete" | "ai" | "paper">("");
   const [defaults, setDefaults] = useState<AssignmentDefaults>(() =>
     resolveAssignmentDefaults(value.assignmentDefaults),
   );
   const path = `/api/courses/${encodeURIComponent(value.id)}`;
   const paper = value.onPaper === true;
-  const dirty =
+  const detailsDirty =
     name.trim() !== value.name ||
     period.trim() !== (value.period ?? "") ||
     description.trim() !== (value.description ?? "");
+  const savedDefaults = resolveAssignmentDefaults(value.assignmentDefaults);
+  const effectiveSavedDefaults: AssignmentDefaults =
+    value.studentAi === true ? savedDefaults : { ...savedDefaults, allowAIHelp: false };
+  const defaultsDirty = (Object.keys(effectiveSavedDefaults) as (keyof AssignmentDefaults)[]).some(
+    (k) => defaults[k] !== effectiveSavedDefaults[k],
+  );
+  const dirty = detailsDirty || defaultsDirty;
 
   const reset = (next: boolean) => {
     if (next) {
       setName(value.name);
       setPeriod(value.period ?? "");
       setDescription(value.description ?? "");
+      setDefaults(resolveAssignmentDefaults(value.assignmentDefaults));
     }
     onOpenChange(next);
   };
@@ -176,40 +182,32 @@ export function ClassSettingsDialog({
     if (!name.trim()) return toast.error("A class needs a name.");
     setBusy("save");
     try {
-      const patch = {
-        name: name.trim(),
-        period: period.trim() || null,
-        description: description.trim() || null,
-      };
-      await call(path, "PATCH", patch);
-      onChanged({
-        name: patch.name,
-        period: patch.period ?? "",
-        description: patch.description ?? "",
-      });
+      if (detailsDirty) {
+        const patch = {
+          name: name.trim(),
+          period: period.trim() || null,
+          description: description.trim() || null,
+        };
+        await call(path, "PATCH", patch);
+        onChanged({
+          name: patch.name,
+          period: patch.period ?? "",
+          description: patch.description ?? "",
+        });
+      }
+      if (defaultsDirty) {
+        const result = await call(`${path}/assignment-defaults`, "PATCH", {
+          assignmentDefaults: {
+            ...defaults,
+            allowAIHelp: defaults.allowAIHelp && value.studentAi === true,
+          },
+        });
+        onChanged({ assignmentDefaults: result.assignmentDefaults });
+      }
       toast.success("Class saved");
       onOpenChange(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not save");
-    } finally {
-      setBusy("");
-    }
-  };
-
-  /** The class's assignment settings save on their own button; new assignments in the class start from them. */
-  const saveDefaults = async () => {
-    setBusy("defaults");
-    try {
-      const result = await call(`${path}/assignment-defaults`, "PATCH", {
-        assignmentDefaults: {
-          ...defaults,
-          allowAIHelp: defaults.allowAIHelp && value.studentAi === true,
-        },
-      });
-      onChanged({ assignmentDefaults: result.assignmentDefaults });
-      toast.success("Assignment settings saved. New assignments in this class will use them.");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save the settings");
     } finally {
       setBusy("");
     }
@@ -440,17 +438,6 @@ export function ClassSettingsDialog({
                 onChange={setDefaults}
                 raiseOn={value.studentAi === true}
               />
-              <div className="flex justify-end">
-                <StatefulButton
-                  variant="outline"
-                  size="sm"
-                  disabled={!!busy}
-                  state={busyState(busy === "defaults")}
-                  onClick={saveDefaults}
-                >
-                  Save assignment settings
-                </StatefulButton>
-              </div>
             </Section>
 
             <Section
@@ -521,7 +508,7 @@ export function ClassSettingsDialog({
               disabled={!dirty || !!busy}
               state={busyState(busy === "save")}
             >
-              Save details
+              Save
             </StatefulButton>
           </DialogFooter>
         </DialogContent>

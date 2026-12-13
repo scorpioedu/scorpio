@@ -5,7 +5,6 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { useState, useRef, useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
-import { Rocket, Compass } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
 import { CompassIcon as AnimatedCompass } from "@animateicons/react/lucide/compass-icon";
@@ -21,7 +20,6 @@ import { useAuth } from "@/contexts/auth-context";
 import { LazyMarkdownRenderer as MarkdownRenderer } from "./lazy-markdown-renderer";
 import { cn } from "@/lib/utils";
 import { RaiseLogo } from "./ui/raise-logo";
-import { NAV_ICONS } from "./nav-icons";
 import { toast } from "@/lib/toast";
 import Image from "next/image";
 
@@ -45,28 +43,22 @@ interface Message {
   isTyping?: boolean;
 }
 
-interface QuickAction {
-  icon: React.ElementType;
-  label: string;
-  path: string;
-}
-
-const studentQuickActions: QuickAction[] = [
-  { icon: NAV_ICONS.home, label: "Home", path: "/student" },
-  { icon: NAV_ICONS.assignments, label: "Assignments", path: "/student/assignments" },
-  { icon: NAV_ICONS.grading, label: "Grades", path: "/student/grades" },
-  { icon: NAV_ICONS.study, label: "Study", path: "/student/notebook" },
-  { icon: NAV_ICONS.raise, label: "Raise", path: "/student/tutor" },
+const studentQuickActions: NavDestination[] = [
+  { label: "Home", path: "/student" },
+  { label: "Assignments", path: "/student/assignments" },
+  { label: "Grades", path: "/student/grades" },
+  { label: "Study", path: "/student/notebook" },
+  { label: "Raise", path: "/student/tutor" },
 ];
 
-const teacherQuickActions: QuickAction[] = [
-  { icon: NAV_ICONS.home, label: "Home", path: "/teacher" },
-  { icon: NAV_ICONS.course, label: "Course", path: "/teacher/courses" },
-  { icon: NAV_ICONS.assignments, label: "Assignments", path: "/teacher/assignments" },
-  { icon: Rocket, label: "New assignment", path: "/teacher/create" },
-  { icon: NAV_ICONS.grading, label: "Grading", path: "/teacher/grades" },
-  { icon: NAV_ICONS.classes, label: "Classes", path: "/teacher/students" },
-  { icon: NAV_ICONS.department, label: "Department", path: "/teacher/network" },
+const teacherQuickActions: NavDestination[] = [
+  { label: "Home", path: "/teacher" },
+  { label: "Course", path: "/teacher/courses" },
+  { label: "Assignments", path: "/teacher/assignments" },
+  { label: "New assignment", path: "/teacher/create" },
+  { label: "Grading", path: "/teacher/grades" },
+  { label: "Classes", path: "/teacher/students" },
+  { label: "Department", path: "/teacher/network" },
 ];
 
 const studentSuggested = [
@@ -90,6 +82,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
   const supportFieldId = useId();
 
   const [isOpen, setIsOpen] = useState(false);
+  const [hasOpened, setHasOpened] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   // Page-finding help asks a model, which is a teacher tool; students get the support form only.
   const supportOnly = userRole === "student";
@@ -182,13 +175,13 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
       profile?.displayName?.split(" ")[0] || (userRole === "teacher" ? "Teacher" : "there");
     const roleBlurb =
       userRole === "teacher"
-        ? `I can help you find your [Course](/teacher/courses), [Assignments](/teacher/assignments), [Grading](/teacher/grades), [Classes](/teacher/students), the [Library](/teacher/waypoints), and more.`
-        : `I can help you navigate [Assignments](/student/assignments), [Grades](/student/grades), [Study](/student/notebook) (Notebook, Formula vault and Resources) and [Raise](/student/tutor).`;
+        ? "Ask me where to find courses, assignments, grading, classes, or any teacher tool."
+        : "Ask me where to find assignments, grades, study tools, or Raise.";
 
     setMessages([
       {
         role: "assistant",
-        content: `**Hi, ${firstName}!** 👋\n\nI'm your Scorpio guide. ${roleBlurb}\n\nWhere would you like to go?`,
+        content: `**Hi, ${firstName}.** ${roleBlurb}`,
         isWelcome: true,
       },
     ]);
@@ -383,6 +376,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
         type="button"
         onClick={() => {
           if (!isOpen) {
+            setHasOpened(true);
             setActiveTab(supportOnly ? "support" : "nav");
           }
           setIsOpen(!isOpen);
@@ -408,401 +402,395 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
         )}
       </button>
 
+      {/* Backdrop */}
+      <div
+        className={cn(
+          "fixed inset-0 z-40 transition-all duration-300 ease-out",
+          isOpen
+            ? "opacity-100 bg-background/60 backdrop-blur-sm pointer-events-auto"
+            : "opacity-0 bg-background/0 backdrop-blur-none pointer-events-none",
+        )}
+        onClick={() => {
+          if (isExpanded) {
+            setIsExpanded(false);
+          } else {
+            setIsOpen(false);
+          }
+        }}
+        aria-hidden="true"
+      />
+
       {/* Panel */}
-      {isOpen && (
-        <>
-          {isExpanded && (
-            <div
-              className="fixed inset-0 z-40 bg-background/80 backdrop-blur-sm"
-              onClick={() => setIsExpanded(false)}
-              aria-hidden="true"
-            />
+      {hasOpened && (
+        <div
+          aria-hidden={!isOpen}
+          className={cn(
+            "z-50 flex flex-col bg-background border border-border rounded-2xl shadow-2xl overflow-hidden transition-all duration-250 ease-out",
+            isExpanded
+              ? "fixed inset-3 sm:inset-6 md:inset-8 w-auto h-auto max-w-4xl mx-auto my-auto"
+              : "fixed bottom-[74px] sm:bottom-20 right-3 sm:right-6 w-[calc(100vw-1.5rem)] sm:w-[480px] h-[560px] max-h-[calc(100vh-6.5rem)] origin-bottom-right",
+            isOpen
+              ? "opacity-100 scale-100 translate-y-0 visible pointer-events-auto"
+              : "opacity-0 scale-95 translate-y-2 invisible pointer-events-none",
           )}
-          <div
-            className={cn(
-              "z-50 flex flex-col bg-background border border-border rounded-2xl shadow-2xl overflow-hidden transition-all duration-200",
-              isExpanded
-                ? "fixed inset-3 sm:inset-6 md:inset-8 w-auto h-auto max-w-4xl mx-auto my-auto"
-                : "fixed bottom-[74px] sm:bottom-20 right-3 sm:right-6 w-[calc(100vw-1.5rem)] sm:w-[480px] h-[560px] max-h-[calc(100vh-6.5rem)] animate-in fade-in-0 zoom-in-95 duration-150",
-            )}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-border/70 bg-muted/30 shrink-0">
-              {/* Tab Switcher: Nav Help first, then Feedback & support */}
-              <div className="flex items-center gap-1 bg-muted p-1 rounded-full">
-                {!supportOnly && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("nav")}
-                    className={cn(
-                      "px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5",
-                      activeTab === "nav"
-                        ? "bg-background text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <ClickIcon icon={AnimatedCompass} className="h-3.5 w-3.5" />
-                    <span>Nav Help</span>
-                  </button>
-                )}
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-border/70 bg-muted/30 shrink-0">
+            {/* Tab Switcher: Nav Help first, then Feedback & support */}
+            <div className="flex items-center gap-1 bg-muted p-1 rounded-full">
+              {!supportOnly && (
                 <button
                   type="button"
-                  onClick={() => setActiveTab("support")}
+                  onClick={() => setActiveTab("nav")}
                   className={cn(
                     "px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5",
-                    activeTab === "support"
+                    activeTab === "nav"
                       ? "bg-background text-foreground shadow-xs"
                       : "text-muted-foreground hover:text-foreground",
                   )}
                 >
-                  <ClickIcon icon={AnimatedLifeBuoy} className="h-3.5 w-3.5" />
-                  <span>Feedback &amp; support</span>
+                  <ClickIcon icon={AnimatedCompass} className="h-3.5 w-3.5" />
+                  <span>Nav Help</span>
                 </button>
-              </div>
-
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setIsExpanded(!isExpanded)}
-                  className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-                  aria-label={isExpanded ? "Collapse dialog" : "Expand to fullscreen"}
-                  title={isExpanded ? "Collapse" : "Expand"}
-                >
-                  {isExpanded ? (
-                    <ClickIcon icon={AnimatedMinimize2} className="h-4 w-4" />
-                  ) : (
-                    <ClickIcon icon={AnimatedMaximize2} className="h-4 w-4" />
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsExpanded(false);
-                    setIsOpen(false);
-                  }}
-                  className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-                  aria-label="Close dialog"
-                >
-                  <ClickIcon icon={AnimatedX} className="h-4 w-4" />
-                </button>
-              </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setActiveTab("support")}
+                className={cn(
+                  "px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5",
+                  activeTab === "support"
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <ClickIcon icon={AnimatedLifeBuoy} className="h-3.5 w-3.5" />
+                <span>Feedback &amp; support</span>
+              </button>
             </div>
 
-            {/* TAB 1: NAV HELP */}
-            {activeTab === "nav" && (
-              <div className="flex-1 flex flex-col min-h-0">
-                {/* Quick Navigation Shortcuts */}
-                <div className="px-3.5 sm:px-4 py-2 border-b border-border/40 bg-muted/20 shrink-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5 flex items-center gap-1">
-                    <Compass className="h-3 w-3" /> Jump to page
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                    {quickActions.map((action) => (
-                      <button
-                        key={action.path}
-                        type="button"
-                        onClick={() => handleNavigation(action.path)}
-                        title={action.label}
-                        className="flex items-center gap-1.5 p-1.5 rounded-lg text-left transition-colors cursor-pointer border border-border/60 hover:border-primary/40 hover:bg-primary/5 text-muted-foreground hover:text-foreground group min-w-0"
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setIsExpanded(!isExpanded)}
+                className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                aria-label={isExpanded ? "Collapse dialog" : "Expand to fullscreen"}
+                title={isExpanded ? "Collapse" : "Expand"}
+              >
+                {isExpanded ? (
+                  <ClickIcon icon={AnimatedMinimize2} className="h-4 w-4" />
+                ) : (
+                  <ClickIcon icon={AnimatedMaximize2} className="h-4 w-4" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsExpanded(false);
+                  setIsOpen(false);
+                }}
+                className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                aria-label="Close dialog"
+              >
+                <ClickIcon icon={AnimatedX} className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* TAB 1: NAV HELP */}
+          {activeTab === "nav" && (
+            <div className="flex-1 flex flex-col min-h-0">
+              {/* Messages Area */}
+              <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3 min-h-0">
+                {messages.map((m, i) => (
+                  <div key={i} className="space-y-1.5">
+                    <div
+                      className={cn(
+                        "flex gap-2",
+                        m.role === "user" ? "justify-end" : "justify-start",
+                      )}
+                    >
+                      {m.role === "assistant" && (
+                        <div className="h-6 w-6 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0 mt-0.5">
+                          <RaiseLogo size={12} />
+                        </div>
+                      )}
+                      <div
+                        className={cn(
+                          "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs",
+                          m.role === "user"
+                            ? "bg-primary text-primary-foreground shadow-xs"
+                            : "bg-muted/70 text-foreground border border-border/50",
+                        )}
                       >
-                        <action.icon className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground shrink-0" />
-                        <span className="text-xs font-medium text-foreground truncate">
-                          {action.label}
-                        </span>
+                        {m.role === "user" ? (
+                          <p className="whitespace-pre-wrap break-words">{m.content}</p>
+                        ) : (
+                          <div className="relative">
+                            <MarkdownRenderer
+                              onLinkClick={(href) => handleNavigation(href)}
+                              linkClassName="text-primary hover:text-primary/80 font-semibold transition-colors underline decoration-primary/35 hover:decoration-primary underline-offset-2 cursor-pointer"
+                              className="prose prose-sm dark:prose-invert max-w-none text-xs leading-relaxed prose-p:my-1 prose-p:leading-relaxed prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5 prose-headings:my-1.5 prose-headings:text-xs prose-headings:font-bold prose-code:text-[11px] prose-code:bg-background/60 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:my-1.5 prose-pre:p-2 prose-pre:bg-background/80 overflow-hidden break-words"
+                            >
+                              {formatMessageWithLinks(m.content)}
+                            </MarkdownRenderer>
+                            {m.isTyping && (
+                              <span
+                                className="inline-block w-1.5 h-3 ml-1 bg-primary align-baseline animate-pulse"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Dedicated Open Page Buttons for Assistant Suggestions */}
+                    {m.navigation && m.navigation.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 ml-8 pt-0.5">
+                        {m.navigation.map((nav, idx) => (
+                          <Button
+                            key={idx}
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleNavigation(nav.path)}
+                            className="h-7 px-2.5 text-xs font-medium rounded-full border-primary/25 bg-primary/5 text-primary hover:bg-primary hover:text-primary-foreground transition-colors cursor-pointer gap-1 max-w-[200px]"
+                          >
+                            <ClickIcon icon={AnimatedCompass} className="h-3 w-3 shrink-0" />
+                            <span className="truncate">Open {nav.label} →</span>
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {/* Suggested Questions */}
+                {!isLoading && !isTyping && messages.length <= 2 && (
+                  <div className="space-y-1 pt-1 ml-8">
+                    {suggestedPrompts.map((p, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => sendMessage(p)}
+                        className="flex items-center gap-2 w-full text-left text-xs text-muted-foreground hover:text-foreground px-2.5 py-1.5 rounded-lg border border-transparent hover:border-border/60 hover:bg-muted/60 transition-colors cursor-pointer group"
+                      >
+                        <ClickIcon
+                          icon={AnimatedArrowRight}
+                          className="h-3 w-3 shrink-0 text-muted-foreground/70 group-hover:text-primary transition-colors"
+                        />
+                        <span>{p}</span>
                       </button>
                     ))}
                   </div>
-                </div>
+                )}
 
-                {/* Messages Area */}
-                <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3 min-h-0">
-                  {messages.map((m, i) => (
-                    <div key={i} className="space-y-1.5">
-                      <div
-                        className={cn(
-                          "flex gap-2",
-                          m.role === "user" ? "justify-end" : "justify-start",
-                        )}
+                {isLoading && (
+                  <div className="flex gap-2 items-center" role="status">
+                    <div className="h-6 w-6 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+                      <RaiseLogo size={12} />
+                    </div>
+                    <div className="bg-muted/70 border border-border/50 rounded-2xl px-3 py-2 text-xs text-muted-foreground flex items-center gap-1.5">
+                      <span className="size-1.5 rounded-full bg-primary/60 animate-bounce [animation-delay:-0.3s]" />
+                      <span className="size-1.5 rounded-full bg-primary/60 animate-bounce [animation-delay:-0.15s]" />
+                      <span className="size-1.5 rounded-full bg-primary/60 animate-bounce" />
+                      <span className="sr-only">Raise is thinking...</span>
+                    </div>
+                  </div>
+                )}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Chat Input */}
+              <div className="p-3 border-t border-border shrink-0 bg-background">
+                <div className="flex items-center gap-2 bg-muted/50 rounded-xl px-3 py-1.5 border border-border focus-within:border-primary/40 focus-within:ring-1 focus-within:ring-primary/20 transition-all">
+                  <textarea
+                    ref={inputRef}
+                    value={input}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        sendMessage(input);
+                      }
+                    }}
+                    placeholder="Ask Raise where to find things..."
+                    className="flex-1 bg-transparent border-0 resize-none p-1 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:outline-none focus:ring-0 min-h-[22px] max-h-[72px] leading-relaxed"
+                    rows={1}
+                    disabled={isLoading}
+                  />
+                  <Button
+                    aria-label="Send message"
+                    size="icon"
+                    type="button"
+                    onClick={() => sendMessage(input)}
+                    disabled={!input.trim() || isLoading}
+                    className="h-6 w-6 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-opacity cursor-pointer shrink-0"
+                  >
+                    <ClickIcon icon={AnimatedSend} className="h-3 w-3" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: SUPPORT / REPORT BUG */}
+          {activeTab === "support" && (
+            <div className="flex-1 flex flex-col min-h-0 overflow-hidden" onPaste={handlePaste}>
+              {submittedTicketId ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-center space-y-3 p-6">
+                  <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xl">
+                    ✓
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-base font-bold text-foreground">Report Sent</h3>
+                    <p className="text-xs text-muted-foreground max-w-xs">
+                      Thanks for helping us improve Scorpio. Our team will review this shortly.
+                    </p>
+                    <p className="text-[11px] font-mono text-muted-foreground pt-1">
+                      Ticket #{submittedTicketId}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSubmittedTicketId(null)}
+                    className="mt-2 text-xs font-semibold cursor-pointer"
+                  >
+                    Submit another report
+                  </Button>
+                </div>
+              ) : (
+                <form onSubmit={handleSupportSubmit} className="flex-1 flex flex-col min-h-0">
+                  <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+                    {/* Issue Type Pills */}
+                    <div className="space-y-1">
+                      <span
+                        id={`${supportFieldId}-category`}
+                        className="text-[11px] font-semibold text-muted-foreground"
                       >
-                        {m.role === "assistant" && (
-                          <div className="h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 mt-0.5 shadow-xs">
-                            <RaiseLogo size={12} className="currentColor" />
-                          </div>
-                        )}
-                        <div
-                          className={cn(
-                            "max-w-[85%] rounded-xl px-3.5 py-2.5 text-xs",
-                            m.role === "user"
-                              ? "bg-primary text-primary-foreground shadow-xs"
-                              : "bg-muted text-foreground",
-                          )}
+                        Category
+                      </span>
+                      <div
+                        role="group"
+                        aria-labelledby={`${supportFieldId}-category`}
+                        className="grid grid-cols-3 gap-1.5"
+                      >
+                        {[
+                          { id: "bug" as const, label: "Bug / Issue" },
+                          { id: "feature" as const, label: "Feature" },
+                          { id: "question" as const, label: "Question" },
+                        ].map((t) => (
+                          <button
+                            key={t.id}
+                            type="button"
+                            onClick={() => setIssueType(t.id)}
+                            className={cn(
+                              "px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer text-center truncate",
+                              issueType === t.id
+                                ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                                : "bg-muted/40 border-border text-muted-foreground hover:bg-muted hover:text-foreground",
+                            )}
+                          >
+                            {t.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Main Textarea */}
+                    <div className="space-y-1 flex flex-col">
+                      <label
+                        htmlFor={`${supportFieldId}-description`}
+                        className="text-[11px] font-semibold text-muted-foreground"
+                      >
+                        Description
+                      </label>
+                      <textarea
+                        id={`${supportFieldId}-description`}
+                        required
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder="Describe what happened or what you need help with... (Paste screenshots directly with Cmd+V)"
+                        className="w-full min-h-[110px] sm:min-h-[130px] p-3 text-xs bg-card resize-none rounded-xl border border-border text-foreground placeholder:text-muted-foreground outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20 leading-relaxed"
+                      />
+                    </div>
+
+                    {/* Screenshot Attachments */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          className="hidden"
+                          onChange={(e) => handleImageUpload(e.target.files)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => fileInputRef.current?.click()}
+                          disabled={screenshots.length >= 3}
+                          className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
                         >
-                          {m.role === "user" ? (
-                            <p className="whitespace-pre-wrap break-words">{m.content}</p>
-                          ) : (
-                            <div className="relative">
-                              <MarkdownRenderer
-                                onLinkClick={(href) => handleNavigation(href)}
-                                className="prose prose-sm dark:prose-invert max-w-none text-xs leading-relaxed prose-p:my-1 prose-p:leading-relaxed prose-ul:my-1 prose-ol:my-1 prose-li:my-0.5 prose-headings:my-1.5 prose-headings:text-xs prose-headings:font-bold prose-code:text-[11px] prose-code:bg-background/60 prose-code:px-1 prose-code:py-0.5 prose-code:rounded prose-pre:my-1.5 prose-pre:p-2 prose-pre:bg-background/80 overflow-hidden break-words"
-                              >
-                                {formatMessageWithLinks(m.content)}
-                              </MarkdownRenderer>
-                              {m.isTyping && (
-                                <span
-                                  className="inline-block w-1.5 h-3 ml-1 bg-primary align-baseline animate-pulse"
-                                  aria-hidden="true"
-                                />
-                              )}
-                            </div>
-                          )}
-                        </div>
+                          <ClickIcon icon={AnimatedImage} className="h-3.5 w-3.5" />
+                          <span>
+                            Add Screenshot {screenshots.length > 0 && `(${screenshots.length}/3)`}
+                          </span>
+                        </button>
+                        <span className="text-[10px] text-muted-foreground/60">
+                          Paste directly or upload
+                        </span>
                       </div>
 
-                      {/* Dedicated Open Page Buttons for Assistant Suggestions */}
-                      {m.navigation && m.navigation.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 ml-8 pt-0.5">
-                          {m.navigation.map((nav, idx) => (
-                            <Button
-                              key={idx}
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleNavigation(nav.path)}
-                              className="h-7 text-xs font-bold rounded-full border-primary/40 text-primary hover:bg-primary hover:text-primary-foreground transition-all cursor-pointer gap-1 shadow-xs max-w-[200px]"
+                      {/* Previews */}
+                      {screenshots.length > 0 && (
+                        <div className="flex gap-2 pt-1 overflow-x-auto pb-1">
+                          {screenshots.map((src, i) => (
+                            <div
+                              key={i}
+                              className="relative group h-14 w-20 rounded-lg overflow-hidden border border-border bg-muted shrink-0"
                             >
-                              <ClickIcon icon={AnimatedCompass} className="h-3 w-3 shrink-0" />
-                              <span className="truncate">Open {nav.label} →</span>
-                            </Button>
+                              <Image src={src} alt="screenshot" fill className="object-cover" />
+                              <button
+                                type="button"
+                                onClick={() => removeScreenshot(i)}
+                                className="absolute top-1 right-1 p-1 rounded-md bg-black/70 text-white hover:bg-black transition-colors cursor-pointer"
+                              >
+                                <ClickIcon icon={AnimatedTrash2} className="h-3 w-3" />
+                              </button>
+                            </div>
                           ))}
                         </div>
                       )}
                     </div>
-                  ))}
-
-                  {/* Suggested Questions */}
-                  {!isLoading && !isTyping && messages.length <= 2 && (
-                    <div className="space-y-1 pt-1 ml-8">
-                      {suggestedPrompts.map((p, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => sendMessage(p)}
-                          className="flex items-center gap-1.5 w-full text-left text-xs text-muted-foreground hover:text-foreground p-1.5 rounded-md hover:bg-muted transition-colors cursor-pointer"
-                        >
-                          <ClickIcon icon={AnimatedArrowRight} className="h-3 w-3 shrink-0" />
-                          <span>{p}</span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {isLoading && (
-                    <div className="flex gap-2 items-center" role="status">
-                      <div className="h-6 w-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-xs">
-                        <RaiseLogo size={12} className="currentColor" />
-                      </div>
-                      <div className="bg-muted rounded-xl px-3 py-2 text-xs text-muted-foreground flex items-center gap-1.5">
-                        <span className="size-1.5 rounded-full bg-primary/70 animate-bounce [animation-delay:-0.3s]" />
-                        <span className="size-1.5 rounded-full bg-primary/70 animate-bounce [animation-delay:-0.15s]" />
-                        <span className="size-1.5 rounded-full bg-primary/70 animate-bounce" />
-                        <span className="sr-only">Raise is thinking...</span>
-                      </div>
-                    </div>
-                  )}
-                  <div ref={messagesEndRef} />
-                </div>
-
-                {/* Chat Input */}
-                <div className="p-3 border-t border-border shrink-0 bg-background">
-                  <div className="flex items-center gap-2 bg-muted/50 rounded-xl px-3 py-1.5 border border-border focus-within:border-primary/40 focus-within:ring-1 focus-within:ring-primary/20 transition-all">
-                    <textarea
-                      ref={inputRef}
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          sendMessage(input);
-                        }
-                      }}
-                      placeholder="Ask Raise where to find things..."
-                      className="flex-1 bg-transparent border-0 resize-none p-1 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:outline-none focus:ring-0 min-h-[22px] max-h-[72px] leading-relaxed"
-                      rows={1}
-                      disabled={isLoading}
-                    />
-                    <Button
-                      aria-label="Send message"
-                      size="icon"
-                      type="button"
-                      onClick={() => sendMessage(input)}
-                      disabled={!input.trim() || isLoading}
-                      className="h-6 w-6 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-opacity cursor-pointer shrink-0"
-                    >
-                      <ClickIcon icon={AnimatedSend} className="h-3 w-3" />
-                    </Button>
                   </div>
-                </div>
-              </div>
-            )}
 
-            {/* TAB 2: SUPPORT / REPORT BUG */}
-            {activeTab === "support" && (
-              <div className="flex-1 flex flex-col min-h-0 overflow-hidden" onPaste={handlePaste}>
-                {submittedTicketId ? (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center space-y-3 p-6">
-                    <div className="h-12 w-12 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold text-xl">
-                      ✓
-                    </div>
-                    <div className="space-y-1">
-                      <h3 className="text-base font-bold text-foreground">Report Sent</h3>
-                      <p className="text-xs text-muted-foreground max-w-xs">
-                        Thanks for helping us improve Scorpio. Our team will review this shortly.
-                      </p>
-                      <p className="text-[11px] font-mono text-muted-foreground pt-1">
-                        Ticket #{submittedTicketId}
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setSubmittedTicketId(null)}
-                      className="mt-2 text-xs font-semibold cursor-pointer"
-                    >
-                      Submit another report
-                    </Button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleSupportSubmit} className="flex-1 flex flex-col min-h-0">
-                    <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
-                      {/* Issue Type Pills */}
-                      <div className="space-y-1">
-                        <span
-                          id={`${supportFieldId}-category`}
-                          className="text-[11px] font-semibold text-muted-foreground"
-                        >
-                          Category
-                        </span>
-                        <div
-                          role="group"
-                          aria-labelledby={`${supportFieldId}-category`}
-                          className="grid grid-cols-3 gap-1.5"
-                        >
-                          {[
-                            { id: "bug" as const, label: "Bug / Issue" },
-                            { id: "feature" as const, label: "Feature" },
-                            { id: "question" as const, label: "Question" },
-                          ].map((t) => (
-                            <button
-                              key={t.id}
-                              type="button"
-                              onClick={() => setIssueType(t.id)}
-                              className={cn(
-                                "px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer text-center truncate",
-                                issueType === t.id
-                                  ? "bg-primary text-primary-foreground border-primary shadow-xs"
-                                  : "bg-muted/40 border-border text-muted-foreground hover:bg-muted hover:text-foreground",
-                              )}
-                            >
-                              {t.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* Main Textarea */}
-                      <div className="space-y-1 flex flex-col">
-                        <label
-                          htmlFor={`${supportFieldId}-description`}
-                          className="text-[11px] font-semibold text-muted-foreground"
-                        >
-                          Description
-                        </label>
-                        <textarea
-                          id={`${supportFieldId}-description`}
-                          required
-                          value={description}
-                          onChange={(e) => setDescription(e.target.value)}
-                          placeholder="Describe what happened or what you need help with... (Paste screenshots directly with Cmd+V)"
-                          className="w-full min-h-[110px] sm:min-h-[130px] p-3 text-xs bg-card resize-none rounded-xl border border-border text-foreground placeholder:text-muted-foreground outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20 leading-relaxed"
-                        />
-                      </div>
-
-                      {/* Screenshot Attachments */}
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            className="hidden"
-                            onChange={(e) => handleImageUpload(e.target.files)}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            disabled={screenshots.length >= 3}
-                            className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50"
-                          >
-                            <ClickIcon icon={AnimatedImage} className="h-3.5 w-3.5" />
-                            <span>
-                              Add Screenshot {screenshots.length > 0 && `(${screenshots.length}/3)`}
-                            </span>
-                          </button>
-                          <span className="text-[10px] text-muted-foreground/60">
-                            Paste directly or upload
-                          </span>
-                        </div>
-
-                        {/* Previews */}
-                        {screenshots.length > 0 && (
-                          <div className="flex gap-2 pt-1 overflow-x-auto pb-1">
-                            {screenshots.map((src, i) => (
-                              <div
-                                key={i}
-                                className="relative group h-14 w-20 rounded-lg overflow-hidden border border-border bg-muted shrink-0"
-                              >
-                                <Image src={src} alt="screenshot" fill className="object-cover" />
-                                <button
-                                  type="button"
-                                  onClick={() => removeScreenshot(i)}
-                                  className="absolute top-1 right-1 p-1 rounded-md bg-black/70 text-white hover:bg-black transition-colors cursor-pointer"
-                                >
-                                  <ClickIcon icon={AnimatedTrash2} className="h-3 w-3" />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Footer & Submit Button */}
-                    <div className="p-3 sm:px-4 py-2.5 border-t border-border bg-muted/20 flex items-center justify-between shrink-0">
-                      <span className="text-[11px] text-muted-foreground truncate mr-2">
-                        Direct contact:{" "}
-                        <a
-                          href="mailto:rushil@scorpioedu.org"
-                          className="underline hover:text-foreground"
-                        >
-                          rushil@scorpioedu.org
-                        </a>
-                      </span>
-                      <StatefulButton
-                        type="submit"
-                        disabled={isSubmitting || !description.trim()}
-                        className="h-8 px-4 rounded-full text-xs font-bold cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 shrink-0"
-                        state={busyState(isSubmitting)}
-                        loadingText="Sending…"
+                  {/* Footer & Submit Button */}
+                  <div className="p-3 sm:px-4 py-2.5 border-t border-border bg-muted/20 flex items-center justify-between shrink-0">
+                    <span className="text-[11px] text-muted-foreground truncate mr-2">
+                      Direct contact:{" "}
+                      <a
+                        href="mailto:rushil@scorpioedu.org"
+                        className="underline hover:text-foreground"
                       >
-                        Submit
-                      </StatefulButton>
-                    </div>
-                  </form>
-                )}
-              </div>
-            )}
-          </div>
-        </>
+                        rushil@scorpioedu.org
+                      </a>
+                    </span>
+                    <StatefulButton
+                      type="submit"
+                      disabled={isSubmitting || !description.trim()}
+                      className="h-8 px-4 rounded-full text-xs font-bold cursor-pointer bg-primary text-primary-foreground hover:bg-primary/90 shrink-0"
+                      state={busyState(isSubmitting)}
+                      loadingText="Sending…"
+                    >
+                      Submit
+                    </StatefulButton>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+        </div>
       )}
     </>
   );

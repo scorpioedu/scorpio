@@ -223,7 +223,7 @@ export default function AdminTeachersPage() {
                     ? data.funnel!.teachers
                     : data.funnel!.reached[prevKey];
               return (
-                <li key={step.key} className="rounded-lg border border-border/60 bg-card/80 p-3">
+                <li key={step.key} className="rounded-lg border border-border/60 bg-card p-3">
                   <div className="text-xs text-muted-foreground">{step.label}</div>
                   <div className="mt-1 text-2xl font-semibold tabular-nums">{count}</div>
                   <div className="mt-1 text-xs text-muted-foreground">
@@ -240,7 +240,7 @@ export default function AdminTeachersPage() {
         </section>
       )}
 
-      <section className="mt-8 space-y-3 rounded-lg border border-border/60 bg-card/80 p-4">
+      <section className="mt-8 space-y-3 rounded-lg border border-border/60 bg-card p-4">
         <div>
           <h2 className="text-sm font-medium">Look up a person</h2>
           <p className="text-xs text-muted-foreground">
@@ -290,7 +290,7 @@ export default function AdminTeachersPage() {
             </div>
           </div>
         </div>
-        <div className="overflow-x-auto rounded-lg border border-border/60 bg-card/80">
+        <div className="overflow-x-auto rounded-lg border border-border/60 bg-card">
           <table className="w-full text-sm">
             <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
               <tr>
@@ -378,7 +378,7 @@ export default function AdminTeachersPage() {
               had no invite or class code.
             </p>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-border/60 bg-card/80">
+          <div className="overflow-x-auto rounded-lg border border-border/60 bg-card">
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                 <tr>

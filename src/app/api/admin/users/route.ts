@@ -17,9 +17,11 @@ async function handleUsers(_req: NextRequest, { requestId }: AuthorizedContext) 
         .collection("users")
         .select(
           "role",
+          "status",
           "organizationId",
           "teacherId",
           "displayName",
+          "name",
           "email",
           "createdAt",
           "lastLoginAt",

@@ -48,8 +48,6 @@ export function LoadingScreen() {
         suppressHydrationWarning
         className={`${styles.splash} fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden bg-background text-foreground backdrop:bg-transparent open:grid open:place-items-center`}
       >
-        <div aria-hidden="true" className={`${styles.grid} pointer-events-none absolute inset-0`} />
-
         <div className="relative flex flex-col items-center gap-8 sm:gap-10" aria-hidden="true">
           <div className="relative grid place-items-center">
             <span
