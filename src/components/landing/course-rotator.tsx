@@ -17,10 +17,10 @@ export const COURSE_NAMES = CURRICULA.map(
 /** "1, 2, C: Mechanics and C: E&M", for screen readers and the reduced-motion headline. */
 export const COURSE_LIST = `${COURSE_NAMES.slice(0, -1).join(", ")} and ${COURSE_NAMES.at(-1)}`;
 
-const TICK = 1750;
+const TICK = 2800;
 /** Ticks after the splash closes before the first switch, so the intro finishes first. */
 const FIRST_AFTER = 1;
-const OUT_MS = 480;
+const OUT_MS = 400;
 const HOLD_SELECTOR = "#scorpio-intro[open]";
 const REDUCE = "(prefers-reduced-motion: reduce)";
 const subscribeReduce = (cb: () => void) => {

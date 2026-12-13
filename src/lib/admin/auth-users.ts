@@ -13,6 +13,7 @@ export async function allAuthUsers() {
       out.set(u.uid, {
         email: u.email ?? "",
         name: u.displayName ?? "",
+        photoURL: u.photoURL ?? null,
         createdAt: isoOf(u.metadata.creationTime),
         lastSignInAt: isoOf(u.metadata.lastSignInTime),
         // Refreshes happen while a session is open, so this is the best "last active" signal.

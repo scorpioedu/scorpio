@@ -1,5 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import { AVATARS, AvatarArt, findAvatar } from "@/components/avatar-art";
-import { initialsOf } from "@/lib/avatars";
+import { INITIALS_AVATAR, initialsOf } from "@/lib/avatars";
 import { cn } from "@/lib/utils";
 
 /**
@@ -15,7 +18,8 @@ export function tileColorFor(uid: string): string | undefined {
 
 /**
  * A person's profile picture, used everywhere one is shown. It draws the built-in avatar they
- * picked; until they pick one, or if they chose initials, it draws their initials. With `uid` the
+ * picked; until they pick one it draws their initials (admin accounts may show their legacy Google
+ * photo instead, via `photoURL`). If they chose initials, it always draws their initials. With `uid` the
  * initials sit on that person's own tile colour; without it they use the accent tint. Size, corner
  * shape and the accent-tint colours come from `className`; the default is a 36px circle.
  */
@@ -25,6 +29,7 @@ export function UserAvatar({
   name,
   email,
   fallback,
+  photoURL,
   className,
 }: {
   /** The stored `users/{uid}.avatar` value. */
@@ -35,25 +40,46 @@ export function UserAvatar({
   email?: string | null;
   /** Used for the initials when there is neither a name nor an email. */
   fallback?: string;
+  /**
+   * Deprecated: the Google sign-in photo. Pass it only for admin accounts; it shows only when no
+   * avatar has been picked at all.
+   */
+  photoURL?: string | null;
   className?: string;
 }) {
+  const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null);
   const spec = findAvatar(avatar);
-  const tint = !spec && uid ? tileColorFor(uid) : undefined;
+  const photo =
+    !spec && avatar !== INITIALS_AVATAR && photoURL && brokenPhoto !== photoURL ? photoURL : null;
+  const tint = !spec && !photo && uid ? tileColorFor(uid) : undefined;
   return (
     <span
       aria-hidden="true"
       data-slot="user-avatar"
       className={cn(
         "grid size-9 shrink-0 place-items-center overflow-hidden rounded-full text-xs font-semibold",
-        !spec && "bg-primary/10 text-primary",
+        !spec && !photo && "bg-primary/10 text-primary",
         className,
         // A picture fills the box, so a border meant for the initials would only frame it oddly.
-        (spec || tint) && "border-0",
+        (spec || photo || tint) && "border-0",
         tint && "font-bold",
       )}
       style={tint ? { backgroundColor: tint, color: "#1E1A2B" } : undefined}
     >
-      {spec ? <AvatarArt spec={spec} /> : initialsOf(name, email, fallback)}
+      {spec ? (
+        <AvatarArt spec={spec} />
+      ) : photo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={photo}
+          alt=""
+          referrerPolicy="no-referrer"
+          onError={() => setBrokenPhoto(photo)}
+          className="size-full object-cover"
+        />
+      ) : (
+        initialsOf(name, email, fallback)
+      )}
     </span>
   );
 }

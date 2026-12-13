@@ -398,10 +398,12 @@ export default function TeacherVault() {
 
   const allFormulas = [...DEFAULT_FORMULAS, ...customFormulas];
 
+  const searchQuery = search.toLowerCase();
+
   const filteredFormulas = allFormulas.filter((formula) => {
     const matchesSearch =
-      formula.name.toLowerCase().includes(search.toLowerCase()) ||
-      formula.category.toLowerCase().includes(search.toLowerCase());
+      (formula.name ?? "").toLowerCase().includes(searchQuery) ||
+      (formula.category ?? "").toLowerCase().includes(searchQuery);
     const matchesCategory = activeCategory === "all" || formula.category === activeCategory;
     return matchesSearch && matchesCategory;
   });

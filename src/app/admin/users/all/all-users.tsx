@@ -96,7 +96,7 @@ export function AllUsers() {
             }}
             placeholder="Name, email, network or teacher"
             aria-label="Search users"
-            className="h-9 bg-card/80 pl-9 text-sm"
+            className="h-9 bg-card pl-9 text-sm"
           />
         </div>
       </div>

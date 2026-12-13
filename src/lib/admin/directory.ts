@@ -7,6 +7,7 @@ import { toMillis, type OrgRow, type UserRow } from "@/lib/admin/summaries";
 export interface AuthAccount {
   email: string;
   name: string;
+  photoURL?: string | null;
   createdAt: string | null;
   lastSignInAt: string | null;
   lastActiveAt: string | null;
@@ -21,6 +22,7 @@ export interface DirectoryUser {
   uid: string;
   name: string;
   email: string;
+  photoURL?: string | null;
   role: DirectoryRole;
   /** Id of the profile picture they picked, if any (src/lib/avatars.ts). */
   avatar: string | null;
@@ -35,6 +37,7 @@ export interface DirectoryUser {
 
 export interface ProfileRow extends UserRow {
   displayName?: unknown;
+  name?: unknown;
   email?: unknown;
   avatar?: unknown;
 }
@@ -49,20 +52,27 @@ export function buildDirectory(
   orgs: OrgRow[],
   auth: Map<string, AuthAccount>,
 ): DirectoryUser[] {
+  // Roster CSV imports write pending_invite placeholders to users/; they are not signed-up accounts.
+  const realProfiles = profiles.filter((p) => p.status !== "pending_invite");
   const orgNames = new Map(orgs.map((o) => [o.id, str(o.name) || o.id]));
-  const teachers = new Map(profiles.filter((p) => p.role === "teacher").map((p) => [p.id, p]));
-  const nameOf = (p: ProfileRow) => str(p.displayName) || auth.get(p.id)?.name || "";
-  const emailOf = (p: ProfileRow) => str(p.email) || auth.get(p.id)?.email || "";
+  const teachers = new Map(realProfiles.filter((p) => p.role === "teacher").map((p) => [p.id, p]));
+  const nameOf = (p: ProfileRow) => str(p.displayName) || str(p.name) || auth.get(p.id)?.name || "";
+  // Prefer the Auth email so email changes (updateEmail) are reflected even if Firestore lags.
+  const emailOf = (p: ProfileRow) => auth.get(p.id)?.email || str(p.email) || "";
 
-  const rows: DirectoryUser[] = profiles.map((p) => {
+  const rows: DirectoryUser[] = realProfiles.map((p) => {
     const a = auth.get(p.id);
     const teacher = p.role === "student" ? teachers.get(str(p.teacherId)) : undefined;
-    // Students often carry only teacherId; their organization is inherited from the teacher.
-    const orgId = str(p.organizationId) || str(teacher?.organizationId);
+    // Students often carry only teacherId, or stale orgs if their teacher joined one later.
+    const orgId = teacher
+      ? str(teacher.organizationId) || str(p.organizationId)
+      : str(p.organizationId);
     return {
       uid: p.id,
       name: nameOf(p),
       email: emailOf(p),
+      // Google photos are deprecated: only admin accounts keep theirs.
+      photoURL: a?.isAdmin ? (a.photoURL ?? null) : null,
       role: p.role === "teacher" || p.role === "student" ? p.role : "other",
       avatar: str(p.avatar) || null,
       isAdmin: a?.isAdmin ?? false,
@@ -74,13 +84,14 @@ export function buildDirectory(
     };
   });
 
-  const known = new Set(profiles.map((p) => p.id));
+  const known = new Set(realProfiles.map((p) => p.id));
   for (const [uid, a] of auth) {
     if (known.has(uid)) continue;
     rows.push({
       uid,
       name: a.name,
       email: a.email,
+      photoURL: a.isAdmin ? (a.photoURL ?? null) : null,
       role: "incomplete",
       avatar: null,
       isAdmin: a.isAdmin,

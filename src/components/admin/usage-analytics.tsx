@@ -29,7 +29,6 @@ import {
   FileSpreadsheet,
   Printer,
   Notebook,
-  PencilRuler,
   Sparkles,
   BrainCircuit,
 } from "lucide-react";
@@ -218,8 +217,6 @@ export function UsageAnalytics({ organizationId }: { organizationId: string | nu
         return <ShieldAlert className="h-4 w-4 text-rose-500" />;
       case "notebook":
         return <Notebook className="h-4 w-4 text-sky-500" />;
-      case "practice":
-        return <PencilRuler className="h-4 w-4 text-orange-500" />;
       case "generation":
         return <Sparkles className="h-4 w-4 text-pink-500" />;
       case "portfolio":
@@ -333,10 +330,13 @@ export function UsageAnalytics({ organizationId }: { organizationId: string | nu
                   Interactions & Cost Trend
                   <UITooltip>
                     <TooltipTrigger asChild>
-                      <ClickIcon
-                        icon={AnimatedCircleQuestionMark}
-                        className="h-3.5 w-3.5 text-muted-foreground/40 cursor-help transition-all hover:text-purple-500"
-                      />
+                      <button
+                        type="button"
+                        aria-label="About growth analytics"
+                        className="inline-flex items-center justify-center rounded-full text-muted-foreground/40 transition-colors hover:text-purple-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <ClickIcon icon={AnimatedCircleQuestionMark} className="size-3.5" />
+                      </button>
                     </TooltipTrigger>
                     <TooltipContent className="max-w-[320px] p-0 overflow-hidden border-purple-200/50 shadow-2xl rounded-2xl">
                       <div className="bg-purple-600 p-4 text-white">
@@ -760,10 +760,13 @@ export function UsageAnalytics({ organizationId }: { organizationId: string | nu
                 Interactions by Type
                 <UITooltip>
                   <TooltipTrigger asChild>
-                    <ClickIcon
-                      icon={AnimatedCircleQuestionMark}
-                      className="h-3.5 w-3.5 text-muted-foreground/40 cursor-help transition-all hover:text-emerald-500"
-                    />
+                    <button
+                      type="button"
+                      aria-label="About workload breakdown"
+                      className="inline-flex items-center justify-center rounded-full text-muted-foreground/40 transition-colors hover:text-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <ClickIcon icon={AnimatedCircleQuestionMark} className="size-3.5" />
+                    </button>
                   </TooltipTrigger>
                   <TooltipContent className="max-w-[320px] p-0 overflow-hidden border-emerald-200/50 shadow-2xl rounded-2xl">
                     <div className="bg-emerald-600 p-4 text-white">

@@ -59,21 +59,39 @@ async function handleList(_req: NextRequest, { requestId }: AuthorizedContext) {
           "ownerEmail",
         )
         .get(),
-      adminDb.collection("users").select("role", "organizationId", "displayName", "email").get(),
+      adminDb
+        .collection("users")
+        .select("role", "status", "organizationId", "teacherId", "displayName", "name", "email")
+        .get(),
       adminDb.collection("teacherInviteCodes").where("isPilot", "==", true).get(),
     ]);
 
+    const realUsers = usersSnap.docs.filter((d) => d.data().status !== "pending_invite");
+    const teacherOrg = new Map<string, string>();
+    for (const d of realUsers) {
+      const u = d.data();
+      if (u.role === "teacher" && typeof u.organizationId === "string" && u.organizationId) {
+        teacherOrg.set(d.id, u.organizationId);
+      }
+    }
+
     const teachers = new Map<string, { uid: string; name: string; email: string }[]>();
     const students = new Map<string, number>();
-    for (const d of usersSnap.docs) {
+    for (const d of realUsers) {
       const u = d.data();
-      if (!u.organizationId) continue;
-      if (u.role === "teacher") {
+      if (u.role === "teacher" && u.organizationId) {
         const list = teachers.get(u.organizationId) ?? [];
-        list.push({ uid: d.id, name: u.displayName ?? "", email: u.email ?? "" });
+        const name =
+          (typeof u.displayName === "string" && u.displayName.trim()) ||
+          (typeof u.name === "string" && u.name.trim()) ||
+          "";
+        list.push({ uid: d.id, name, email: u.email ?? "" });
         teachers.set(u.organizationId, list);
       } else if (u.role === "student") {
-        students.set(u.organizationId, (students.get(u.organizationId) ?? 0) + 1);
+        const orgId =
+          (typeof u.teacherId === "string" ? teacherOrg.get(u.teacherId) : undefined) ||
+          (typeof u.organizationId === "string" ? u.organizationId : "");
+        if (orgId) students.set(orgId, (students.get(orgId) ?? 0) + 1);
       }
     }
 

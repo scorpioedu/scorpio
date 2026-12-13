@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, Search } from "lucide-react";
+import { ChevronDown, RefreshCw, Search } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
-import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { MailIcon as AnimatedMail } from "@animateicons/react/lucide/mail-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
 import { toast } from "@/lib/toast";
@@ -147,8 +146,8 @@ function RequestRow({
         >
           {ago(r.createdAt)}
         </span>
-        <ClickIcon
-          icon={AnimatedChevronDown}
+        <ChevronDown
+          aria-hidden="true"
           className={cn(
             "mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform",
             open && "rotate-180",
@@ -411,7 +410,7 @@ export function AccessRequests() {
         </p>
       )}
 
-      <div className="rounded-lg border border-border/60 bg-card/80">
+      <div className="rounded-lg border border-border/60 bg-card">
         {loading && requests.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">Loading requests…</p>
         ) : visible.length === 0 ? (

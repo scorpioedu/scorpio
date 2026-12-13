@@ -198,7 +198,7 @@ export default function AdminPilotsPage() {
       {data && data.invites.length > 0 && (
         <section className="mt-10 space-y-3">
           <h2 className="text-sm font-medium">Pilot invites</h2>
-          <div className="overflow-x-auto rounded-lg border border-border/60 bg-card/80">
+          <div className="overflow-x-auto rounded-lg border border-border/60 bg-card">
             <table className="w-full text-sm">
               <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
                 <tr>
@@ -293,7 +293,7 @@ function PilotCard({
   const key = (a: string) => `${p.id}:${a}`;
 
   return (
-    <article className="space-y-4 rounded-lg border border-border/60 bg-card/80 p-4">
+    <article className="space-y-4 rounded-lg border border-border/60 bg-card p-4">
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="truncate font-medium">{p.name}</h3>
@@ -478,7 +478,7 @@ function StartPilot({ data, busy, act }: { data: PilotsData; busy: string | null
   const chosen = data.candidates.find((c) => c.id === orgId);
 
   return (
-    <section className="space-y-3 rounded-lg border border-border/60 bg-card/80 p-4">
+    <section className="space-y-3 rounded-lg border border-border/60 bg-card p-4">
       <div>
         <h2 className="text-sm font-medium">Start a pilot on an existing network</h2>
         <p className="text-xs text-muted-foreground">
@@ -616,7 +616,7 @@ function InvitePilot({ data, onCreated }: { data: PilotsData; onCreated: () => P
   };
 
   return (
-    <section className="space-y-3 rounded-lg border border-border/60 bg-card/80 p-4">
+    <section className="space-y-3 rounded-lg border border-border/60 bg-card p-4">
       <div>
         <h2 className="text-sm font-medium">Invite a new pilot teacher</h2>
         <p className="text-xs text-muted-foreground">

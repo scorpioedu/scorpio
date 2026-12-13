@@ -265,6 +265,7 @@ function ProfileSettingsButton({
   uid,
   fallback,
   displayName,
+  photoURL,
   name,
   email,
   isCollapsed,
@@ -275,6 +276,7 @@ function ProfileSettingsButton({
   fallback: string;
   /** The person's own name, if any; `name` may be the role label instead. */
   displayName: string;
+  photoURL?: string;
   name: string;
   email: string;
   isCollapsed: boolean;
@@ -302,6 +304,7 @@ function ProfileSettingsButton({
               name={displayName}
               email={email}
               fallback={fallback}
+              photoURL={photoURL}
               className="rounded-xl border border-primary/20 font-bold"
             />
             <span className="min-w-0 flex-1 group-data-[state=collapsed]/sidebar:hidden">
@@ -338,9 +341,11 @@ function SidebarFooterSection({
   collapseInTopBar?: boolean;
 }) {
   const { profile, user } = useAuth();
-
-  const displayName = profile?.displayName || user?.displayName || "";
+  const legacyName = (profile as { name?: string } | null)?.name;
+  const displayName = profile?.displayName || legacyName || user?.displayName || "";
   const email = user?.email || profile?.email || "";
+  // Google photos are deprecated: only the admin workspace still shows one.
+  const photoURL = roleLabel === "Admin" ? user?.photoURL || profile?.photoURL || "" : "";
 
   return (
     <AnimatedSidebarFooter className="gap-2.5 border-t border-border/30 p-3">
@@ -351,6 +356,7 @@ function SidebarFooterSection({
           uid={user?.uid}
           fallback={roleLabel}
           displayName={displayName}
+          photoURL={photoURL}
           name={displayName || roleLabel}
           email={email}
           isCollapsed={isCollapsed}
@@ -365,6 +371,7 @@ function SidebarFooterSection({
               name={displayName}
               email={email}
               fallback={roleLabel}
+              photoURL={photoURL}
               className="rounded-xl border border-primary/20 font-bold"
             />
             <div className="min-w-0 flex-1 group-data-[state=collapsed]/sidebar:hidden">
@@ -392,6 +399,7 @@ function SidebarFooterSection({
 
 export function AppSidebar({
   roleLabel,
+  roleIcon: RoleIcon,
   navSections,
   tag,
   isCollapsed,
@@ -441,15 +449,16 @@ export function AppSidebar({
       >
         {/* Minimal, clean top header without slop */}
         <AnimatedSidebarHeader className="p-4 pb-3">
-          <div className="flex items-center gap-3 overflow-hidden px-1">
+          <div className="flex items-center gap-2 overflow-hidden px-0.5">
             <div className="flex size-8 shrink-0 items-center justify-center text-foreground">
               <CompassLogo className="size-6 text-foreground" />
             </div>
-            <span className="truncate text-lg font-black tracking-tight font-inter text-foreground group-data-[state=collapsed]/sidebar:hidden">
+            <span className="shrink-0 text-lg font-black tracking-tight font-inter text-foreground group-data-[state=collapsed]/sidebar:hidden">
               Scorpio
             </span>
             {tag && (
-              <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary dark:text-accent-foreground group-data-[state=collapsed]/sidebar:hidden">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary dark:text-accent-foreground group-data-[state=collapsed]/sidebar:hidden">
+                {RoleIcon && <RoleIcon className="size-3 shrink-0" aria-hidden="true" />}
                 {tag}
               </span>
             )}
@@ -518,7 +527,7 @@ export function AppSidebar({
                         <NavMenuButton
                           href={sample ? undefined : item.href}
                           isActive={isActive}
-                          className={tag ? TAGGED_ROW : undefined}
+                          className={!clear && tag ? TAGGED_ROW : undefined}
                           onSelect={sample ? () => sample.onSelect(item.href) : undefined}
                           icon={item.icon}
                           badge={

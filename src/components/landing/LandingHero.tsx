@@ -4,7 +4,7 @@ import { apUnits } from "@/data/ap";
 import { CURRICULA } from "@/data/curricula";
 import { DocsLines } from "@/components/docs-lines";
 import { COURSE_LIST, CourseRotator } from "@/components/landing/course-rotator";
-import { HeroLiveClass } from "@/components/landing/hero-live-class";
+import { HeroFlow } from "@/components/landing/hero-flow";
 import { Button } from "@/components/ui/button";
 import intro from "./hero-intro.module.css";
 
@@ -75,90 +75,93 @@ const schools = [
 const course = CURRICULA[0];
 const unit = apUnits(course.apCourse).find((u) => u.unit === 2);
 const unitLabel = unit?.title ?? "Dynamics";
+/** The unit's problem sets, by name, for the product picture. */
+const flowSets = course.sets
+  .filter((s) => s.unit === (unit?.unit ?? 2))
+  .map((s) => ({ key: s.key, title: s.title }));
 
 export function LandingHero() {
   return (
     <section
       id="home"
-      className="relative isolate flex min-h-svh flex-col justify-center border-b border-border/60 pb-10 pt-24 sm:pb-12 lg:pt-28"
+      className="relative isolate flex min-h-svh flex-col justify-center border-b border-border/60 pb-12 pt-24 sm:pb-14 sm:pt-28"
     >
       <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
-        <h1 className="max-w-[24ch] text-balance text-[clamp(2.1rem,4.2vw,3.5rem)] font-medium leading-[1.08] tracking-[-0.045em]">
+        <h1 className="text-[min(clamp(2.15rem,4.2vw,3.5rem),calc((100vw-2.5rem)/13.8))] font-medium leading-[1.12] tracking-[-0.045em] sm:leading-[1.08]">
           {/* Screen readers get every course at once; the rotating line is for the eye only. */}
           <span className="sr-only">Assign AP Physics {COURSE_LIST}.</span>
-          <span
-            aria-hidden="true"
-            className="sm:block motion-reduce:hidden sm:motion-reduce:hidden"
-          >
+          <span aria-hidden="true" className="block whitespace-nowrap motion-reduce:hidden">
             <Words words={LINE_ONE} start={120} />{" "}
-            {/* On phones the course gets its own line, so a long name never re-wraps the headline. */}
-            <span className="block whitespace-nowrap sm:inline">
-              <CourseRotator start={120} index={LINE_ONE.length} />
-            </span>
+            <CourseRotator start={120} index={LINE_ONE.length} />
           </span>
           {/* Reduced motion: nothing rotates, so the line names every course. */}
-          <span aria-hidden="true" className="hidden motion-reduce:inline sm:motion-reduce:block">
+          <span aria-hidden="true" className="hidden max-w-[24ch] text-balance motion-reduce:block">
             AP Physics {COURSE_LIST}
-          </span>{" "}
-          <span className="text-muted-foreground sm:block">
+          </span>
+          <span className="block whitespace-nowrap text-muted-foreground">
             <Words words={LINE_TWO} start={LINE_TWO_AT} />
           </span>
         </h1>
 
-        <div className="mt-7 flex flex-col gap-4 sm:mt-8 lg:flex-row lg:items-center lg:gap-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button
-              asChild
-              style={at(900)}
-              className={`${intro.step} group relative isolate h-12 w-full gap-2 rounded-full pl-5 pr-1.5 shadow-sm shadow-primary/20 hover:bg-primary sm:w-auto dark:bg-primary/80 dark:hover:bg-primary/80 motion-safe:active:scale-[0.98] motion-reduce:transition-none`}
-            >
-              <Link href="/request-access">
-                {/* The accent expands behind the label without moving it. */}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-1.5 right-1.5 -z-10 w-9 rounded-full bg-black/12 transition-[width] duration-300 ease-out group-hover:w-[calc(100%-0.75rem)] group-focus-visible:w-[calc(100%-0.75rem)] motion-reduce:transition-none"
-                />
+        <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:items-center">
+          <Button
+            asChild
+            style={at(900)}
+            className={`${intro.step} group relative isolate h-12 w-full justify-between gap-2 rounded-full pl-5 pr-1.5 shadow-sm shadow-primary/20 hover:bg-primary sm:w-auto sm:justify-center dark:bg-primary/80 dark:hover:bg-primary/80 motion-safe:active:scale-[0.98] motion-reduce:transition-none`}
+          >
+            <Link href="/request-access">
+              {/* The accent expands behind the label without moving it. */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-1.5 right-1.5 -z-10 w-9 rounded-full bg-black/14 transition-[width] duration-300 ease-out group-hover:w-[calc(100%-0.75rem)] group-focus-visible:w-[calc(100%-0.75rem)] motion-reduce:transition-none"
+              />
+              <span className="flex-1 pl-3 text-center sm:flex-none sm:pl-0">
                 Request teacher access
-                <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center">
-                  <svg
-                    viewBox="0 0 24 20"
-                    className="size-5 transition-transform duration-300 ease-out motion-safe:group-hover:translate-x-0.5 motion-safe:group-focus-visible:translate-x-0.5 motion-reduce:transition-none"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeDasharray="0.01 4.2"
-                  >
-                    <path
-                      d="m4 4 6 6-6 6"
-                      className="opacity-35 transition-opacity group-hover:opacity-65 group-focus-visible:opacity-65 motion-reduce:transition-none"
-                    />
-                    <path d="m12 4 6 6-6 6" />
-                  </svg>
-                </span>
-              </Link>
-            </Button>
-            <Button
-              asChild
-              variant="secondary"
-              style={at(940)}
-              className={`${intro.step} h-12 w-full rounded-full px-6 sm:w-auto motion-safe:active:scale-[0.98] motion-reduce:transition-none`}
-            >
-              <Link href="/signup?role=student">Join as a student</Link>
-            </Button>
-          </div>
+              </span>
+              <span
+                aria-hidden="true"
+                className="grid size-9 shrink-0 place-items-center text-white"
+              >
+                <svg
+                  viewBox="0 0 24 20"
+                  className="size-5 transition-transform duration-300 ease-out motion-safe:group-hover:translate-x-0.5 motion-safe:group-focus-visible:translate-x-0.5 motion-reduce:transition-none"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeDasharray="0.01 4.2"
+                >
+                  <path
+                    d="m4 4 6 6-6 6"
+                    className="opacity-55 transition-opacity group-hover:opacity-80 group-focus-visible:opacity-80 motion-reduce:transition-none"
+                  />
+                  <path d="m12 4 6 6-6 6" />
+                </svg>
+              </span>
+            </Link>
+          </Button>
+          <Button
+            asChild
+            variant="secondary"
+            style={at(940)}
+            className={`${intro.step} h-12 w-full rounded-full px-6 sm:w-auto motion-safe:active:scale-[0.98] motion-reduce:transition-none`}
+          >
+            <Link href="/signup?role=student">Join as a student</Link>
+          </Button>
         </div>
 
         <div className="mt-10 grid items-center gap-10 sm:mt-12 xl:grid-cols-12 xl:gap-12">
           {/* The window sits on the same contour lines as the docs and sign-in pages. */}
           <div
             style={at(1100)}
-            className={`${intro.step} ${intro.frame} relative isolate overflow-hidden rounded-2xl border border-border bg-muted p-3 sm:p-8 xl:col-span-8 xl:px-10 xl:py-9`}
+            className={`${intro.step} ${intro.frame} relative isolate overflow-clip rounded-2xl border border-border bg-muted p-3 sm:p-6 lg:p-8 xl:col-span-8`}
           >
             <DocsLines className="pointer-events-none absolute inset-x-0 -top-[45%] -z-10 h-[190%] w-full text-foreground opacity-35 dark:opacity-55" />
-            <HeroLiveClass
-              unitLabel={unitLabel}
-              courseName={`Unit ${unit?.unit ?? 2} · ${course.name}`}
+            <HeroFlow
+              course={course.name}
+              unit={unit?.unit ?? 2}
+              unitTitle={unitLabel}
+              sets={flowSets}
             />
           </div>
 

@@ -6,20 +6,43 @@ import { useAdminAccess } from "@/lib/use-admin-access";
 import { useSidebarState } from "@/hooks/use-sidebar-state";
 import { cn } from "@/lib/utils";
 import { AdminOverviewProvider } from "@/components/admin/admin-data";
-import { AdminSidebar } from "@/components/admin/admin-sidebar";
-import { StarField } from "@/components/landing/line-art";
+import { AdminSidebar, useAdminNavSections } from "@/components/admin/admin-sidebar";
+import { AppTopBar } from "@/components/app-top-bar";
 import { PageTransition } from "@/components/page-transition";
+import { TopBarSlotProvider } from "@/components/top-bar-slot";
 import { Button } from "@/components/ui/button";
-import { SpaceBackground } from "@/components/ui/space-background";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { WorkspaceHeader } from "@/components/ui/workspace";
 
-/** The surface of every admin box and table: solid enough to read over the starfield. */
-export const ADMIN_PANEL = "rounded-lg border border-border/60 bg-card/80";
+/** The surface of every admin box and table. */
+export const ADMIN_PANEL = "rounded-lg border border-border/60 bg-card";
 
-/** Shared frame for every /admin page: one access check, the app sidebar and the starfield. */
+function AdminFrame({ children }: { children: React.ReactNode }) {
+  const { isCollapsed, setIsCollapsed } = useSidebarState("admin");
+  const navSections = useAdminNavSections();
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
+      <AdminSidebar isCollapsed={isCollapsed} onToggle={() => setIsCollapsed(!isCollapsed)} />
+      <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="relative min-h-0 flex-1 overflow-auto">
+          <AppTopBar
+            navSections={navSections}
+            isCollapsed={isCollapsed}
+            onToggle={() => setIsCollapsed(!isCollapsed)}
+          />
+          <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-2 sm:px-6 md:pt-6 lg:px-8">
+            <PageTransition>{children}</PageTransition>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/** Shared frame for every /admin page: one access check, the clear sidebar and top bar. */
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const access = useAdminAccess();
-  const { isCollapsed, setIsCollapsed } = useSidebarState("admin");
 
   if (access !== "admin") {
     const message =
@@ -29,44 +52,35 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           ? "Sign in with an administrator account to continue."
           : "This account does not have administrator access.";
     return (
-      <>
-        <SpaceBackground />
-        <div className="flex min-h-dvh items-center justify-center p-6">
-          <div className={cn(ADMIN_PANEL, "w-full max-w-sm space-y-4 p-6 text-center")}>
-            <ShieldCheck className="mx-auto size-6 text-primary" />
-            <div className="space-y-1">
-              <h1 className="font-semibold">Scorpio admin</h1>
-              <p className="text-sm text-muted-foreground">{message}</p>
-            </div>
-            {access === "signed-out" && (
-              <Button className="w-full" asChild>
-                <Link href="/login">Sign in</Link>
-              </Button>
-            )}
+      <div className="flex min-h-dvh items-center justify-center bg-background p-6">
+        <div className={cn(ADMIN_PANEL, "w-full max-w-sm space-y-4 p-6 text-center")}>
+          <ShieldCheck className="mx-auto size-6 text-primary" />
+          <div className="space-y-1">
+            <h1 className="font-semibold">Scorpio admin</h1>
+            <p className="text-sm text-muted-foreground">{message}</p>
           </div>
+          {access === "signed-out" && (
+            <Button className="w-full" asChild>
+              <Link href="/login">Sign in</Link>
+            </Button>
+          )}
         </div>
-      </>
+      </div>
     );
   }
 
   return (
     <TooltipProvider>
       <AdminOverviewProvider>
-        <SpaceBackground />
-        <div className="flex h-dvh flex-col md:flex-row">
-          <AdminSidebar isCollapsed={isCollapsed} onToggle={() => setIsCollapsed(!isCollapsed)} />
-          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-background/50">
-            <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-4 sm:px-6 md:px-8 md:pt-8">
-              <PageTransition>{children}</PageTransition>
-            </div>
-          </main>
-        </div>
+        <TopBarSlotProvider>
+          <AdminFrame>{children}</AdminFrame>
+        </TopBarSlotProvider>
       </AdminOverviewProvider>
     </TooltipProvider>
   );
 }
 
-/** Page heading used by every admin page: a band of sky with Scorpius, and the accent as its glow. */
+/** Page heading used by every admin page: on desktop, title and actions live in AppTopBar. */
 export function AdminHeader({
   title,
   description,
@@ -77,23 +91,10 @@ export function AdminHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className={cn(ADMIN_PANEL, "relative isolate mb-8 overflow-hidden")}>
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-[radial-gradient(60%_140%_at_100%_0%,color-mix(in_oklab,var(--primary)_16%,transparent),transparent_70%)]"
-      />
-      <StarField
-        constellation
-        count={60}
-        className="absolute -top-12 right-0 -z-10 sm:right-28 h-[26rem] w-[50rem] max-w-none text-foreground/70 [mask-image:linear-gradient(to_right,transparent_5%,black_60%)] max-sm:hidden"
-      />
-      <div className="flex flex-col gap-4 px-5 py-6 sm:flex-row sm:items-end sm:justify-between sm:px-7 sm:py-7">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-          {description && <p className="max-w-xl text-sm text-muted-foreground">{description}</p>}
-        </div>
-        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
-      </div>
+    <div className="mb-6">
+      <WorkspaceHeader title={title} description={description}>
+        {actions}
+      </WorkspaceHeader>
     </div>
   );
 }

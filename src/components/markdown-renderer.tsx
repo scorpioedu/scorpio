@@ -15,6 +15,7 @@ import { tidyPlainMath, remarkSubSup } from "@/lib/markdown-text";
 interface MarkdownRendererProps {
   children: string;
   className?: string;
+  linkClassName?: string;
   noProse?: boolean;
   onLinkClick?: (href: string) => void;
 }
@@ -22,6 +23,7 @@ interface MarkdownRendererProps {
 export function MarkdownRenderer({
   children,
   className,
+  linkClassName,
   noProse,
   onLinkClick,
 }: MarkdownRendererProps) {
@@ -63,7 +65,10 @@ export function MarkdownRenderer({
                       onLinkClick(href);
                     }
                   }}
-                  className="text-emerald-500 dark:text-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-300 font-bold transition-colors underline decoration-emerald-500/30 hover:decoration-emerald-500 cursor-pointer"
+                  className={
+                    linkClassName ??
+                    "text-emerald-500 dark:text-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-300 font-bold transition-colors underline decoration-emerald-500/30 hover:decoration-emerald-500 cursor-pointer"
+                  }
                 >
                   {props.children}
                 </Link>
@@ -74,7 +79,10 @@ export function MarkdownRenderer({
                 {...props}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-emerald-500 dark:text-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-300 font-bold transition-colors cursor-pointer"
+                className={
+                  linkClassName ??
+                  "text-emerald-500 dark:text-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-300 font-bold transition-colors cursor-pointer"
+                }
               />
             );
           },
