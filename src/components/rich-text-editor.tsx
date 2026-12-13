@@ -1,10 +1,12 @@
 "use client";
+
 import { useEffect, useRef, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Underline from "@tiptap/extension-underline";
 import TextAlign from "@tiptap/extension-text-align";
 import Placeholder from "@tiptap/extension-placeholder";
+import { AlignCenter, AlignLeft, AlignRight, Code, Heading3, RemoveFormatting } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { BoldIcon as AnimatedBold } from "@animateicons/react/lucide/bold-icon";
 import { Heading1Icon as AnimatedHeading1 } from "@animateicons/react/lucide/heading-1-icon";
@@ -22,53 +24,56 @@ import { cn } from "@/lib/utils";
 interface RichTextEditorProps {
   content: string;
   onChange: (html: string) => void;
+  placeholder?: string;
 }
 
-const ToolbarButton = ({
-  isActive,
-  onClick,
-  onMouseDown,
-  children,
-  disabled,
-  title,
-}: {
+interface ToolbarButtonProps {
   isActive?: boolean;
   onClick?: () => void;
   onMouseDown?: (e: React.MouseEvent) => void;
   children: React.ReactNode;
   disabled?: boolean;
-  title?: string;
-}) => {
-  return (
-    <div className="flex flex-col items-center gap-0.5 min-w-[32px] group relative transition-all">
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={onClick}
-        onMouseDown={onMouseDown}
-        title={title}
-        className={cn(
-          "flex items-center justify-center h-8 w-8 rounded-lg transition-all duration-200 disabled:opacity-30 border cursor-pointer",
-          isActive
-            ? "bg-zinc-900 text-white border-zinc-950 dark:bg-zinc-100 dark:text-zinc-950 dark:border-white shadow-lg scale-[1.05] z-10"
-            : "text-zinc-400 dark:text-zinc-500 hover:bg-zinc-200/80 dark:hover:bg-zinc-800/80 hover:text-zinc-900 dark:hover:text-zinc-100 bg-transparent border-transparent",
-        )}
-      >
-        {children}
-      </button>
-      <div
-        className={cn(
-          "h-[1.5px] rounded-full transition-all duration-300 transform origin-center",
-          isActive
-            ? "bg-zinc-900 dark:bg-zinc-100 w-4 opacity-100 scale-100"
-            : "bg-zinc-500/20 dark:bg-zinc-700/20 w-1 opacity-0 scale-0",
-        )}
-      />
-    </div>
-  );
-};
+  label: string;
+}
 
-export function RichTextEditor({ content, onChange }: RichTextEditorProps) {
+function ToolbarButton({
+  isActive,
+  onClick,
+  onMouseDown,
+  children,
+  disabled,
+  label,
+}: ToolbarButtonProps) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      onMouseDown={onMouseDown}
+      title={label}
+      aria-label={label}
+      aria-pressed={isActive}
+      className={cn(
+        "flex size-8 items-center justify-center rounded-lg border text-sm transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-35 focus-visible:outline-2 focus-visible:outline-ring",
+        isActive
+          ? "border-primary/20 bg-primary text-primary-foreground shadow-xs"
+          : "border-transparent bg-transparent text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ToolbarDivider() {
+  return <div aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />;
+}
+
+export function RichTextEditor({
+  content,
+  onChange,
+  placeholder = "Start taking class notes, formulas, or key takeaways…",
+}: RichTextEditorProps) {
   const isInternalUpdate = useRef(false);
   const [activeFormats, setActiveFormats] = useState<string[]>([]);
 
@@ -80,58 +85,60 @@ export function RichTextEditor({ content, onChange }: RichTextEditorProps) {
         types: ["heading", "paragraph"],
       }),
       Placeholder.configure({
-        placeholder: "Research notes start here...",
+        placeholder,
       }),
     ],
-    content: content,
+    content,
     immediatelyRender: false,
     onUpdate: ({ editor }) => {
       if (!isInternalUpdate.current) {
         isInternalUpdate.current = true;
         onChange(editor.getHTML());
-        // Wait longer for the parent state to cycle through HTML -> MD -> MD -> HTML
+        // Wait for parent HTML -> Markdown -> HTML roundtrip before accepting external updates
         setTimeout(() => {
           isInternalUpdate.current = false;
         }, 200);
       }
     },
     onTransaction: ({ editor }) => {
-      const active = [];
+      const active: string[] = [];
       if (editor.isActive("bold")) active.push("Bold");
       if (editor.isActive("italic")) active.push("Italic");
       if (editor.isActive("underline")) active.push("Underline");
-      if (editor.isActive("strike")) active.push("Strikethrough");
+      if (editor.isActive("strike")) active.push("Strike");
+      if (editor.isActive("code")) active.push("Code");
       if (editor.isActive("heading", { level: 1 })) active.push("H1");
       if (editor.isActive("heading", { level: 2 })) active.push("H2");
+      if (editor.isActive("heading", { level: 3 })) active.push("H3");
       if (editor.isActive("blockquote")) active.push("Quote");
       if (editor.isActive("bulletList")) active.push("Bullets");
       if (editor.isActive("orderedList")) active.push("Numbered");
+      if (editor.isActive({ textAlign: "center" })) active.push("AlignCenter");
+      if (editor.isActive({ textAlign: "right" })) active.push("AlignRight");
 
-      // Only update state if the array has actually changed to avoid cycles
-      if (JSON.stringify(active) !== JSON.stringify(activeFormats)) {
-        setActiveFormats(active);
-      }
+      setActiveFormats((prev) =>
+        prev.length === active.length && prev.every((v, i) => v === active[i]) ? prev : active,
+      );
     },
     editorProps: {
       attributes: {
         class:
-          "prose prose-zinc dark:prose-invert max-w-none focus:outline-none min-h-[500px] text-zinc-900 dark:text-zinc-200 transition-colors selection:bg-zinc-200 dark:selection:bg-zinc-800",
+          "prose prose-sm sm:prose-base dark:prose-invert max-w-none min-h-[360px] text-foreground focus:outline-none selection:bg-primary/20 prose-headings:font-semibold prose-headings:tracking-tight prose-p:leading-relaxed prose-blockquote:border-l-primary prose-code:rounded prose-code:bg-muted prose-code:px-1.5 prose-code:py-0.5 prose-code:font-mono prose-code:text-[0.875em] prose-code:before:content-none prose-code:after:content-none",
       },
     },
   });
 
-  // Keep the editor content in sync with external changes (e.g., Firestore sync)
+  // Keep the editor content in sync with external changes (e.g., switching notebooks or Firestore sync)
   useEffect(() => {
     if (editor && !isInternalUpdate.current) {
       const currentHtml = editor.getHTML();
-      // Only set content if it's genuinely different to avoid cursor jumps or reset marks
       if (content !== currentHtml) {
         const { from, to } = editor.state.selection;
         editor.commands.setContent(content);
         try {
           editor.commands.setTextSelection({ from, to });
-        } catch (e) {
-          // Range might be invalid after external update
+        } catch {
+          // Selection range may be invalid after switching documents
         }
       }
     }
@@ -141,155 +148,203 @@ export function RichTextEditor({ content, onChange }: RichTextEditorProps) {
     return null;
   }
 
-  // Purely Dynamic States (Neutral)
   return (
-    <div className="flex flex-col w-full h-full border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 transition-colors">
-      {/* TOOLBAR */}
-      <div className="p-1 px-4 border-b border-zinc-100 dark:border-zinc-800/50 bg-zinc-50/90 dark:bg-zinc-900/80 flex flex-wrap items-center gap-1.5 sticky top-0 z-10 backdrop-blur-2xl transition-colors shadow-sm">
-        <div className="flex items-center gap-1.5 py-1.5">
-          <ToolbarButton
-            isActive={activeFormats.includes("Bold")}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              editor.chain().focus().toggleBold().run();
-            }}
-          >
-            <ClickIcon icon={AnimatedBold} className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            isActive={activeFormats.includes("Italic")}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              editor.chain().focus().toggleItalic().run();
-            }}
-          >
-            <ClickIcon icon={AnimatedItalic} className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            isActive={activeFormats.includes("Underline")}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              editor.chain().focus().toggleUnderline().run();
-            }}
-          >
-            <ClickIcon icon={AnimatedUnderline} className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            isActive={activeFormats.includes("Strikethrough")}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              editor.chain().focus().toggleStrike().run();
-            }}
-          >
-            <ClickIcon icon={AnimatedStrikethrough} className="h-4 w-4" />
-          </ToolbarButton>
+    <div className="flex h-full w-full flex-col bg-card text-card-foreground">
+      {/* FORMATTING TOOLBAR */}
+      <div
+        role="toolbar"
+        aria-label="Formatting options"
+        className="sticky top-0 z-10 flex flex-wrap items-center gap-0.5 border-b border-border bg-muted/35 px-3 py-1.5 backdrop-blur-md"
+      >
+        <ToolbarButton
+          label="Undo (⌘Z)"
+          onClick={() => editor.chain().focus().undo().run()}
+          disabled={!editor.can().undo()}
+        >
+          <ClickIcon icon={AnimatedUndo} className="size-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Redo (⌘⇧Z)"
+          onClick={() => editor.chain().focus().redo().run()}
+          disabled={!editor.can().redo()}
+        >
+          <ClickIcon icon={AnimatedRedo} className="size-4" />
+        </ToolbarButton>
 
-          <div className="w-[1px] h-4 bg-zinc-300 dark:bg-zinc-700 mx-1 self-center" />
+        <ToolbarDivider />
 
-          <ToolbarButton
-            isActive={activeFormats.includes("H1")}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              editor.chain().focus().toggleHeading({ level: 1 }).run();
-            }}
-          >
-            <ClickIcon icon={AnimatedHeading1} className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            isActive={activeFormats.includes("H2")}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              editor.chain().focus().toggleHeading({ level: 2 }).run();
-            }}
-          >
-            <ClickIcon icon={AnimatedHeading2} className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            isActive={activeFormats.includes("Quote")}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              editor.chain().focus().toggleBlockquote().run();
-            }}
-          >
-            <ClickIcon icon={AnimatedQuote} className="h-4 w-4" />
-          </ToolbarButton>
+        <ToolbarButton
+          label="Heading 1"
+          isActive={activeFormats.includes("H1")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().toggleHeading({ level: 1 }).run();
+          }}
+        >
+          <ClickIcon icon={AnimatedHeading1} className="size-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Heading 2"
+          isActive={activeFormats.includes("H2")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().toggleHeading({ level: 2 }).run();
+          }}
+        >
+          <ClickIcon icon={AnimatedHeading2} className="size-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Heading 3"
+          isActive={activeFormats.includes("H3")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().toggleHeading({ level: 3 }).run();
+          }}
+        >
+          <Heading3 className="size-4" />
+        </ToolbarButton>
 
-          <div className="w-[1px] h-4 bg-zinc-300 dark:bg-zinc-700 mx-1 self-center" />
+        <ToolbarDivider />
 
-          <ToolbarButton
-            isActive={activeFormats.includes("Bullets")}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              editor.chain().focus().toggleBulletList().run();
-            }}
-          >
-            <ClickIcon icon={AnimatedList} className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            isActive={activeFormats.includes("Numbered")}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              editor.chain().focus().toggleOrderedList().run();
-            }}
-          >
-            <ClickIcon icon={AnimatedListOrdered} className="h-4 w-4" />
-          </ToolbarButton>
-        </div>
+        <ToolbarButton
+          label="Bold (⌘B)"
+          isActive={activeFormats.includes("Bold")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().toggleBold().run();
+          }}
+        >
+          <ClickIcon icon={AnimatedBold} className="size-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Italic (⌘I)"
+          isActive={activeFormats.includes("Italic")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().toggleItalic().run();
+          }}
+        >
+          <ClickIcon icon={AnimatedItalic} className="size-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Underline (⌘U)"
+          isActive={activeFormats.includes("Underline")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().toggleUnderline().run();
+          }}
+        >
+          <ClickIcon icon={AnimatedUnderline} className="size-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Strikethrough"
+          isActive={activeFormats.includes("Strike")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().toggleStrike().run();
+          }}
+        >
+          <ClickIcon icon={AnimatedStrikethrough} className="size-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Inline code"
+          isActive={activeFormats.includes("Code")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().toggleCode().run();
+          }}
+        >
+          <Code className="size-4" />
+        </ToolbarButton>
 
-        {/* STATUS INDICATOR */}
-        <div className="mx-2 hidden sm:flex items-center gap-1.5 overflow-hidden max-w-[250px]">
-          {activeFormats.length > 0 ? (
-            <div className="flex items-center gap-1">
-              <span className="text-[8px] font-black text-zinc-400 dark:text-zinc-600 uppercase tracking-widest mr-1">
-                FORMAT:
-              </span>
-              <div className="flex flex-wrap gap-1">
-                {activeFormats.map((fmt) => (
-                  <span
-                    key={fmt}
-                    className="px-1.5 py-0.5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-[9px] font-black rounded flex items-center gap-1 leading-none shadow-sm"
-                  >
-                    <span className="w-1 h-1 rounded-full bg-zinc-400" /> {fmt}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1 font-black text-[9px] tracking-widest text-zinc-300 dark:text-zinc-800 uppercase italic">
-              Normal Body Text
-            </div>
-          )}
-        </div>
+        <ToolbarDivider />
 
-        <div className="ml-auto flex gap-1 items-center py-1.5">
-          <ToolbarButton
-            onClick={() => editor.chain().focus().undo().run()}
-            disabled={!editor.can().undo()}
-          >
-            <ClickIcon icon={AnimatedUndo} className="h-4 w-4" />
-          </ToolbarButton>
-          <ToolbarButton
-            onClick={() => editor.chain().focus().redo().run()}
-            disabled={!editor.can().redo()}
-          >
-            <ClickIcon icon={AnimatedRedo} className="h-4 w-4" />
-          </ToolbarButton>
-        </div>
+        <ToolbarButton
+          label="Bullet list"
+          isActive={activeFormats.includes("Bullets")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().toggleBulletList().run();
+          }}
+        >
+          <ClickIcon icon={AnimatedList} className="size-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Numbered list"
+          isActive={activeFormats.includes("Numbered")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().toggleOrderedList().run();
+          }}
+        >
+          <ClickIcon icon={AnimatedListOrdered} className="size-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Blockquote"
+          isActive={activeFormats.includes("Quote")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().toggleBlockquote().run();
+          }}
+        >
+          <ClickIcon icon={AnimatedQuote} className="size-4" />
+        </ToolbarButton>
+
+        <ToolbarDivider />
+
+        <ToolbarButton
+          label="Align left"
+          isActive={!activeFormats.includes("AlignCenter") && !activeFormats.includes("AlignRight")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().setTextAlign("left").run();
+          }}
+        >
+          <AlignLeft className="size-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Align center"
+          isActive={activeFormats.includes("AlignCenter")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().setTextAlign("center").run();
+          }}
+        >
+          <AlignCenter className="size-4" />
+        </ToolbarButton>
+        <ToolbarButton
+          label="Align right"
+          isActive={activeFormats.includes("AlignRight")}
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().setTextAlign("right").run();
+          }}
+        >
+          <AlignRight className="size-4" />
+        </ToolbarButton>
+
+        <ToolbarDivider />
+
+        <ToolbarButton
+          label="Clear formatting"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            editor.chain().focus().unsetAllMarks().clearNodes().run();
+          }}
+        >
+          <RemoveFormatting className="size-4" />
+        </ToolbarButton>
       </div>
 
-      <div className="flex-1 overflow-auto bg-white dark:bg-zinc-950 transition-colors scrollbar-thin scrollbar-thumb-zinc-200 dark:scrollbar-thumb-zinc-800 relative group/editor">
-        <div className="max-w-4xl mx-auto py-12 px-8 sm:px-12 min-h-full selection:bg-zinc-200 dark:selection:bg-zinc-800">
+      {/* WRITING CANVAS */}
+      <div
+        className="flex-1 cursor-text overflow-y-auto bg-card"
+        onClick={() => {
+          if (!editor.isFocused) editor.commands.focus();
+        }}
+      >
+        <div className="mx-auto min-h-full max-w-3xl px-6 py-8 sm:px-10 sm:py-10 [&_.tiptap_p.is-editor-empty:first-child::before]:pointer-events-none [&_.tiptap_p.is-editor-empty:first-child::before]:float-left [&_.tiptap_p.is-editor-empty:first-child::before]:h-0 [&_.tiptap_p.is-editor-empty:first-child::before]:text-muted-foreground/60 [&_.tiptap_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]">
           <EditorContent editor={editor} />
-        </div>
-
-        {/* FLOATING STATUS PILL */}
-        <div className="absolute top-4 right-4 pointer-events-none transition-all duration-500 opacity-0 group-hover/editor:opacity-100 transform translate-y-2 group-hover/editor:translate-y-0">
-          <div className="bg-zinc-900/90 dark:bg-zinc-100/90 text-zinc-100 dark:text-zinc-900 backdrop-blur-md px-3 py-1.5 rounded-xl shadow-2xl border border-white/10 dark:border-black/10 flex items-center gap-2">
-            <div className="w-1.5 h-1.5 rounded-full bg-zinc-400 dark:bg-zinc-600 animate-pulse" />
-            <span className="text-[10px] font-black uppercase tracking-widest whitespace-nowrap">
-              {activeFormats.length > 0 ? activeFormats.join(" • ") : "Body Text"}
-            </span>
-          </div>
         </div>
       </div>
     </div>
