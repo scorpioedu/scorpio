@@ -26,6 +26,8 @@ describe("requireEnvGroup", () => {
   });
 
   it("reports an empty list for a complete group", () => {
-    expect(missingEnv("email", { RESEND_API_KEY: "x" })).toEqual([]);
+    expect(
+      missingEnv("email", { AWS_ACCESS_KEY_ID: "x", AWS_SECRET_ACCESS_KEY: "y" }),
+    ).toEqual([]);
   });
 });

@@ -15,7 +15,7 @@ const GROUPS = {
   polar: ["POLAR_ACCESS_TOKEN", "POLAR_WEBHOOK_SECRET"],
   polarCheckout: ["POLAR_ACCESS_TOKEN", "POLAR_MONTHLY_ID", "POLAR_YEARLY_ID", "POLAR_PRODUCT_ID"],
   landingChat: ["GEMINI_API_KEY", "LANDING_ORG_ID", "LANDING_VISITOR_COOKIE_SECRET"],
-  email: ["RESEND_API_KEY"],
+  email: ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"],
   claude: ["ANTHROPIC_API_KEY"],
   /** The active AI provider's key: GEMINI_API_KEY by default, the Claude key when AI_PROVIDER=claude. */
   ai: ["GEMINI_API_KEY"],

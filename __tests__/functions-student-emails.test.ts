@@ -115,7 +115,7 @@ beforeEach(() => {
 });
 
 describe("runDueReminders", () => {
-  const run = () => student.runDueReminders(admin.firestore(), NOW, "key");
+  const run = () => student.runDueReminders(admin.firestore(), NOW);
 
   test("emails only class members who have not handed it in, once", async () => {
     expect(await run()).toBe(1);

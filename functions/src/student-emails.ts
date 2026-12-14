@@ -11,7 +11,7 @@ import * as logger from "firebase-functions/logger";
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { defineSecret } from "firebase-functions/params";
-import { sendEmail, sendEmailBatch } from "./lib/email";
+import { sendEmail, sendEmailBatch, type SesCredentials } from "./lib/email";
 import { selectRecipients } from "./assignment-email";
 import {
   REMINDER_LEAD_MS,
@@ -34,7 +34,12 @@ import {
 import { AssignmentCreatedEmail } from "./templates/AssignmentCreatedEmail";
 import { ResultsReadyEmail } from "./templates/ResultsReadyEmail";
 
-const resendApiKey = defineSecret("RESEND_API_KEY");
+const awsAccessKeyId = defineSecret("AWS_ACCESS_KEY_ID");
+const awsSecretAccessKey = defineSecret("AWS_SECRET_ACCESS_KEY");
+const sesCredentials = (): SesCredentials => ({
+  accessKeyId: awsAccessKeyId.value(),
+  secretAccessKey: awsSecretAccessKey.value(),
+});
 
 type Doc = admin.firestore.DocumentData;
 
@@ -74,7 +79,11 @@ async function classRecipients(db: admin.firestore.Firestore, teacherId: string,
  * Tell the class about an assignment they can now see. Shared by the create trigger (index.ts) and
  * the trigger below for hidden copies that get assigned later. `emailsSentAt` makes it once only.
  */
-export async function announceAssignment(assignmentId: string, assignment: Doc, apiKey: string) {
+export async function announceAssignment(
+  assignmentId: string,
+  assignment: Doc,
+  credentials?: SesCredentials,
+) {
   const db = admin.firestore();
   const teacherId = text(assignment.teacherId);
   if (!teacherId) {
@@ -110,7 +119,7 @@ export async function announceAssignment(assignmentId: string, assignment: Doc, 
   logger.info(`Sending assignment notification to ${recipients.length} students.`);
 
   await sendEmailBatch({
-    apiKey,
+    credentials,
     messages: recipients.map((student) => ({
       to: student.email as string,
       replyTo: ctx.replyTo,
@@ -133,17 +142,21 @@ export async function announceAssignment(assignmentId: string, assignment: Doc, 
 
 /** A copy made hidden from Courses has just been assigned (un-archived): announce it now. */
 export const onAssignmentAssigned = onDocumentUpdated(
-  { document: "assignments/{assignmentId}", secrets: [resendApiKey] },
+  { document: "assignments/{assignmentId}", secrets: [awsAccessKeyId, awsSecretAccessKey] },
   async (event) => {
     const before = event.data?.before.data();
     const after = event.data?.after.data();
     if (!after || !justAssigned(before, after, Date.now())) return;
-    await announceAssignment(event.params.assignmentId, after, resendApiKey.value());
+    await announceAssignment(event.params.assignmentId, after, sesCredentials());
   },
 );
 
 /** Hourly: remind students who have not turned in work due within the next day. */
-export async function runDueReminders(db: admin.firestore.Firestore, now: Date, apiKey: string) {
+export async function runDueReminders(
+  db: admin.firestore.Firestore,
+  now: Date,
+  credentials?: SesCredentials,
+) {
   const soon = await db
     .collection("assignments")
     .where("dueDate", ">", now)
@@ -177,7 +190,7 @@ export async function runDueReminders(db: admin.firestore.Firestore, now: Date, 
       const title = text(assignment.title) ?? "Your assignment";
       const day = dueDayWord(due, now.getTime());
       sent += await sendEmailBatch({
-        apiKey,
+        credentials,
         messages: missing.map((student) => ({
           to: student.email as string,
           replyTo: ctx.replyTo,
@@ -211,18 +224,18 @@ export const sendDueReminders = onSchedule(
   {
     schedule: "every 1 hours",
     timeZone: "America/Los_Angeles",
-    secrets: [resendApiKey],
+    secrets: [awsAccessKeyId, awsSecretAccessKey],
     timeoutSeconds: 300,
   },
   async () => {
-    const sent = await runDueReminders(admin.firestore(), new Date(), resendApiKey.value());
+    const sent = await runDueReminders(admin.firestore(), new Date(), sesCredentials());
     logger.info("Due reminders sent", { sent });
   },
 );
 
 /** The teacher finished grading work that was waiting for review: tell the student. */
 export const onSubmissionReviewed = onDocumentUpdated(
-  { document: "submissions/{submissionId}", secrets: [resendApiKey] },
+  { document: "submissions/{submissionId}", secrets: [awsAccessKeyId, awsSecretAccessKey] },
   async (event) => {
     const result = reviewedResult(event.data?.before.data(), event.data?.after.data());
     if (!result || !event.data) return;
@@ -240,7 +253,7 @@ export const onSubmissionReviewed = onDocumentUpdated(
     const ctx = await classContext(db, assignment, teacher);
     const title = text(assignment.title) ?? "your assignment";
     await sendEmail({
-      apiKey: resendApiKey.value(),
+      credentials: sesCredentials(),
       to: email,
       replyTo: ctx.replyTo,
       tag: "results_ready",

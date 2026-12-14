@@ -9,7 +9,7 @@ import * as React from "react";
 import * as admin from "firebase-admin";
 import * as logger from "firebase-functions/logger";
 import { grantCredit } from "./credits";
-import { sendEmail } from "./lib/email";
+import { sendEmail, type SesCredentials } from "./lib/email";
 import { TeacherNoticeEmail } from "./templates/TeacherNoticeEmail";
 import { firstName } from "./teacher-email-rules";
 import {
@@ -26,7 +26,7 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
 
 export async function payReferralIfEligible(
   referredUid: string,
-  opts: { apiKey: string; now?: Date },
+  opts: { credentials?: SesCredentials; now?: Date },
 ): Promise<void> {
   const db = admin.firestore();
   const now = opts.now ?? new Date();
@@ -134,7 +134,7 @@ export async function payReferralIfEligible(
   if (!referrerGrant.applied || typeof referrer?.email !== "string" || !referrer.email) return;
   const name = firstName(referrer.displayName);
   await sendEmail({
-    apiKey: opts.apiKey,
+    credentials: opts.credentials,
     replyTo: REPLY_TO,
     to: referrer.email,
     subject: "You earned $5 of AI credit",

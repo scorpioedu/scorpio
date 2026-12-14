@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { adminDb } from "./firebase-admin";
+import { sendSesEmail } from "./ses";
 import {
   ERROR_REPORTS,
   MAX_ALERT_EMAILS_PER_DAY,
@@ -27,8 +28,9 @@ export function errorReportId(report: ErrorReportInput): string {
 /** One email for a problem seen for the first time (or again after it was marked resolved). */
 async function sendAlert(report: ErrorReportInput, reopened: boolean): Promise<void> {
   const to = process.env.ERROR_ALERT_EMAIL;
-  const key = process.env.RESEND_API_KEY;
-  if (!to || !key || process.env.FIREBASE_AUTH_EMULATOR_HOST) return;
+  const accessKeyId = process.env.AWS_ACCESS_KEY_ID;
+  const secretAccessKey = process.env.AWS_SECRET_ACCESS_KEY;
+  if (!to || !accessKeyId || !secretAccessKey || process.env.FIREBASE_AUTH_EMULATOR_HOST) return;
   const lines = [
     `${reopened ? "Back again" : "New"} ${report.source} error in Scorpio`,
     "",
@@ -38,19 +40,13 @@ async function sendAlert(report: ErrorReportInput, reopened: boolean): Promise<v
     "",
     "Details: https://scorpioedu.org/admin/errors",
   ].filter((line) => line !== null);
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: "Scorpio <hello@scorpioedu.org>",
-      to,
-      subject: `[Scorpio error] ${report.message.slice(0, 80)}`,
-      text: lines.join("\n"),
-      tags: [{ name: "type", value: "error_alert" }],
-    }),
-    signal: AbortSignal.timeout(10_000),
+  await sendSesEmail({
+    to,
+    subject: `[Scorpio error] ${report.message.slice(0, 80)}`,
+    text: lines.join("\n"),
+    tag: "error_alert",
+    credentials: { accessKeyId, secretAccessKey },
   });
-  if (!response.ok) console.error(`[error-report] alert email rejected (${response.status})`);
 }
 
 /** The alert is best effort: a mail failure or timeout must not undo or delay anything else. */

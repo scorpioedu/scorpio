@@ -1,4 +1,5 @@
 import { requireEnvGroup } from "@/lib/env";
+import { sendSesEmail } from "@/lib/ses";
 
 /** Colours match functions/src/templates/theme.ts (the app's dark theme, as hex for email clients). */
 function html(code: string) {
@@ -13,25 +14,27 @@ function html(code: string) {
 }
 
 export async function sendCodeEmail(to: string, code: string) {
-  // Against the Auth emulator nothing is mailed, even with a real key in the environment.
+  // Against the Auth emulator nothing is mailed, even with real credentials in the environment.
   if (process.env.FIREBASE_AUTH_EMULATOR_HOST) {
     console.log(`[email-code] emulator: code for ${to} is ${code}`);
     return;
   }
-  const { RESEND_API_KEY } = requireEnvGroup("email");
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: "Scorpio <hello@scorpioedu.org>",
+  const { AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY } = requireEnvGroup("email");
+  try {
+    await sendSesEmail({
       to,
       subject: `${code} is your Scorpio code`,
       html: html(code),
       text: `Your Scorpio sign-up code is ${code}. It expires in 10 minutes. If you didn't try to sign up, ignore this email.`,
-      tags: [{ name: "type", value: "signup_code" }],
-    }),
-    signal: AbortSignal.timeout(10_000),
-  });
-  // The status only: Resend's error body can repeat the recipient address.
-  if (!response.ok) throw new Error(`Resend rejected the code email (${response.status})`);
+      tag: "signup_code",
+      credentials: {
+        accessKeyId: AWS_ACCESS_KEY_ID,
+        secretAccessKey: AWS_SECRET_ACCESS_KEY,
+      },
+    });
+  } catch (error) {
+    // Error name only: provider messages can repeat the recipient address.
+    const name = error instanceof Error ? error.name : "unknown";
+    throw new Error(`SES rejected the code email (${name})`);
+  }
 }
