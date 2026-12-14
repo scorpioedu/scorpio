@@ -29,7 +29,10 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     <ProtectedRoute allowedRole="student">
       <StudentAiProvider>
         <TopBarSlotProvider>
-          <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
+          <div
+            data-student-shell
+            className="flex h-dvh flex-col overflow-clip bg-background md:flex-row"
+          >
             {!isFullScreen && (
               <StudentSidebar
                 isCollapsed={isCollapsed}
@@ -40,13 +43,13 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
             every formula, sr-only labels) must scroll with the pane that scrolls. Without it those pieces are laid
             out against the page, which then grows as tall as the content and scrolls too: a second
             scrollbar, and a page that can be scrolled past its end. */}
-            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-clip">
               {isFullScreen ? (
                 children
               ) : (
                 <>
                   {/* The page scrolls here, under the sticky top bar. `relative` for the reason above. */}
-                  <div className="relative min-h-0 flex-1 overflow-auto">
+                  <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-clip overscroll-contain">
                     <AppTopBar
                       navSections={studentNavSections}
                       isCollapsed={isCollapsed}

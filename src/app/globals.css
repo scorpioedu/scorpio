@@ -444,6 +444,14 @@
     overflow-x: clip;
   }
 
+  /* Lock the outer document viewport on the student app shell (which scrolls inside its own panes)
+     so focus, scrollIntoView, or sr-only elements can never scroll past the bottom into a blank area. */
+  html:has([data-student-shell]),
+  html:has([data-student-shell]) body {
+    overflow: clip;
+    height: 100dvh;
+  }
+
   /* Lessons: the page body fades in on each navigation (the sidebars and header stay still). */
   @media (prefers-reduced-motion: no-preference) {
     [data-lessons-enter] {
