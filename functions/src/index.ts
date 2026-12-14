@@ -58,7 +58,8 @@ import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { defineSecret } from "firebase-functions/params";
 import { announceAssignment } from "./student-emails";
 
-const resendApiKey = defineSecret("RESEND_API_KEY");
+const awsAccessKeyId = defineSecret("AWS_ACCESS_KEY_ID");
+const awsSecretAccessKey = defineSecret("AWS_SECRET_ACCESS_KEY");
 
 /**
  * Email the class when a teacher creates an assignment they can see. Hidden copies are announced
@@ -67,14 +68,17 @@ const resendApiKey = defineSecret("RESEND_API_KEY");
 export const onAssignmentCreated = onDocumentCreated(
   {
     document: "assignments/{assignmentId}",
-    secrets: [resendApiKey],
+    secrets: [awsAccessKeyId, awsSecretAccessKey],
   },
   async (event) => {
     const assignmentData = event.data?.data();
     if (!assignmentData) {
       return;
     }
-    await announceAssignment(event.params.assignmentId, assignmentData, resendApiKey.value());
+    await announceAssignment(event.params.assignmentId, assignmentData, {
+      accessKeyId: awsAccessKeyId.value(),
+      secretAccessKey: awsSecretAccessKey.value(),
+    });
   },
 );
 

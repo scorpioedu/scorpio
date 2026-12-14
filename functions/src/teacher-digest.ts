@@ -21,7 +21,8 @@ import {
   type DigestAssignment,
 } from "./teacher-digest-rules";
 
-const resendApiKey = defineSecret("RESEND_API_KEY");
+const awsAccessKeyId = defineSecret("AWS_ACCESS_KEY_ID");
+const awsSecretAccessKey = defineSecret("AWS_SECRET_ACCESS_KEY");
 const REPLY_TO = "rushil@scorpioedu.org";
 const TEACHER_INSIGHTS = "https://scorpioedu.org/teacher/insights";
 const TEACHERS_AT_ONCE = 3;
@@ -192,7 +193,7 @@ export const sendTeacherDigests = onSchedule(
   {
     schedule: "every monday 07:00",
     timeZone: "America/Los_Angeles",
-    secrets: [resendApiKey],
+    secrets: [awsAccessKeyId, awsSecretAccessKey],
     timeoutSeconds: 540,
     memory: "512MiB",
   },
@@ -202,7 +203,10 @@ export const sendTeacherDigests = onSchedule(
       new Date(),
       (to, subject, greeting, digest) =>
         sendEmail({
-          apiKey: resendApiKey.value(),
+          credentials: {
+            accessKeyId: awsAccessKeyId.value(),
+            secretAccessKey: awsSecretAccessKey.value(),
+          },
           to,
           subject,
           replyTo: REPLY_TO,

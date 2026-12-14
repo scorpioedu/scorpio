@@ -13,7 +13,7 @@ import {
   onDocumentWritten,
 } from "firebase-functions/v2/firestore";
 import { defineSecret } from "firebase-functions/params";
-import { sendEmail } from "./lib/email";
+import { sendEmail, type SesCredentials } from "./lib/email";
 import { TeacherNoticeEmail } from "./templates/TeacherNoticeEmail";
 import { payReferralIfEligible } from "./referrals";
 import {
@@ -28,7 +28,12 @@ import {
   signupLink,
 } from "./teacher-email-rules";
 
-const resendApiKey = defineSecret("RESEND_API_KEY");
+const awsAccessKeyId = defineSecret("AWS_ACCESS_KEY_ID");
+const awsSecretAccessKey = defineSecret("AWS_SECRET_ACCESS_KEY");
+const sesCredentials = (): SesCredentials => ({
+  accessKeyId: awsAccessKeyId.value(),
+  secretAccessKey: awsSecretAccessKey.value(),
+});
 
 // These emails invite a reply ("reply if anything gets in the way"), so replies go to a real inbox.
 const REPLY_TO = "rushil@scorpioedu.org";
@@ -51,7 +56,7 @@ async function claim(ref: admin.firestore.DocumentReference, field: string): Pro
 /** A referral payout failure must never stop the onboarding email that follows it. */
 async function payReferralSafely(teacherId: string): Promise<void> {
   try {
-    await payReferralIfEligible(teacherId, { apiKey: resendApiKey.value() });
+    await payReferralIfEligible(teacherId, { credentials: sesCredentials() });
   } catch (err) {
     logger.error("Referral payout failed", { teacherId, err });
   }
@@ -59,13 +64,13 @@ async function payReferralSafely(teacherId: string): Promise<void> {
 
 /** A teacher asked for access: confirm it arrived and say when to expect the code. */
 export const onAccessRequestCreated = onDocumentCreated(
-  { document: "accessRequests/{requestId}", secrets: [resendApiKey] },
+  { document: "accessRequests/{requestId}", secrets: [awsAccessKeyId, awsSecretAccessKey] },
   async (event) => {
     const request = newPendingRequest(event.data?.data());
     if (!request || !event.data) return;
     if (!(await claim(event.data.ref, "receivedEmailSentAt"))) return;
     const sent = await sendEmail({
-      apiKey: resendApiKey.value(),
+      credentials: sesCredentials(),
       replyTo: REPLY_TO,
       to: request.email,
       subject: "We got your Scorpio access request",
@@ -88,13 +93,13 @@ export const onAccessRequestCreated = onDocumentCreated(
 
 /** Admin approved a request: send the code as a link that opens signup with it filled in. */
 export const onAccessRequestApproved = onDocumentUpdated(
-  { document: "accessRequests/{requestId}", secrets: [resendApiKey] },
+  { document: "accessRequests/{requestId}", secrets: [awsAccessKeyId, awsSecretAccessKey] },
   async (event) => {
     const approved = approvedRequest(event.data?.before.data(), event.data?.after.data());
     if (!approved || !event.data) return;
     if (!(await claim(event.data.after.ref, "approvalEmailSentAt"))) return;
     const sent = await sendEmail({
-      apiKey: resendApiKey.value(),
+      credentials: sesCredentials(),
       replyTo: REPLY_TO,
       to: approved.email,
       subject: "Your Scorpio access is approved",
@@ -118,7 +123,7 @@ export const onAccessRequestApproved = onDocumentUpdated(
 
 /** A student landed in a class: tell the teacher the first time it happens. */
 export const onStudentEnrolled = onDocumentWritten(
-  { document: "students/{studentId}", secrets: [resendApiKey] },
+  { document: "students/{studentId}", secrets: [awsAccessKeyId, awsSecretAccessKey] },
   async (event) => {
     const enrolled = newEnrollment(event.data?.before.data(), event.data?.after.data());
     if (!enrolled) return;
@@ -145,7 +150,7 @@ export const onStudentEnrolled = onDocumentWritten(
     const className = typeof course?.name === "string" && course.name ? course.name : "your class";
 
     const sent = await sendEmail({
-      apiKey: resendApiKey.value(),
+      credentials: sesCredentials(),
       replyTo: REPLY_TO,
       to: teacher.email,
       subject: `Your first student joined ${className}`,
@@ -168,7 +173,7 @@ export const onStudentEnrolled = onDocumentWritten(
 
 /** The first piece of student work the teacher can look at. */
 export const onFirstResults = onDocumentUpdated(
-  { document: "submissions/{submissionId}", secrets: [resendApiKey] },
+  { document: "submissions/{submissionId}", secrets: [awsAccessKeyId, awsSecretAccessKey] },
   async (event) => {
     const result = newResult(event.data?.before.data(), event.data?.after.data());
     if (!result) return;
@@ -199,7 +204,7 @@ export const onFirstResults = onDocumentUpdated(
         : "your assignment";
 
     const sent = await sendEmail({
-      apiKey: resendApiKey.value(),
+      credentials: sesCredentials(),
       replyTo: REPLY_TO,
       to: teacher.email,
       subject: `First results are in for ${title}`,

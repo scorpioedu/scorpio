@@ -1,17 +1,20 @@
-import { Resend } from 'resend';
+import { SESv2Client, SendEmailCommand, type SendEmailCommandInput } from '@aws-sdk/client-sesv2';
 import { render } from '@react-email/components';
 import * as React from 'react';
 import * as logger from 'firebase-functions/logger';
 import { maskEmail } from '../pii';
 
-let resend: Resend | null = null;
-
 const FROM = 'Scorpio <hello@scorpioedu.org>';
-/** Resend's batch endpoint takes at most 100 emails per call. */
-const BATCH_SIZE = 100;
-/** Resend allows a few requests per second per team; space calls and retry when it says to slow down. */
-const MIN_GAP_MS = 600;
+const DEFAULT_REGION = 'us-east-2';
+/** Space sends to stay comfortably within SES rate limits; retry on throttling. */
+const MIN_GAP_MS = 100;
 const RATE_LIMIT_RETRIES = 3;
+
+export interface SesCredentials {
+  accessKeyId: string;
+  secretAccessKey: string;
+  region?: string;
+}
 
 export interface EmailMessage {
   to: string | string[];
@@ -19,26 +22,46 @@ export interface EmailMessage {
   react: React.ReactElement;
   /** Where replies go. The From address is send-only: it has no inbox behind it. */
   replyTo?: string;
-  /** Which kind of email this is (letters, digits, _ and - only), so Resend can count them apart. */
+  /** Which kind of email this is (letters, digits, _ and - only), so SES can tag them apart. */
   tag?: string;
 }
 
-/** Resend returns failures as `{ error }` rather than throwing; this turns them into a thrown Error. */
 export class EmailSendError extends Error {
   constructor(public readonly code: string, public readonly statusCode: number | null) {
-    super(`Resend rejected the email (${code})`);
+    super(`SES rejected the email (${code})`);
     this.name = 'EmailSendError';
   }
 }
 
-function client(apiKey?: string): Resend | null {
-  const finalApiKey = apiKey || process.env.RESEND_API_KEY;
-  if (!finalApiKey) {
-    logger.warn("No RESEND_API_KEY found. Skipping email send.");
+let cachedKey: string | null = null;
+let cachedClient: SESv2Client | null = null;
+
+function resolveCredentials(credentials?: SesCredentials): SesCredentials | null {
+  const accessKeyId = (credentials?.accessKeyId || process.env.AWS_ACCESS_KEY_ID || '').trim();
+  const secretAccessKey = (credentials?.secretAccessKey || process.env.AWS_SECRET_ACCESS_KEY || '').trim();
+  if (!accessKeyId || !secretAccessKey) {
+    logger.warn('No AWS SES credentials found. Skipping email send.');
     return null;
   }
-  if (!resend) resend = new Resend(finalApiKey);
-  return resend;
+  const region = (credentials?.region || process.env.AWS_SES_REGION || DEFAULT_REGION).trim();
+  return { accessKeyId, secretAccessKey, region };
+}
+
+function client(credentials?: SesCredentials): SESv2Client | null {
+  const resolved = resolveCredentials(credentials);
+  if (!resolved) return null;
+  const key = `${resolved.region}:${resolved.accessKeyId}:${resolved.secretAccessKey}`;
+  if (!cachedClient || cachedKey !== key) {
+    cachedClient = new SESv2Client({
+      region: resolved.region,
+      credentials: {
+        accessKeyId: resolved.accessKeyId,
+        secretAccessKey: resolved.secretAccessKey,
+      },
+    });
+    cachedKey = key;
+  }
+  return cachedClient;
 }
 
 /** A plain-text copy for clients that block HTML; a template that fails to render this way still sends. */
@@ -48,85 +71,107 @@ async function plainText(react: React.ReactElement): Promise<string | undefined>
     .catch(() => undefined);
 }
 
-async function payload(message: EmailMessage) {
-  const text = await plainText(message.react);
+async function buildInput(message: EmailMessage): Promise<SendEmailCommandInput> {
+  const [html, text] = await Promise.all([render(message.react), plainText(message.react)]);
   return {
-    from: FROM,
-    to: message.to,
-    subject: message.subject,
-    react: message.react,
-    ...(text ? { text } : {}),
-    ...(message.replyTo ? { replyTo: message.replyTo } : {}),
-    ...(message.tag ? { tags: [{ name: 'type', value: message.tag }] } : {}),
+    FromEmailAddress: FROM,
+    Destination: {
+      ToAddresses: Array.isArray(message.to) ? message.to : [message.to],
+    },
+    ...(message.replyTo ? { ReplyToAddresses: [message.replyTo] } : {}),
+    ...(message.tag ? { EmailTags: [{ Name: 'type', Value: message.tag }] } : {}),
+    Content: {
+      Simple: {
+        Subject: { Data: message.subject, Charset: 'UTF-8' },
+        Body: {
+          Html: { Data: html, Charset: 'UTF-8' },
+          ...(text ? { Text: { Data: text, Charset: 'UTF-8' } } : {}),
+        },
+      },
+    },
   };
 }
 
-type ProviderError = { name?: string; statusCode?: number | null } | null | undefined;
-
-function asError(error: ProviderError): EmailSendError | null {
-  if (!error) return null;
-  return new EmailSendError(String(error.name ?? 'unknown'), error.statusCode ?? null);
+function errorCode(error: unknown): string {
+  if (error instanceof EmailSendError) return error.code;
+  if (error instanceof Error) return error.name;
+  return 'unknown';
 }
 
-const isRateLimit = (e: EmailSendError) => e.statusCode === 429 || e.code === 'rate_limit_exceeded';
+function isThrottled(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { name?: string; $metadata?: { httpStatusCode?: number } };
+  return (
+    e.$metadata?.httpStatusCode === 429 ||
+    e.name === 'TooManyRequestsException' ||
+    e.name === 'Throttling' ||
+    e.name === 'ThrottlingException'
+  );
+}
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let lastCallAt = 0;
-/** Runs `call`, keeping calls from this instance apart and retrying when Resend rate-limits. */
-async function paced<T extends { error?: ProviderError } | undefined>(call: () => Promise<T>): Promise<T> {
+/** Runs `call`, keeping calls from this instance paced and retrying when SES throttles. */
+async function paced<T>(call: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     const wait = lastCallAt + MIN_GAP_MS - Date.now();
     if (wait > 0) await sleep(wait);
     lastCallAt = Date.now();
-    const result = await call();
-    const error = asError(result?.error);
-    if (!error) return result;
-    if (!isRateLimit(error) || attempt >= RATE_LIMIT_RETRIES) throw error;
-    await sleep(1000 * 2 ** attempt);
+    try {
+      return await call();
+    } catch (error) {
+      if (!isThrottled(error) || attempt >= RATE_LIMIT_RETRIES) throw error;
+      await sleep(1000 * 2 ** attempt);
+    }
   }
 }
 
-export async function sendEmail({ apiKey, ...message }: EmailMessage & { apiKey?: string }) {
-  const resendClient = client(apiKey);
-  if (!resendClient) return;
-  const body = await payload(message);
+export async function sendEmail({
+  credentials,
+  ...message
+}: EmailMessage & { credentials?: SesCredentials }) {
+  const sesClient = client(credentials);
+  if (!sesClient) return;
+  const input = await buildInput(message);
   try {
-    const data = await paced(() => resendClient.emails.send(body));
-    logger.info(`Email sent successfully to ${maskEmail(message.to)}`, { id: data?.data?.id });
+    const data = await paced(() => sesClient.send(new SendEmailCommand(input)));
+    logger.info(`Email sent successfully to ${maskEmail(message.to)}`, { id: data?.MessageId });
     return data;
   } catch (error) {
     logger.error(`Failed to send email to ${maskEmail(message.to)}`, {
-      error: error instanceof EmailSendError ? error.code : error instanceof Error ? error.name : "unknown",
+      error: errorCode(error),
     });
     throw error;
   }
 }
 
 /**
- * Sends many emails (one per recipient) through Resend's batch endpoint, 100 per call, so a whole
- * class goes out in a few requests instead of tripping the rate limit. A failed chunk is logged and
- * the rest still go. Returns how many were accepted.
+ * Sends many personalized emails (one per recipient) through SES with pacing and retries.
+ * Permissive: one failed address is logged and the rest still go. Returns how many were accepted.
  */
-export async function sendEmailBatch({ apiKey, messages }: { apiKey?: string; messages: EmailMessage[] }) {
+export async function sendEmailBatch({
+  credentials,
+  messages,
+}: {
+  credentials?: SesCredentials;
+  messages: EmailMessage[];
+}) {
   if (messages.length === 0) return 0;
-  const resendClient = client(apiKey);
-  if (!resendClient) return 0;
+  const sesClient = client(credentials);
+  if (!sesClient) return 0;
   let sent = 0;
-  for (let i = 0; i < messages.length; i += BATCH_SIZE) {
-    const chunk = messages.slice(i, i + BATCH_SIZE);
+  for (const message of messages) {
     try {
-      const bodies = await Promise.all(chunk.map(payload));
-      // Permissive: one malformed address is skipped instead of failing the whole class.
-      const result = await paced(() => resendClient.batch.send(bodies, { batchValidation: 'permissive' }));
-      const rejected = result?.data?.errors?.length ?? 0;
-      if (rejected > 0) logger.warn(`Resend skipped ${rejected} of ${chunk.length} emails in a batch`);
-      sent += chunk.length - rejected;
+      const input = await buildInput(message);
+      await paced(() => sesClient.send(new SendEmailCommand(input)));
+      sent += 1;
     } catch (error) {
-      logger.error(`Failed to send ${chunk.length} emails`, {
-        error: error instanceof EmailSendError ? error.code : error instanceof Error ? error.name : "unknown",
+      logger.error(`Failed to send email to ${maskEmail(message.to)}`, {
+        error: errorCode(error),
       });
     }
   }
-  logger.info(`Batch email sent`, { requested: messages.length, sent });
+  logger.info('Batch email sent', { requested: messages.length, sent });
   return sent;
 }

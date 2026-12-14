@@ -30,7 +30,6 @@ import { recordMisconceptionEvents } from "./misconception-events";
 import { evaluateBudget } from "./budget-policy";
 import { nonDefaultApCourse, type ApCourseKey } from "./misconceptions";
 
-const resendApiKey = defineSecret("RESEND_API_KEY");
 // Read only when AI_PROVIDER is "claude"; declared on the grading triggers so the value is mounted.
 // Declaring it means `firebase deploy --only functions` needs the secret to exist in Secret Manager
 // even while AI_PROVIDER is unset: create it (a placeholder is fine) before this code's first
@@ -393,7 +392,7 @@ async function processGrading(submissionId: string) {
 export const onSubmissionCreated = onDocumentCreated(
   {
     document: "submissions/{submissionId}",
-    secrets: [resendApiKey, anthropicApiKey],
+    secrets: [anthropicApiKey],
     timeoutSeconds: GRADING_TIMEOUT_SECONDS,
     memory: GRADING_MEMORY,
   },
@@ -408,7 +407,7 @@ export const onSubmissionCreated = onDocumentCreated(
 export const onSubmissionUpdated = onDocumentUpdated(
   {
     document: "submissions/{submissionId}",
-    secrets: [resendApiKey, anthropicApiKey],
+    secrets: [anthropicApiKey],
     timeoutSeconds: GRADING_TIMEOUT_SECONDS,
     memory: GRADING_MEMORY,
   },

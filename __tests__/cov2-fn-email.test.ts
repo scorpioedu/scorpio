@@ -1,164 +1,217 @@
-// functions/src/lib/email.ts: API key resolution, the no-key skip, response-id logging and error redaction.
-// The Resend SDK and the logger are mocked; no email is ever sent.
+// functions/src/lib/email.ts: AWS SES credential resolution, no-credentials skip, MessageId logging,
+// error redaction, throttling retries, and permissive batch sending.
+// The SESv2 SDK, React Email renderer, and logger are mocked; no email is ever sent.
 import type * as React from 'react';
 
 type SendFn = jest.Mock<Promise<unknown>, never[]>;
 const LOGGER = require.resolve('../functions/node_modules/firebase-functions/lib/logger/index.js');
 
+interface Credentials {
+  accessKeyId: string;
+  secretAccessKey: string;
+  region?: string;
+}
+
 interface Loaded {
-  sendEmail: (args: { apiKey?: string; to: string | string[]; subject: string; react: React.ReactElement; replyTo?: string }) => Promise<unknown>;
+  sendEmail: (args: {
+    credentials?: Credentials;
+    to: string | string[];
+    subject: string;
+    react: React.ReactElement;
+    replyTo?: string;
+    tag?: string;
+  }) => Promise<unknown>;
+  sendEmailBatch: (args: {
+    credentials?: Credentials;
+    messages: Array<{ to: string | string[]; subject: string; react: React.ReactElement; replyTo?: string; tag?: string }>;
+  }) => Promise<number>;
   send: SendFn;
-  ResendCtor: jest.Mock;
+  SESv2ClientCtor: jest.Mock;
   logger: { info: jest.Mock; warn: jest.Mock; error: jest.Mock };
 }
 
-/** Loads a fresh copy of the module so its cached Resend client does not leak between tests. */
+/** Loads a fresh copy of the module so its cached SESv2 client does not leak between tests. */
 function load(send: SendFn): Loaded {
   let loaded: Loaded | undefined;
   jest.isolateModules(() => {
-    const ResendCtor = jest.fn(() => ({ emails: { send } }));
+    const SESv2ClientCtor = jest.fn(() => ({ send }));
+    const SendEmailCommand = jest.fn((input: unknown) => ({ input }));
     const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
-    jest.doMock('resend', () => ({ Resend: ResendCtor }), { virtual: true });
+    jest.doMock('@aws-sdk/client-sesv2', () => ({ SESv2Client: SESv2ClientCtor, SendEmailCommand }), {
+      virtual: true,
+    });
+    jest.doMock(
+      '@react-email/components',
+      () => ({
+        render: jest.fn(async (_el: unknown, opts?: { plainText?: boolean }) =>
+          opts?.plainText ? 'plain text' : '<html>body</html>',
+        ),
+      }),
+      { virtual: true },
+    );
     jest.doMock(LOGGER, () => logger);
     const mod = jest.requireActual('../functions/src/lib/email');
-    loaded = { sendEmail: mod.sendEmail, send, ResendCtor, logger };
+    loaded = {
+      sendEmail: mod.sendEmail,
+      sendEmailBatch: mod.sendEmailBatch,
+      send,
+      SESv2ClientCtor,
+      logger,
+    };
   });
   return loaded as Loaded;
 }
 
 const element = { type: 'div', props: {} } as unknown as React.ReactElement;
-const savedKey = process.env.RESEND_API_KEY;
+const creds: Credentials = { accessKeyId: 'AKIA_TEST', secretAccessKey: 'SECRET_TEST' };
+const savedAccess = process.env.AWS_ACCESS_KEY_ID;
+const savedSecret = process.env.AWS_SECRET_ACCESS_KEY;
+const savedRegion = process.env.AWS_SES_REGION;
+
 afterEach(() => {
-  if (savedKey === undefined) delete process.env.RESEND_API_KEY;
-  else process.env.RESEND_API_KEY = savedKey;
-  jest.dontMock('resend');
+  if (savedAccess === undefined) delete process.env.AWS_ACCESS_KEY_ID;
+  else process.env.AWS_ACCESS_KEY_ID = savedAccess;
+  if (savedSecret === undefined) delete process.env.AWS_SECRET_ACCESS_KEY;
+  else process.env.AWS_SECRET_ACCESS_KEY = savedSecret;
+  if (savedRegion === undefined) delete process.env.AWS_SES_REGION;
+  else process.env.AWS_SES_REGION = savedRegion;
+  jest.dontMock('@aws-sdk/client-sesv2');
+  jest.dontMock('@react-email/components');
 });
 
-describe('sendEmail', () => {
-  it('skips quietly, without creating a client, when no key is passed or in the environment', async () => {
-    delete process.env.RESEND_API_KEY;
+describe('sendEmail (AWS SESv2)', () => {
+  it('skips quietly, without creating a client, when no credentials are passed or in the environment', async () => {
+    delete process.env.AWS_ACCESS_KEY_ID;
+    delete process.env.AWS_SECRET_ACCESS_KEY;
     const m = load(jest.fn());
     await expect(m.sendEmail({ to: 'a@x.test', subject: 's', react: element })).resolves.toBeUndefined();
-    expect(m.ResendCtor).not.toHaveBeenCalled();
+    expect(m.SESv2ClientCtor).not.toHaveBeenCalled();
     expect(m.send).not.toHaveBeenCalled();
-    expect(m.logger.warn).toHaveBeenCalledWith('No RESEND_API_KEY found. Skipping email send.');
+    expect(m.logger.warn).toHaveBeenCalledWith('No AWS SES credentials found. Skipping email send.');
   });
 
-  it('falls back to the RESEND_API_KEY environment variable', async () => {
-    process.env.RESEND_API_KEY = 'env-key';
-    const m = load(jest.fn(async () => ({ data: { id: 'msg1' } })));
+  it('falls back to AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment variables in us-east-2', async () => {
+    process.env.AWS_ACCESS_KEY_ID = 'env-key';
+    process.env.AWS_SECRET_ACCESS_KEY = 'env-secret';
+    const m = load(jest.fn(async () => ({ MessageId: 'msg1' })));
     await m.sendEmail({ to: 'a@x.test', subject: 's', react: element });
-    expect(m.ResendCtor).toHaveBeenCalledWith('env-key');
+    expect(m.SESv2ClientCtor).toHaveBeenCalledWith({
+      region: 'us-east-2',
+      credentials: { accessKeyId: 'env-key', secretAccessKey: 'env-secret' },
+    });
   });
 
-  it('passes a reply-to address through only when one is given', async () => {
-    const m = load(jest.fn(async () => ({ data: { id: 'msg2' } })));
-    await m.sendEmail({ apiKey: 'k', to: 'a@x.test', subject: 's', react: element, replyTo: 'owner@x.test' });
-    expect(m.send).toHaveBeenCalledWith(expect.objectContaining({ replyTo: 'owner@x.test' }));
+  it('passes reply-to and email tags through only when provided', async () => {
+    const m = load(jest.fn(async () => ({ MessageId: 'msg2' })));
+    await m.sendEmail({
+      credentials: creds,
+      to: 'a@x.test',
+      subject: 's',
+      react: element,
+      replyTo: 'owner@x.test',
+      tag: 'low-balance',
+    });
+    expect(m.send).toHaveBeenCalledWith({
+      input: expect.objectContaining({
+        ReplyToAddresses: ['owner@x.test'],
+        EmailTags: [{ Name: 'type', Value: 'low-balance' }],
+      }),
+    });
   });
 
-  it('prefers an explicit key, sends from the platform address and returns the provider response', async () => {
-    process.env.RESEND_API_KEY = 'env-key';
-    const response = { data: { id: 'msg1' } };
+  it('prefers explicit credentials, sends from the platform address and returns the SES response', async () => {
+    process.env.AWS_ACCESS_KEY_ID = 'env-key';
+    process.env.AWS_SECRET_ACCESS_KEY = 'env-secret';
+    const response = { MessageId: 'msg1' };
     const m = load(jest.fn(async () => response));
-    const result = await m.sendEmail({ apiKey: 'arg-key', to: ['a@x.test', 'b@x.test'], subject: 'Hello', react: element });
+    const result = await m.sendEmail({
+      credentials: creds,
+      to: ['a@x.test', 'b@x.test'],
+      subject: 'Hello',
+      react: element,
+    });
     expect(result).toBe(response);
-    expect(m.ResendCtor).toHaveBeenCalledWith('arg-key');
-    expect(m.send).toHaveBeenCalledWith({ from: 'Scorpio <hello@scorpioedu.org>', to: ['a@x.test', 'b@x.test'], subject: 'Hello', react: element });
+    expect(m.SESv2ClientCtor).toHaveBeenCalledWith({
+      region: 'us-east-2',
+      credentials: { accessKeyId: 'AKIA_TEST', secretAccessKey: 'SECRET_TEST' },
+    });
+    expect(m.send).toHaveBeenCalledWith({
+      input: {
+        FromEmailAddress: 'Scorpio <hello@scorpioedu.org>',
+        Destination: { ToAddresses: ['a@x.test', 'b@x.test'] },
+        Content: {
+          Simple: {
+            Subject: { Data: 'Hello', Charset: 'UTF-8' },
+            Body: {
+              Html: { Data: '<html>body</html>', Charset: 'UTF-8' },
+              Text: { Data: 'plain text', Charset: 'UTF-8' },
+            },
+          },
+        },
+      },
+    });
     expect(m.logger.info).toHaveBeenCalledWith(expect.stringContaining('Email sent successfully'), { id: 'msg1' });
   });
 
-  it('reuses one client across calls', async () => {
-    const m = load(jest.fn(async () => ({ data: { id: 'x' } })));
-    await m.sendEmail({ apiKey: 'k', to: 'a@x.test', subject: 's', react: element });
-    await m.sendEmail({ apiKey: 'k', to: 'b@x.test', subject: 's', react: element });
-    expect(m.ResendCtor).toHaveBeenCalledTimes(1);
+  it('reuses one client across calls with the same credentials', async () => {
+    const m = load(jest.fn(async () => ({ MessageId: 'x' })));
+    await m.sendEmail({ credentials: creds, to: 'a@x.test', subject: 's', react: element });
+    await m.sendEmail({ credentials: creds, to: 'b@x.test', subject: 's', react: element });
+    expect(m.SESv2ClientCtor).toHaveBeenCalledTimes(1);
     expect(m.send).toHaveBeenCalledTimes(2);
-  });
-
-  it('logs an undefined id when the provider returns no data', async () => {
-    const m = load(jest.fn(async () => undefined));
-    await expect(m.sendEmail({ apiKey: 'k', to: 'a@x.test', subject: 's', react: element })).resolves.toBeUndefined();
-    expect(m.logger.info).toHaveBeenCalledWith(expect.any(String), { id: undefined });
   });
 
   it('logs only the error name with a masked address, then rethrows', async () => {
     const boom = new RangeError('contains a@x.test');
     const m = load(jest.fn(async () => { throw boom; }));
-    await expect(m.sendEmail({ apiKey: 'k', to: 'a@x.test', subject: 's', react: element })).rejects.toBe(boom);
+    await expect(m.sendEmail({ credentials: creds, to: 'a@x.test', subject: 's', react: element })).rejects.toBe(boom);
     expect(m.logger.error).toHaveBeenCalledWith('Failed to send email to a***@x.test', { error: 'RangeError' });
   });
 
   it('logs "unknown" when a non-Error is thrown, then rethrows it', async () => {
     const m = load(jest.fn(async () => { throw 'offline'; }));
-    await expect(m.sendEmail({ apiKey: 'k', to: 'a@x.test', subject: 's', react: element })).rejects.toBe('offline');
+    await expect(m.sendEmail({ credentials: creds, to: 'a@x.test', subject: 's', react: element })).rejects.toBe('offline');
     expect(m.logger.error).toHaveBeenCalledWith(expect.any(String), { error: 'unknown' });
   });
-});
 
-describe('Resend failures and batches', () => {
-  type Batch = jest.Mock<Promise<unknown>, [unknown[], unknown?]>;
-  function loadWith(send: SendFn, batchSend: Batch) {
-    type Mod = {
-      sendEmail: Loaded['sendEmail'];
-      sendEmailBatch: (args: { apiKey?: string; messages: Array<{ to: string; subject: string; react: React.ReactElement }> }) => Promise<number>;
-    };
-    let mod: Mod | undefined;
-    const logger = { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() };
-    jest.isolateModules(() => {
-      jest.doMock('resend', () => ({ Resend: jest.fn(() => ({ emails: { send }, batch: { send: batchSend } })) }), { virtual: true });
-      jest.doMock(LOGGER, () => logger);
-      mod = jest.requireActual<Mod>('../functions/src/lib/email');
-    });
-    return { ...(mod as unknown as Mod), logger };
-  }
-  const msg = (to: string) => ({ to, subject: 's', react: element });
-
-  it('treats an { error } response as a failure instead of logging success', async () => {
-    const m = loadWith(jest.fn(async () => ({ data: null, error: { name: 'validation_error', statusCode: 422 } })), jest.fn());
-    await expect(m.sendEmail({ apiKey: 'k', ...msg('a@x.test') })).rejects.toMatchObject({ name: 'EmailSendError', code: 'validation_error' });
-    expect(m.logger.error).toHaveBeenCalledWith('Failed to send email to a***@x.test', { error: 'validation_error' });
-    expect(m.logger.info).not.toHaveBeenCalled();
-  });
-
-  it('waits and retries when Resend rate-limits', async () => {
+  it('retries when SES throttles', async () => {
+    const throttleErr = Object.assign(new Error('Rate exceeded'), { name: 'TooManyRequestsException' });
     const send = jest
       .fn()
-      .mockResolvedValueOnce({ data: null, error: { name: 'rate_limit_exceeded', statusCode: 429 } })
-      .mockResolvedValueOnce({ data: { id: 'ok' } });
-    const m = loadWith(send as unknown as SendFn, jest.fn());
-    await m.sendEmail({ apiKey: 'k', ...msg('a@x.test') });
+      .mockRejectedValueOnce(throttleErr)
+      .mockResolvedValueOnce({ MessageId: 'ok' });
+    const m = load(send as unknown as SendFn);
+    await m.sendEmail({ credentials: creds, to: 'a@x.test', subject: 's', react: element });
     expect(send).toHaveBeenCalledTimes(2);
     expect(m.logger.info).toHaveBeenCalledWith(expect.any(String), { id: 'ok' });
   });
+});
 
-  it('sends a class in chunks of 100, permissively, and counts what Resend accepted', async () => {
-    const batchSend: Batch = jest.fn(async (emails: unknown[]) => ({
-      data: { data: emails.map(() => ({ id: 'x' })), ...(emails.length === 100 ? { errors: [{ index: 3, message: 'bad' }] } : {}) },
-    }));
-    const m = loadWith(jest.fn(), batchSend);
-    const messages = Array.from({ length: 150 }, (_, i) => msg(`s${i}@x.test`));
-    expect(await m.sendEmailBatch({ apiKey: 'k', messages })).toBe(149);
-    expect(batchSend.mock.calls.map((c) => c[0].length)).toEqual([100, 50]);
-    expect(batchSend.mock.calls[0][1]).toEqual({ batchValidation: 'permissive' });
-    expect(m.logger.warn).toHaveBeenCalledWith('Resend skipped 1 of 100 emails in a batch');
-  });
+describe('sendEmailBatch (AWS SESv2)', () => {
+  const msg = (to: string) => ({ to, subject: 's', react: element });
 
-  it('logs a failed chunk and still sends the next one', async () => {
-    const batchSend: Batch = jest
+  it('sends each message permissively and counts accepted emails', async () => {
+    const send = jest
       .fn()
-      .mockResolvedValueOnce({ data: null, error: { name: 'application_error', statusCode: 500 } })
-      .mockResolvedValueOnce({ data: { data: [] } });
-    const m = loadWith(jest.fn(), batchSend);
-    const messages = Array.from({ length: 101 }, (_, i) => msg(`s${i}@x.test`));
-    expect(await m.sendEmailBatch({ apiKey: 'k', messages })).toBe(1);
-    expect(m.logger.error).toHaveBeenCalledWith('Failed to send 100 emails', { error: 'application_error' });
+      .mockResolvedValueOnce({ MessageId: '1' })
+      .mockRejectedValueOnce(Object.assign(new Error('bad address'), { name: 'BadRequestException' }))
+      .mockResolvedValueOnce({ MessageId: '3' });
+    const m = load(send as unknown as SendFn);
+    const sent = await m.sendEmailBatch({
+      credentials: creds,
+      messages: [msg('s1@x.test'), msg('bad@x.test'), msg('s3@x.test')],
+    });
+    expect(sent).toBe(2);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(m.logger.error).toHaveBeenCalledWith('Failed to send email to b***@x.test', {
+      error: 'BadRequestException',
+    });
   });
 
   it('sends nothing for an empty class', async () => {
-    const batchSend: Batch = jest.fn();
-    const m = loadWith(jest.fn(), batchSend);
-    expect(await m.sendEmailBatch({ apiKey: 'k', messages: [] })).toBe(0);
-    expect(batchSend).not.toHaveBeenCalled();
+    const send = jest.fn();
+    const m = load(send as unknown as SendFn);
+    expect(await m.sendEmailBatch({ credentials: creds, messages: [] })).toBe(0);
+    expect(send).not.toHaveBeenCalled();
   });
 });

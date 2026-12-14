@@ -10,7 +10,8 @@ import { TeacherNoticeEmail } from "./templates/TeacherNoticeEmail";
 import { firstName } from "./teacher-email-rules";
 import { BILLING_LINK, crossedLowBalance, formatBalance, lowBalanceParagraph } from "./credit-email-rules";
 
-const resendApiKey = defineSecret("RESEND_API_KEY");
+const awsAccessKeyId = defineSecret("AWS_ACCESS_KEY_ID");
+const awsSecretAccessKey = defineSecret("AWS_SECRET_ACCESS_KEY");
 const REPLY_TO = "rushil@scorpioedu.org";
 
 /** Whoever sets lowBalanceEmailMonth to this month first sends; retries and racing writes skip. */
@@ -25,7 +26,7 @@ async function claimMonth(ref: admin.firestore.DocumentReference, month: string)
 
 /** A network's balance just dropped under LOW_BALANCE_CENTS: tell the owner, once a month. */
 export const onLowBalance = onDocumentUpdated(
-  { document: "organizations/{orgId}", secrets: [resendApiKey] },
+  { document: "organizations/{orgId}", secrets: [awsAccessKeyId, awsSecretAccessKey] },
   async (event) => {
     const before = event.data?.before.data();
     const after = event.data?.after.data();
@@ -48,7 +49,10 @@ export const onLowBalance = onDocumentUpdated(
     if (!(await claimMonth(event.data.after.ref, crossed.month))) return;
     const name = firstName(owner?.displayName);
     const sent = await sendEmail({
-      apiKey: resendApiKey.value(),
+      credentials: {
+        accessKeyId: awsAccessKeyId.value(),
+        secretAccessKey: awsSecretAccessKey.value(),
+      },
       replyTo: REPLY_TO,
       to,
       subject: "Your Scorpio AI balance is low",
