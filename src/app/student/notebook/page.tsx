@@ -305,7 +305,7 @@ export default function NotebookPage() {
                   const newRef = doc(db, "notebooks", defaultNotebookId(user.uid));
                   await setDoc(newRef, {
                     title: "My Research Notebook",
-                    content: "# Welcome\n\nCapture your thoughts here.",
+                    content: "",
                     studentId: user.uid,
                     createdAt: serverTimestamp(),
                     updatedAt: serverTimestamp(),
@@ -437,6 +437,9 @@ export default function NotebookPage() {
     }
 
     try {
+      if (hasUnsavedChanges) {
+        await saveNotebook();
+      }
       const newRef = doc(collection(db, "notebooks"));
       await setDoc(newRef, {
         title: "New Notebook",
@@ -445,6 +448,10 @@ export default function NotebookPage() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      setHasUnsavedChanges(false);
+      setContent("");
+      setTitle("New Notebook");
+      setMessages([]);
       setActiveNotebookId(newRef.id);
       toast.success("New notebook created.");
     } catch {

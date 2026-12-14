@@ -3,7 +3,7 @@
 // One practice run: problems one at a time, checked as soon as the student answers, with the
 // misconception a wrong answer points to and the worked solution. Used by the lesson pages (signed
 // out or in) and by Study in the student app.
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
@@ -146,6 +146,11 @@ function ProblemCard({
   const [error, setError] = useState<string | null>(null);
   const [showSolution, setShowSolution] = useState(false);
   const inputId = useId();
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (reply) nextButtonRef.current?.focus({ preventScroll: true });
+  }, [reply]);
 
   const submit = async () => {
     if (!answer.trim() || checking || reply) return;
@@ -179,7 +184,7 @@ function ProblemCard({
         className="space-y-4"
       >
         {problem.type === "multiple-choice" ? (
-          <fieldset className="space-y-2" disabled={!!reply}>
+          <fieldset className="relative space-y-2" disabled={!!reply}>
             <legend className="sr-only">Choose an answer</legend>
             {problem.options?.map((option, i) => {
               const chosen = answer === option;
@@ -188,7 +193,7 @@ function ProblemCard({
                 <label
                   key={option}
                   className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-xl border border-border px-4 py-3 text-sm transition-colors",
+                    "relative flex cursor-pointer items-start gap-3 rounded-xl border border-border px-4 py-3 text-sm transition-colors",
                     "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
                     !reply && "hover:bg-muted/60",
                     chosen && !reply && "border-primary bg-primary/5",
@@ -311,7 +316,7 @@ function ProblemCard({
             </div>
           )}
 
-          <Button onClick={onNext} autoFocus>
+          <Button ref={nextButtonRef} onClick={onNext}>
             {last ? "See how you did" : "Next problem"}
             <ClickIcon icon={AnimatedArrowRight} aria-hidden className="ml-1 size-4" />
           </Button>
@@ -337,7 +342,7 @@ export function PracticeAgain({ onClick, children }: { onClick: () => void; chil
  */
 function StepDots({ step, total, outcomes }: { step: number; total: number; outcomes: boolean[] }) {
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
+    <span className="relative flex shrink-0 items-center gap-1.5">
       <span className="sr-only">
         {step < total ? `Problem ${step + 1} of ${total}` : `${total} problems answered`}
       </span>

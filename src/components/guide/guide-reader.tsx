@@ -404,7 +404,7 @@ export function GuideReader({
         : null;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col overflow-clip">
       <header className="flex shrink-0 items-center gap-2 border-b border-border px-3 py-2.5 sm:px-4">
         <Button
           asChild
@@ -435,7 +435,7 @@ export function GuideReader({
         )}
       </header>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 overflow-clip">
         <aside className="hidden w-72 shrink-0 flex-col border-r border-border bg-muted/20 md:flex">
           {contents}
         </aside>
@@ -446,7 +446,10 @@ export function GuideReader({
           </SheetContent>
         </Sheet>
 
-        <div ref={pane} className="min-w-0 flex-1 overflow-y-auto">
+        <div
+          ref={pane}
+          className="relative min-w-0 flex-1 overflow-y-auto overflow-x-clip overscroll-contain"
+        >
           <article className="mx-auto max-w-3xl px-5 py-8 sm:px-8 sm:py-12">
             {active ? (
               <>
