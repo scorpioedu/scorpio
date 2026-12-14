@@ -200,9 +200,9 @@ function isLikelyUnitTypo(givenUnitText: string, keyUnitText: string, keyDims: D
 }
 
 /**
- * True when unparsed text following a numeric answer looks like an attempted unit expression
- * (contains unit operators like "/", "*", "^", "·", "°", "Ω", "µ") rather than bare English words
- * ("to the left", "blorps").
+ * True when unparsed text following a numeric answer looks like an attempted compound unit
+ * expression (contains unit operators like "/", "*", "^", "·", "×") rather than bare English words
+ * ("to the left", "blorps") or opt-in temperature notation ("°C").
  */
 function looksLikeUnitAttempt(trailingText: string): boolean {
   const first =
@@ -212,7 +212,7 @@ function looksLikeUnitAttempt(trailingText: string): boolean {
       ?.replace(/[.,;!?]+$/, "") ?? "";
   if (!first) return false;
   if (DIRECTION_AND_FILLER_WORDS.has(first.toLowerCase())) return false;
-  return /[/^*·×°Ωµμ]/.test(first);
+  return /[/^*·×]/.test(first);
 }
 
 const normaliseText = (s: string) =>

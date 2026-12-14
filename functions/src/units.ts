@@ -319,6 +319,8 @@ function lookupAtomicSymbol(symbol: string): Unit | undefined {
  */
 function lookupCompoundParts(raw: string): Unit[] | undefined {
   const cleaned = raw.replace(/[µμ]/g, "u");
+  // Never split opt-in temperature symbols like "degC" or "Cdeg" into deg * C.
+  if (TEMPERATURE[cleaned] || TEMPERATURE[cleaned.toLowerCase()]) return undefined;
   // Letters/Greek only (never "%%" or "°°"), and bounded length so English words aren't split.
   if (cleaned.length < 2 || cleaned.length > 10 || !/^[A-Za-zΩ]+$/.test(cleaned)) return undefined;
   // Require strict atomic symbols (no single-letter case aliases, no spelled-out English words).
