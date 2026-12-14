@@ -5,10 +5,13 @@
 
 import {
   convert,
+  findRarePrefixedUnit,
   isDimensionless,
+  normaliseMathText,
   parseQuantity,
   parseUnit,
   sameDims,
+  type Dims,
   type ParsedQuantity,
   type Unit,
 } from "./units";
@@ -98,6 +101,118 @@ export interface CheckResult {
   fraction: number;
   feedback: string;
   misconceptions: string[];
+  /** Set when the numeric grader spots a likely unit typo or unrecognized unit and holds for the teacher. */
+  reviewFlag?: string;
+  /** Suggested score fraction (0..1) shown to the teacher when `reviewFlag` is set. */
+  suggestedFraction?: number;
+}
+
+const CANONICAL_UNITS_BY_DIMS: { dims: Dims; units: string[] }[] = [
+  { dims: [1, 1, -1, 0, 0, 0, 0], units: ["kg*m/s", "N*s", "Ns"] }, // momentum / impulse
+  { dims: [1, 1, -2, 0, 0, 0, 0], units: ["N", "kg*m/s^2"] }, // force
+  { dims: [2, 1, -2, 0, 0, 0, 0], units: ["J", "N*m", "Nm", "kg*m^2/s^2"] }, // energy / torque
+  { dims: [2, 1, -1, 0, 0, 0, 0], units: ["kg*m^2/s", "J*s", "N*m*s"] }, // angular momentum
+  { dims: [2, 1, 0, 0, 0, 0, 0], units: ["kg*m^2"] }, // moment of inertia
+  { dims: [1, 0, -1, 0, 0, 0, 0], units: ["m/s", "km/h"] }, // speed
+  { dims: [1, 0, -2, 0, 0, 0, 0], units: ["m/s^2"] }, // acceleration
+];
+
+const DIRECTION_AND_FILLER_WORDS = new Set([
+  "to",
+  "the",
+  "left",
+  "right",
+  "up",
+  "down",
+  "upward",
+  "upwards",
+  "downward",
+  "downwards",
+  "north",
+  "south",
+  "east",
+  "west",
+  "northeast",
+  "northwest",
+  "southeast",
+  "southwest",
+  "away",
+  "toward",
+  "towards",
+  "clockwise",
+  "counterclockwise",
+  "cw",
+  "ccw",
+  "inward",
+  "outward",
+  "into",
+  "out",
+  "of",
+  "page",
+  "positive",
+  "negative",
+  "in",
+  "x",
+  "y",
+  "z",
+  "direction",
+  "approx",
+  "approximately",
+  "about",
+  "roughly",
+  "around",
+]);
+
+function normaliseUnitForEditDistance(unitText: string): string {
+  return normaliseMathText(unitText).replace(/[·×]/g, "*").replace(/\s+/g, "");
+}
+
+function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  const curr = new Array<number>(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= b.length; j++) prev[j] = curr[j];
+  }
+  return prev[b.length];
+}
+
+/**
+ * True when a student's parsed unit (with wrong dimensions, but right number) looks like a
+ * one-letter typing slip rather than a conceptual unit mistake (e.g. "ks * m/s" for "kg * m/s").
+ * Never triggers on short distinct units like "J" vs "W" or "m/s" vs "m".
+ */
+function isLikelyUnitTypo(givenUnitText: string, keyUnitText: string, keyDims: Dims): boolean {
+  if (findRarePrefixedUnit(givenUnitText)) return true;
+  const givenNorm = normaliseUnitForEditDistance(givenUnitText);
+  if (givenNorm.length < 4) return false;
+  const candidates = [normaliseUnitForEditDistance(keyUnitText)];
+  const entry = CANONICAL_UNITS_BY_DIMS.find((c) => sameDims(c.dims, keyDims));
+  if (entry) candidates.push(...entry.units.map(normaliseUnitForEditDistance));
+  return candidates.some((cand) => cand.length >= 4 && levenshtein(givenNorm, cand) === 1);
+}
+
+/**
+ * True when unparsed text following a numeric answer looks like an attempted unit expression
+ * (contains unit operators like "/", "*", "^", "·", "°", "Ω", "µ") rather than bare English words
+ * ("to the left", "blorps").
+ */
+function looksLikeUnitAttempt(trailingText: string): boolean {
+  const first =
+    trailingText
+      .trim()
+      .split(/\s+/)[0]
+      ?.replace(/[.,;!?]+$/, "") ?? "";
+  if (!first) return false;
+  if (DIRECTION_AND_FILLER_WORDS.has(first.toLowerCase())) return false;
+  return /[/^*·×°Ωµμ]/.test(first);
 }
 
 const normaliseText = (s: string) =>
@@ -271,6 +386,32 @@ export function checkNumeric(answer: string, question: GradableQuestion): CheckR
   // The number matches the key as written, but the unit does not back it up.
   const rawMatches = close(given.value, key.value, tolerance, roundingSlack(given));
   if (rawMatches && (unitProblem || (keyUnit && givenUnit))) {
+    if (
+      unitProblem === "wrong-kind" &&
+      keyUnit &&
+      isLikelyUnitTypo(given.unitText, key.unitText, keyUnit.dims)
+    ) {
+      return {
+        fraction: 0,
+        suggestedFraction: 1,
+        feedback: "",
+        misconceptions: [],
+        reviewFlag: `Possible unit typo ("${given.unitText}" vs expected "${key.unitText}") — number is correct`,
+      };
+    }
+    if (
+      unitProblem === "missing" &&
+      given.trailingText &&
+      looksLikeUnitAttempt(given.trailingText)
+    ) {
+      return {
+        fraction: 0,
+        suggestedFraction: 1,
+        feedback: "",
+        misconceptions: [],
+        reviewFlag: `Unrecognized unit ("${given.trailingText}") — number is correct`,
+      };
+    }
     const why =
       unitProblem === "missing"
         ? "Your number is right, but it needs a unit."
@@ -479,10 +620,14 @@ export async function gradeSubmissionAnswers(
     const base = { ...ans, maxPoints, reasoning: "", misconceptions: [] as string[] };
     const fromCheck = (check: CheckResult, method: GradingMethod): GradedAnswer => ({
       ...base,
-      score: round2(check.fraction * maxPoints),
+      score: check.reviewFlag ? 0 : round2(check.fraction * maxPoints),
       feedback: check.feedback,
       misconceptions: check.misconceptions,
       method,
+      ...(check.reviewFlag ? { reviewFlag: check.reviewFlag } : {}),
+      ...(check.suggestedFraction !== undefined
+        ? { aiSuggestedScore: round2(check.suggestedFraction * maxPoints) }
+        : {}),
     });
 
     if (!text.trim())

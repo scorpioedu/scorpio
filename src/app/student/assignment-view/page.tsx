@@ -49,6 +49,7 @@ import { UploadIcon as AnimatedUpload } from "@animateicons/react/lucide/upload-
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
 import { toast } from "@/lib/toast";
 import { MathInputField } from "@/components/math-input";
+import { NumericUnitHint } from "@/components/student/numeric-unit-hint";
 import "katex/dist/katex.min.css";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { getAssignmentPoints } from "@/lib/assignment-points";
@@ -1545,6 +1546,9 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
                               }
                               defaultPreviewOpen={question.type === "text"}
                             />
+                            {!submitted && question.type === "numeric" && (
+                              <NumericUnitHint value={answers[question.id] || ""} />
+                            )}
                           </div>
                         )}
 

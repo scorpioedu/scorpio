@@ -62,8 +62,33 @@ describe("parseUnit", () => {
     expect(parseUnit("J")!.dims).not.toEqual(parseUnit("W")!.dims);
   });
 
-  test.each(["", "apples", "m/", "kgm", "to the left", "%%"])("rejects %p", (text) => {
+  test.each(["", "apples", "m/", "xyz", "kgq", "to the left", "%%"])("rejects %p", (text) => {
     expect(parseUnit(text)).toBeUndefined();
+  });
+
+  test("juxtaposed and hyphenated compound units (momentum, rotation, E&M)", () => {
+    // Momentum / impulse
+    expect(parseUnit("Ns")!.dims).toEqual(parseUnit("kg*m/s")!.dims);
+    expect(parseUnit("N-s")!.dims).toEqual(parseUnit("kg*m/s")!.dims);
+    expect(parseUnit("kgm/s")!.dims).toEqual(parseUnit("kg*m/s")!.dims);
+    expect(parseUnit("kg-m/s")!.dims).toEqual(parseUnit("kg*m/s")!.dims);
+    // Rotation (Unit 5)
+    expect(parseUnit("Nm")!.dims).toEqual(parseUnit("N*m")!.dims);
+    expect(parseUnit("N-m")!.dims).toEqual(parseUnit("N*m")!.dims);
+    expect(parseUnit("kgm^2")!.dims).toEqual(parseUnit("kg*m^2")!.dims);
+    expect(parseUnit("kgm^2/s")!.dims).toEqual(parseUnit("kg*m^2/s")!.dims);
+    expect(parseUnit("Js")!.dims).toEqual(parseUnit("kg*m^2/s")!.dims);
+    expect(parseUnit("rads/s")!.dims).toEqual(parseUnit("rad/s")!.dims);
+    // E&M
+    expect(parseUnit("As")!.dims).toEqual(parseUnit("C")!.dims);
+    expect(parseUnit("Vs")!.dims).toEqual(parseUnit("Wb")!.dims);
+    expect(parseUnit("T-m^2")!.dims).toEqual(parseUnit("Wb")!.dims);
+    expect(parseUnit("Ws")!.dims).toEqual(parseUnit("J")!.dims);
+    // Prefix preservation: ms = milliseconds, ns = nanoseconds (never split into m*s or N*s)
+    expect(parseUnit("ms")!.dims).toEqual(parseUnit("s")!.dims);
+    expect(parseUnit("ms")!.factor).toBeCloseTo(1e-3, 12);
+    expect(parseUnit("ns")!.dims).toEqual(parseUnit("s")!.dims);
+    expect(parseUnit("ns")!.factor).toBeCloseTo(1e-9, 15);
   });
 });
 
@@ -216,6 +241,46 @@ describe("checkNumeric: units", () => {
   });
   test("units on misread words are not invented: trailing direction words are ignored", () => {
     expect(frac("12.5 m/s to the right", q("12.5 m/s"))).toBe(1);
+  });
+  test("Eric Cohen Unit 4A real student formats: Ns, kgm/s, no space", () => {
+    expect(frac("11.66 Ns", q("11.66 kg·m/s"))).toBe(1);
+    expect(frac("11.662kgm/s", q("11.66 kg·m/s"))).toBe(1);
+    expect(frac("24 kgm/s", q("24 kg·m/s"))).toBe(1);
+    expect(frac("24 N-s", q("24 kg·m/s"))).toBe(1);
+    expect(frac("50.91Ns", q("50.91 kg·m/s"))).toBe(1);
+  });
+  test("near-typo unit with right number (Lincoln Swope '24 ks * m/s') routes to teacher review", async () => {
+    const question = q("24 kg·m/s");
+    const r = checkNumeric("24 ks * m/s", question)!;
+    expect(r.reviewFlag).toMatch(/Possible unit typo/);
+    expect(r.suggestedFraction).toBe(1);
+    expect(r.misconceptions).toEqual([]);
+
+    const graded = await gradeSubmissionAnswers(
+      [question],
+      [{ questionId: "q1", answer: "24 ks * m/s" }],
+    );
+    expect(graded.reviewReasons.length).toBe(1);
+    expect(graded.reviewReasons[0]).toMatch(/Possible unit typo/);
+    expect((graded.answers[0] as { aiSuggestedScore?: number }).aiSuggestedScore).toBe(10);
+  });
+  test("unrecognized unit attempt with right number routes to teacher review instead of unit-missing", () => {
+    const r = checkNumeric("24 kg*m/z", q("24 kg·m/s"))!;
+    expect(r.reviewFlag).toMatch(/Unrecognized unit/);
+    expect(r.suggestedFraction).toBe(1);
+    expect(r.misconceptions).toEqual([]);
+  });
+  test("bare number + direction words without unit still flags unit-missing", () => {
+    const r = checkNumeric("24 to the left", q("24 kg·m/s"))!;
+    expect(r.reviewFlag).toBeUndefined();
+    expect(r.fraction).toBe(UNIT_ERROR_CREDIT);
+    expect(r.misconceptions).toContain("unit-missing");
+  });
+  test("genuine wrong unit with right number (27.7 m/s for 27.7 m) is NOT treated as a typo", () => {
+    const r = checkNumeric("27.7 m/s", q("27.7 m"))!;
+    expect(r.reviewFlag).toBeUndefined();
+    expect(r.fraction).toBe(UNIT_ERROR_CREDIT);
+    expect(r.misconceptions).toContain("unit-wrong");
   });
 });
 

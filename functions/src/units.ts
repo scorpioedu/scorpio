@@ -168,15 +168,28 @@ const NAMES: Record<string, string> = {
   ampere: "A",
   amperes: "A",
   kelvin: "K",
+  kelvins: "K",
   tesla: "T",
+  teslas: "T",
   farad: "F",
   farads: "F",
+  henry: "H",
+  henries: "H",
+  henrys: "H",
+  weber: "Wb",
+  webers: "Wb",
+  mole: "mol",
+  moles: "mol",
+  mols: "mol",
   radian: "rad",
   radians: "rad",
+  rads: "rad",
   degree: "°",
   degrees: "°",
+  degs: "°",
   revolution: "rev",
   revolutions: "rev",
+  revs: "rev",
   foot: "ft",
   feet: "ft",
   mile: "mi",
@@ -187,6 +200,10 @@ const NAMES: Record<string, string> = {
   litres: "L",
   calorie: "cal",
   calories: "cal",
+  kgs: "kg",
+  cms: "cm",
+  mms: "mm",
+  kms: "km",
 };
 
 const PREFIXES: Record<string, number> = {
@@ -240,6 +257,104 @@ const CASE_ALIASES: Record<string, string> = {
   MPH: "mph",
 };
 
+/**
+ * Rare SI prefix+unit combinations that almost never appear in introductory or AP Physics
+ * (e.g. "ks" = kiloseconds when a student meant "kg", or "as" = attoseconds). Used by the
+ * grader and live input preview to spot likely one-letter typos.
+ */
+const RARE_PREFIXED_UNITS = new Set([
+  "ks",
+  "Ms",
+  "Gs",
+  "Ts",
+  "hs",
+  "das",
+  "ds",
+  "cs",
+  "as",
+  "fs",
+  "ps",
+  "dm",
+  "hm",
+  "dam",
+  "am",
+  "dg",
+  "cg",
+  "hg",
+  "dag",
+  "hN",
+  "daN",
+  "dN",
+  "cN",
+  "hJ",
+  "daJ",
+  "dJ",
+  "cJ",
+]);
+
+/** True when a parsed unit expression contains an unusually rare SI prefix+unit (like "ks"). */
+export function findRarePrefixedUnit(unitText: string): string | undefined {
+  const tokens = normaliseMathText(unitText).match(/[A-Za-zΩµμ°%]+/g);
+  if (!tokens) return undefined;
+  return tokens.find((tok) => RARE_PREFIXED_UNITS.has(tok));
+}
+
+function lookupAtomicSymbol(symbol: string): Unit | undefined {
+  if (PLAIN[symbol]) return PLAIN[symbol];
+  if (PREFIXABLE[symbol]) return PREFIXABLE[symbol];
+  for (const prefix of Object.keys(PREFIXES).sort((a, b) => b.length - a.length)) {
+    if (symbol.startsWith(prefix)) {
+      const base = PREFIXABLE[symbol.slice(prefix.length)];
+      if (base) return u(base.factor * PREFIXES[prefix], base.dims);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Splits a juxtaposed compound unit token like "Ns", "Nm", "kgm", "Tm", "kNm", "gcm" into its
+ * constituent atomic units (2 or 3 parts). Only runs after exact single-symbol lookup fails, so
+ * "ms", "ns", "min", "cd", "mol", "Pa", "Hz" are never split. Rejects ambiguous splits where two
+ * decompositions yield different SI dimensions.
+ */
+function lookupCompoundParts(raw: string): Unit[] | undefined {
+  const cleaned = raw.replace(/[µμ]/g, "u");
+  // Letters/Greek only (never "%%" or "°°"), and bounded length so English words aren't split.
+  if (cleaned.length < 2 || cleaned.length > 10 || !/^[A-Za-zΩ]+$/.test(cleaned)) return undefined;
+  // Require strict atomic symbols (no single-letter case aliases, no spelled-out English words).
+  const results: Unit[][] = [];
+  const search = (start: number, acc: Unit[]) => {
+    if (start === cleaned.length) {
+      if (acc.length >= 2) results.push([...acc]);
+      return;
+    }
+    if (acc.length >= 3) return;
+    // Try longer atoms first (e.g. "kg" before "k").
+    for (let end = cleaned.length; end > start; end--) {
+      const piece = cleaned.slice(start, end);
+      // Do not split into rare prefix combos (like "ks") or single-letter non-SI quirks.
+      if (RARE_PREFIXED_UNITS.has(piece)) continue;
+      const atom = lookupAtomicSymbol(piece);
+      if (atom) {
+        acc.push(atom);
+        search(end, acc);
+        acc.pop();
+      }
+    }
+  };
+  search(0, []);
+  if (results.length === 0) return undefined;
+  // Reject if two valid splits disagree on dimensions or scale factor.
+  const first = results[0].reduce((a, b) => multiply(a, b, 1), IDENTITY);
+  for (let i = 1; i < results.length; i++) {
+    const other = results[i].reduce((a, b) => multiply(a, b, 1), IDENTITY);
+    if (!sameDims(first.dims, other.dims) || Math.abs(first.factor / other.factor - 1) > 1e-9) {
+      return undefined;
+    }
+  }
+  return results[0];
+}
+
 function lookupSymbol(raw: string, opts?: UnitOptions): Unit | undefined {
   const cleaned = raw.replace(/[µμ]/g, "u").replace(/^ohms?$/i, "Ω");
   if (opts?.temperature) {
@@ -247,17 +362,10 @@ function lookupSymbol(raw: string, opts?: UnitOptions): Unit | undefined {
     if (temperature) return temperature;
   }
   const symbol = CASE_ALIASES[cleaned] ?? cleaned;
-  if (PLAIN[symbol]) return PLAIN[symbol];
-  if (PREFIXABLE[symbol]) return PREFIXABLE[symbol];
+  const atomic = lookupAtomicSymbol(symbol);
+  if (atomic) return atomic;
   const named = NAMES[symbol.toLowerCase()];
   if (named) return lookupSymbol(named);
-  // Longest prefix first so "da" wins over "d".
-  for (const prefix of Object.keys(PREFIXES).sort((a, b) => b.length - a.length)) {
-    if (symbol.startsWith(prefix)) {
-      const base = PREFIXABLE[symbol.slice(prefix.length)];
-      if (base) return u(base.factor * PREFIXES[prefix], base.dims);
-    }
-  }
   return undefined;
 }
 
@@ -332,6 +440,8 @@ export function parseUnit(input: string, opts?: UnitOptions): Unit | undefined {
       .replace(/\bcelsius\s+degrees?\b/gi, "C°")
       .replace(/(?:°|\bdegrees?|\bdeg)\s*(?:celsius|centigrade|C)\b/gi, "°C");
   const text = source
+    // Hyphenated unit products like "N-m", "N-s", "kg-m/s" (never negative exponents like "s-2").
+    .replace(/(?<=[A-Za-zΩµμ])-(?=[A-Za-zΩµμ])/g, "·")
     .replace(/\bper\b/gi, "/")
     .replace(/\bsquared\b/gi, "^2")
     .replace(/\bcubed\b/gi, "^3")
@@ -367,6 +477,7 @@ export function parseUnit(input: string, opts?: UnitOptions): Unit | undefined {
   const parseFactor = (): Unit | undefined => {
     const tok = tokens[pos];
     let base: Unit | undefined;
+    let compoundParts: Unit[] | undefined;
     if (tok === "(") {
       pos++;
       base = parseGroup();
@@ -374,17 +485,27 @@ export function parseUnit(input: string, opts?: UnitOptions): Unit | undefined {
       pos++;
     } else if (tok && /^[A-Za-zΩµμ°%]+$/.test(tok)) {
       base = lookupSymbol(tok, opts);
-      if (!base) return undefined;
+      if (!base) {
+        compoundParts = lookupCompoundParts(tok);
+        if (!compoundParts) return undefined;
+      }
       pos++;
     } else {
       return undefined;
     }
     const next = tokens[pos];
-    if (next && /^\^?\s*-?\d+$/.test(next)) {
-      pos++;
-      return multiply(IDENTITY, base, Number(next.replace(/[\^\s]/g, "")));
+    const hasExp = Boolean(next && /^\^?\s*-?\d+$/.test(next));
+    const exp = hasExp ? Number(next.replace(/[\^\s]/g, "")) : 1;
+    if (hasExp) pos++;
+    if (compoundParts) {
+      // Exponent on a juxtaposed compound like "kgm^2" applies to the trailing atom ("kg * m^2").
+      let acc = IDENTITY;
+      for (let i = 0; i < compoundParts.length; i++) {
+        acc = multiply(acc, compoundParts[i], i === compoundParts.length - 1 ? exp : 1);
+      }
+      return acc;
     }
-    return base;
+    return hasExp ? multiply(IDENTITY, base!, exp) : base;
   };
 
   const result = parseGroup();
