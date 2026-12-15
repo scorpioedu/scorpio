@@ -45,6 +45,12 @@ export const studentNavSections: NavSection[] = [
           { href: "/student/resources", label: "Resources" },
         ],
       },
+      {
+        href: "/student/canvas",
+        label: "Canvas",
+        icon: NAV_ANIMATED_ICONS.canvas,
+        match: ["/student/studio"],
+      },
     ],
   },
   {

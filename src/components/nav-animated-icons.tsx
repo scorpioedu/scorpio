@@ -8,6 +8,7 @@ import { ClipboardCheckIcon } from "@animateicons/react/lucide/clipboard-check-i
 import { ClipboardListIcon } from "@animateicons/react/lucide/clipboard-list-icon";
 import { HandIcon } from "@animateicons/react/lucide/hand-icon";
 import { HouseIcon } from "@animateicons/react/lucide/house-icon";
+import { LayersIcon } from "@animateicons/react/lucide/layers-icon";
 import { LeafIcon } from "@animateicons/react/lucide/leaf-icon";
 import { RouteIcon } from "@animateicons/react/lucide/route-icon";
 import { UsersIcon } from "@animateicons/react/lucide/users-icon";
@@ -32,6 +33,7 @@ export const NAV_ANIMATED_ICONS = {
   grading: ClipboardCheckIcon,
   classes: UsersIcon,
   study: BookOpenIcon,
+  canvas: LayersIcon,
   raise: HandIcon,
   department: Building2Icon,
   impact: LeafIcon,
