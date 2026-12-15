@@ -628,6 +628,13 @@ export const AnimatedSidebarRail = forwardRef<HTMLButtonElement, AnimatedSidebar
         }}
         className={cn(
           "absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 outline-none md:block",
+          panel.side === "left"
+            ? panel.collapsed
+              ? "cursor-e-resize"
+              : "cursor-w-resize"
+            : panel.collapsed
+              ? "cursor-w-resize"
+              : "cursor-e-resize",
           "after:absolute after:inset-y-0 after:left-1/2 after:w-px after:bg-transparent after:transition-colors hover:after:bg-border",
           "data-[side=right]:right-0 data-[side=right]:translate-x-1/2 data-[side=left]:left-full",
           className,
