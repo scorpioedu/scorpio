@@ -137,6 +137,23 @@ service cloud.firestore {
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','messages','updatedAt']) &&
         validTitle(request.resource.data) && validMessages(request.resource.data);
     }
+    function validCanvas(d) {
+      return d.keys().hasOnly(['studentId','title','payload','createdAt','updatedAt']) &&
+        validTitle(d) &&
+        d.get('payload', '') is string && d.get('payload', '').size() <= 500000 &&
+        d.get('createdAt', request.time) is timestamp &&
+        d.get('updatedAt', request.time) is timestamp;
+    }
+    match /canvases/{id} {
+      allow get, list, delete: if signedIn() && resource.data.studentId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.studentId == request.auth.uid &&
+        !exists(/databases/$(database)/documents/users/$(id)) &&
+        validCanvas(request.resource.data);
+      allow update: if signedIn() && resource.data.studentId == request.auth.uid &&
+        request.resource.data.studentId == resource.data.studentId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','payload','createdAt','updatedAt']) &&
+        validCanvas(request.resource.data);
+    }
     match /organizations/{id} {
       allow read: if member(id);
       // aiBudgetLimit is the owner's own monthly AI spend cap (0 = none). Balances (aiFree*, aiBonus*,
