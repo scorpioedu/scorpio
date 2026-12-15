@@ -67,6 +67,7 @@ export function isNoise(report: Pick<ErrorReportInput, "name" | "message" | "sta
   )
     return true;
   if (/(chrome|moz|safari(-web)?)-extension:\/\//.test(stack)) return true;
+  if (/^(?:Error:\s*)?No Listener:\s*[a-z0-9_.:-]+$/i.test(message)) return true;
   return false;
 }
 

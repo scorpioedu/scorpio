@@ -145,13 +145,38 @@ export function AccountBand({ next, className }: { next: string; className?: str
   );
 }
 
+function normalizeJsonLd(data: unknown): unknown {
+  if (!Array.isArray(data)) return data;
+  const items = data.filter(
+    (item): item is Record<string, unknown> => typeof item === "object" && item !== null,
+  );
+  if (items.length === 0) return null;
+  if (items.length === 1) return items[0];
+  // Safari's built-in JSON-LD reader expects a root object with `@context` and throws
+  // `undefined is not an object (evaluating 'r["@context"].toLowerCase')` on root arrays.
+  const context =
+    items.find((item) => typeof item["@context"] === "string")?.["@context"] ??
+    "https://schema.org";
+  return {
+    "@context": context,
+    "@graph": items.map((item) => {
+      if (item["@context"] !== context) return item;
+      const rest = { ...item };
+      delete rest["@context"];
+      return rest;
+    }),
+  };
+}
+
 /** JSON-LD for search engines. The data is our own, built at build time. */
 export function JsonLd({ data }: { data: unknown }) {
+  const normalized = normalizeJsonLd(data);
+  if (normalized == null) return null;
   return (
     <script
       type="application/ld+json"
       // Escape "<" so no string in the data can close the script tag.
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, "\\u003c") }}
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(normalized).replace(/</g, "\\u003c") }}
     />
   );
 }

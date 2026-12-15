@@ -49,6 +49,8 @@ describe("cleanReport", () => {
     [{ message: "ResizeObserver loop limit exceeded" }],
     [{ message: "Failed to fetch", name: "TypeError" }],
     [{ message: "boom", stack: "at chrome-extension://abc/content.js:1:1" }],
+    [{ message: "Error: No Listener: tabs:outgoing.message.ready" }],
+    [{ message: "No Listener: tabs:outgoing.message.ready" }],
     [{}],
     ["not an object"],
   ])("drops noise and junk: %j", (body) => {

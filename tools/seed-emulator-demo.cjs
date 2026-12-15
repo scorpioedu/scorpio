@@ -79,6 +79,7 @@ async function account(email, password, displayName, profile) {
       code: "DEMO-AP1",
       teacherId: teacher,
       organizationId: "demo-org",
+      studentAi: true,
       createdAt: new Date(),
     },
     { merge: true },
