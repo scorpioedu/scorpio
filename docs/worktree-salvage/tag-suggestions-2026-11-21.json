@@ -1,0 +1,152 @@
+[
+  {
+    "draftId": "o7mF5Y8MxzvmkAkjLpBq",
+    "distractorIndex": 0,
+    "suggestedTag": "angle-not-in-radians"
+  },
+  {
+    "draftId": "sAbThyM6SFHLhf84775L",
+    "distractorIndex": 0,
+    "suggestedTag": "angle-not-in-radians"
+  },
+  {
+    "draftId": "BBqafgSIGSZv8MHZfqvJ",
+    "distractorIndex": 0,
+    "suggestedTag": "angle-not-in-radians"
+  },
+  {
+    "draftId": "riWkGwBAIQnk3elRbS9v",
+    "distractorIndex": 0,
+    "suggestedTag": "angle-not-in-radians"
+  },
+  {
+    "draftId": "OGAnaZ0oFxjH2RHIGDo6",
+    "distractorIndex": 0,
+    "suggestedTag": "angle-not-in-radians"
+  },
+  {
+    "draftId": "aW3AcS0xDCoRZk6MRszl",
+    "distractorIndex": 0,
+    "suggestedTag": "angle-not-in-radians"
+  },
+  {
+    "draftId": "BVYJmXEPnccUZKKvEOj2",
+    "distractorIndex": 1,
+    "suggestedTag": "angle-not-in-radians"
+  },
+  {
+    "draftId": "xiU68D1VfumLOxdE9sjg",
+    "distractorIndex": 0,
+    "suggestedTag": "period-frequency-confusion"
+  },
+  {
+    "draftId": "C1C75I5SCKtC4DsPoRZC",
+    "distractorIndex": 0,
+    "suggestedTag": "capacitor-energy-qv"
+  },
+  {
+    "draftId": "kZM00LUZBRUTiycS0aNb",
+    "distractorIndex": 0,
+    "suggestedTag": "parallel-axis-misused"
+  },
+  {
+    "draftId": "BE3a9OIpVhmH5d4RN05U",
+    "distractorIndex": 0,
+    "suggestedTag": "parallel-axis-misused"
+  },
+  {
+    "draftId": "Cvbv2AjYzKyUyDgQw7ON",
+    "distractorIndex": 0,
+    "suggestedTag": "parallel-axis-misused"
+  },
+  {
+    "draftId": "2NtTHQkNaWI9bdeG0vHT",
+    "distractorIndex": 0,
+    "suggestedTag": "constant-acceleration-assumed"
+  },
+  {
+    "draftId": "siugjist4hdbt73trpEC",
+    "distractorIndex": 0,
+    "suggestedTag": "energy-scaled-linearly"
+  },
+  {
+    "draftId": "9OM4wzql5mxkYprZDZZN",
+    "distractorIndex": 0,
+    "suggestedTag": "energy-scaled-linearly"
+  },
+  {
+    "draftId": "UOHIUaLy1sBDvm49zD58",
+    "distractorIndex": 0,
+    "suggestedTag": "nonuniform-treated-as-uniform"
+  },
+  {
+    "draftId": "V6iTN29EAfv4p8FpTNEf",
+    "distractorIndex": 0,
+    "suggestedTag": "nonuniform-treated-as-uniform"
+  },
+  {
+    "draftId": "k2Lw0tewfONETY2kFNve",
+    "distractorIndex": 0,
+    "suggestedTag": "relative-velocity-confusion"
+  },
+  {
+    "draftId": "BxL702rxTDMoVibWxub8",
+    "distractorIndex": 0,
+    "suggestedTag": "relative-velocity-confusion"
+  },
+  {
+    "draftId": "yqbjtaft4jzyH8TT3coI",
+    "distractorIndex": 0,
+    "suggestedTag": "relative-velocity-confusion"
+  },
+  {
+    "draftId": "t7HxyntXxe2HGABCS2qb",
+    "distractorIndex": 1,
+    "suggestedTag": "relative-velocity-confusion"
+  },
+  {
+    "draftId": "FWh9ZjMtoUELS9n5DGPj",
+    "distractorIndex": 0,
+    "suggestedTag": "relative-velocity-confusion"
+  },
+  {
+    "draftId": "Ib7JhXLQa6ZmYEQAbAW7",
+    "distractorIndex": 0,
+    "suggestedTag": "relative-velocity-confusion"
+  },
+  {
+    "draftId": "xSxOKT1m3ouSQNuSCD49",
+    "distractorIndex": 0,
+    "suggestedTag": "buoyancy-left-out"
+  },
+  {
+    "draftId": "2xkIJKGc3L3WysAe68FI",
+    "distractorIndex": 1,
+    "suggestedTag": "conservative-force-confusion"
+  },
+  {
+    "draftId": "KwQNxn1hVH3cEWoHL0os",
+    "distractorIndex": 1,
+    "suggestedTag": "conservative-force-confusion"
+  },
+  {
+    "draftId": "qaonuOPyGbPRRdR1ZGYU",
+    "distractorIndex": 1,
+    "suggestedTag": "elastic-inelastic-confusion"
+  },
+  {
+    "draftId": "3POoatPGVPktjJQ6UKMV",
+    "distractorIndex": 0,
+    "suggestedTag": "elastic-inelastic-confusion"
+  },
+  {
+    "draftId": "CRXIKIfYAlkCg4xqtJ5C",
+    "distractorIndex": 1,
+    "suggestedTag": "potential-energy-of-one-object"
+  },
+  {
+    "draftId": "4foDoCczzxhYoiZgAjXT",
+    "distractorIndex": 0,
+    "suggestedTag": "charge-shared-equally"
+  }
+]
