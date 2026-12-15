@@ -2,13 +2,10 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Calculator } from "@afixt/a11y-calc";
-import "@afixt/a11y-calc/style.css";
 import { Calculator as CalcIcon } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ChartLineIcon as AnimatedChartLine } from "@animateicons/react/lucide/chart-line-icon";
 import { ExternalLinkIcon as AnimatedExternalLink } from "@animateicons/react/lucide/external-link-icon";
-import { LayersIcon as AnimatedLayers } from "@animateicons/react/lucide/layers-icon";
 import { Maximize2Icon as AnimatedMaximize2 } from "@animateicons/react/lucide/maximize-2-icon";
 import { Minimize2Icon as AnimatedMinimize2 } from "@animateicons/react/lucide/minimize-2-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
@@ -182,7 +179,13 @@ export const PHYSICS_CONSTANTS: PhysicsConstant[] = [
   },
 ];
 
-export type CalculatorMode = "desmos-sci" | "desmos-graph" | "react-calc" | "constants";
+export type CalculatorMode = "desmos-sci" | "desmos-graph" | "constants";
+
+const MODE_LABELS: Record<CalculatorMode, string> = {
+  "desmos-sci": "Scientific",
+  "desmos-graph": "Graphing",
+  constants: "Constants",
+};
 
 export interface ScientificCalculatorProps {
   isOpen: boolean;
@@ -233,49 +236,51 @@ export function ScientificCalculator({
         exit={{ opacity: 0, scale: 0.95, y: 15 }}
         transition={{ duration: 0.2, ease: "easeOut" }}
         className={cn(
-          "fixed z-[120] bottom-4 right-4 rounded-2xl shadow-2xl border border-border/80 bg-background/95 backdrop-blur-xl flex flex-col overflow-hidden text-foreground select-none transition-all duration-200",
+          "fixed z-[120] bottom-4 right-4 rounded-2xl shadow-2xl border border-border/80 bg-background/95 backdrop-blur-xl flex flex-col overflow-hidden text-foreground select-none transition-[width,height] duration-200",
           isMinimized
             ? "w-auto h-auto"
             : isExpanded
               ? "w-[94vw] max-w-5xl h-[86vh]"
               : mode === "desmos-graph"
                 ? "w-[92vw] sm:w-[620px] h-[580px]"
-                : "w-[92vw] sm:w-[480px] h-[560px]",
+                : "w-[92vw] sm:w-[460px] h-[540px]",
           className,
         )}
       >
         {/* ── Header Bar ─────────────────────────────────────────────────────── */}
         <div className="flex items-center justify-between px-3 py-2 bg-muted/40 border-b border-border/60 shrink-0 gap-2">
           {/* Brand & Mode Switcher */}
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5">
+          <div className="flex items-center gap-2 min-w-0 py-0.5">
             <div className="h-7 w-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0">
               <CalcIcon className="h-4 w-4" />
             </div>
 
             {/* Mode Pills */}
-            <div className="flex items-center bg-muted/60 p-0.5 rounded-full border border-border/60 text-[11px] font-semibold shrink-0">
+            <div className="flex items-center bg-muted/60 p-0.5 rounded-full border border-border/60 text-xs font-medium shrink-0">
               <button
+                type="button"
                 onClick={() => {
                   setMode("desmos-sci");
                   setIsMinimized(false);
                 }}
                 className={cn(
-                  "px-2.5 py-1 rounded-full transition-all cursor-pointer flex items-center gap-1",
+                  "px-2.5 py-1 rounded-full transition-colors cursor-pointer flex items-center gap-1",
                   mode === "desmos-sci"
                     ? "bg-background text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <span>Desmos Sci</span>
+                <span>Scientific</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => {
                   setMode("desmos-graph");
                   setIsMinimized(false);
                 }}
                 className={cn(
-                  "px-2.5 py-1 rounded-full transition-all cursor-pointer flex items-center gap-1",
+                  "px-2.5 py-1 rounded-full transition-colors cursor-pointer flex items-center gap-1",
                   mode === "desmos-graph"
                     ? "bg-background text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground",
@@ -286,28 +291,13 @@ export function ScientificCalculator({
               </button>
 
               <button
-                onClick={() => {
-                  setMode("react-calc");
-                  setIsMinimized(false);
-                }}
-                className={cn(
-                  "px-2.5 py-1 rounded-full transition-all cursor-pointer flex items-center gap-1",
-                  mode === "react-calc"
-                    ? "bg-background text-foreground shadow-xs"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                <ClickIcon icon={AnimatedLayers} className="h-3 w-3" />
-                <span>React Calc</span>
-              </button>
-
-              <button
+                type="button"
                 onClick={() => {
                   setMode("constants");
                   setIsMinimized(false);
                 }}
                 className={cn(
-                  "px-2.5 py-1 rounded-full transition-all cursor-pointer flex items-center gap-1",
+                  "px-2.5 py-1 rounded-full transition-colors cursor-pointer flex items-center gap-1",
                   mode === "constants"
                     ? "bg-background text-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground",
@@ -369,30 +359,18 @@ export function ScientificCalculator({
         {isMinimized ? (
           <button
             type="button"
-            className="w-full text-left p-2.5 px-4 flex items-center justify-between gap-4 bg-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-4 bg-card cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             onClick={() => setIsMinimized(false)}
           >
-            <span className="flex items-center gap-2 text-xs font-semibold">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>
-                Calculator Active (
-                {mode === "desmos-sci"
-                  ? "Desmos Scientific"
-                  : mode === "desmos-graph"
-                    ? "Desmos Graphing"
-                    : mode === "react-calc"
-                      ? "React Calc"
-                      : "Constants"}
-                )
-              </span>
+            <span className="flex items-center gap-2 text-xs font-medium">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <span>Calculator · {MODE_LABELS[mode]}</span>
             </span>
-            <span className="text-[11px] text-primary hover:underline font-medium">
-              Click to open →
-            </span>
+            <span className="text-[11px] text-primary font-medium">Open</span>
           </button>
         ) : (
           <div className="flex-1 min-h-0 relative flex flex-col bg-background">
-            {/* ── Mode 1: Desmos Official Scientific Calculator ─────────────────── */}
+            {/* ── Mode 1: Desmos Scientific Calculator ──────────────────────────── */}
             {mode === "desmos-sci" && (
               <div className="w-full h-full flex flex-col relative bg-background">
                 <iframe
@@ -401,28 +379,22 @@ export function ScientificCalculator({
                   className="w-full flex-1 border-0"
                   allow="clipboard-write; clipboard-read"
                 />
-                <div className="px-3 py-1.5 bg-muted/40 border-t border-border/50 text-[10px] text-muted-foreground flex items-center justify-between shrink-0">
-                  <span className="flex items-center gap-1 font-medium">
-                    <span>Desmos Scientific Engine</span>
-                    <span>·</span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                      Standardized Testing Compliant
-                    </span>
-                  </span>
+                <div className="px-3 py-1.5 bg-muted/30 border-t border-border/50 text-[11px] text-muted-foreground flex items-center justify-between shrink-0">
+                  <span>Desmos Scientific</span>
                   <a
                     href="https://www.desmos.com/scientific"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-foreground flex items-center gap-0.5 text-muted-foreground transition-colors"
+                    className="hover:text-foreground flex items-center gap-1 transition-colors"
                   >
-                    Open standalone{" "}
-                    <ClickIcon icon={AnimatedExternalLink} className="h-2.5 w-2.5 ml-0.5" />
+                    Open in new tab
+                    <ClickIcon icon={AnimatedExternalLink} className="h-3 w-3" />
                   </a>
                 </div>
               </div>
             )}
 
-            {/* ── Mode 2: Desmos Official Graphing Calculator ───────────────────── */}
+            {/* ── Mode 2: Desmos Graphing Calculator ────────────────────────────── */}
             {mode === "desmos-graph" && (
               <div className="w-full h-full flex flex-col relative bg-background">
                 <iframe
@@ -431,88 +403,44 @@ export function ScientificCalculator({
                   className="w-full flex-1 border-0"
                   allow="clipboard-write; clipboard-read"
                 />
-                <div className="px-3 py-1.5 bg-muted/40 border-t border-border/50 text-[10px] text-muted-foreground flex items-center justify-between shrink-0">
-                  <span className="font-medium">
-                    Desmos Graphing Engine · Plot equations, find intercepts & extrema
-                  </span>
+                <div className="px-3 py-1.5 bg-muted/30 border-t border-border/50 text-[11px] text-muted-foreground flex items-center justify-between shrink-0">
+                  <span>Desmos Graphing</span>
                   <a
                     href="https://www.desmos.com/calculator"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-foreground flex items-center gap-0.5 text-muted-foreground transition-colors"
+                    className="hover:text-foreground flex items-center gap-1 transition-colors"
                   >
-                    Open standalone{" "}
-                    <ClickIcon icon={AnimatedExternalLink} className="h-2.5 w-2.5 ml-0.5" />
+                    Open in new tab
+                    <ClickIcon icon={AnimatedExternalLink} className="h-3 w-3" />
                   </a>
                 </div>
               </div>
             )}
 
-            {/* ── Mode 3: React Scientific Calculator Package (@afixt/a11y-calc) ── */}
-            {mode === "react-calc" && (
-              <div className="w-full h-full flex flex-col justify-between overflow-y-auto p-4 bg-card/40">
-                <div className="w-full flex justify-center items-center flex-1">
-                  <div className="w-full max-w-[460px] rounded-2xl overflow-hidden shadow-lg border border-border/60">
-                    <Calculator
-                      initialMode="scientific"
-                      theme={{
-                        "calc-bg": "hsl(var(--card))",
-                        "calc-radius": "16px",
-                        "calc-width-scientific": "100%",
-                        "calc-width": "100%",
-                        "btn-size": "44px",
-                        "btn-font-size": "1rem",
-                        "display-bg": "hsl(var(--muted) / 0.3)",
-                        "display-text": "hsl(var(--foreground))",
-                        "display-font-size": "2.2rem",
-                        "btn-number-bg": "hsl(var(--muted) / 0.5)",
-                        "btn-number-text": "hsl(var(--foreground))",
-                        "btn-operator-bg": "hsl(var(--primary))",
-                        "btn-operator-text": "hsl(var(--primary-foreground))",
-                        "btn-scientific-bg": "hsl(var(--secondary) / 0.6)",
-                        "btn-scientific-text": "hsl(var(--foreground))",
-                        "btn-function-bg": "hsl(var(--muted) / 0.8)",
-                        "btn-function-text": "hsl(var(--foreground))",
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className="text-center pt-2 text-[11px] text-muted-foreground shrink-0">
-                  <span>
-                    Accessible React package (
-                    <code className="text-[10px] bg-muted px-1 py-0.5 rounded">
-                      @afixt/a11y-calc
-                    </code>
-                    ) · Supports keyboard input &amp; macOS layout
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* ── Mode 4: Physics Constants Reference ───────────────────────────── */}
+            {/* ── Mode 3: Physics Constants Reference ───────────────────────────── */}
             {mode === "constants" && (
               <div className="w-full h-full flex flex-col p-4 overflow-hidden bg-card/20">
-                <div className="flex items-center justify-between pb-3 shrink-0">
+                <div className="space-y-2.5 pb-3 shrink-0">
                   <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
-                      Fundamental Physics Constants
+                    <h4 className="text-xs font-semibold text-foreground">
+                      Physics &amp; Math Constants
                     </h4>
                     <p className="text-[11px] text-muted-foreground">
-                      Click any constant to copy its exact numeric value to paste into your
-                      calculator.
+                      Copy any constant value to paste into the calculator.
                     </p>
                   </div>
 
                   {/* Category Filter Pills */}
-                  <div className="flex items-center gap-1 text-[10px]">
+                  <div className="flex flex-wrap items-center gap-1 text-[11px]">
                     {["All", "Mechanics", "Electromagnetism", "Quantum & Thermal", "Math"].map(
                       (cat) => (
                         <button
                           key={cat}
+                          type="button"
                           onClick={() => setSelectedCategory(cat)}
                           className={cn(
-                            "px-2 py-0.5 rounded-full border transition-all cursor-pointer font-medium",
+                            "px-2.5 py-0.5 rounded-full border transition-colors cursor-pointer font-medium",
                             selectedCategory === cat
                               ? "bg-primary text-primary-foreground border-primary"
                               : "border-border bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground",

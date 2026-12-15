@@ -91,6 +91,88 @@ async function account(email, password, displayName, profile) {
     courseId: "demo-course",
   });
 
+  // An active course assignment with Raise hints enabled, for trying assignment-view.
+  await db
+    .collection("assignments")
+    .doc("demo-kinematics-raise")
+    .set(
+      {
+        teacherId: teacher,
+        organizationId: "demo-org",
+        courseId: "demo-course",
+        curriculumId: "ap-physics-1",
+        title: "Kinematics & Free Fall Practice",
+        description:
+          "Use motion graphs and kinematic equations to analyze constant-acceleration motion. Raise hints are enabled if you get stuck.",
+        dueDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+        gradingType: "ai",
+        allowAIHelp: true,
+        allowCalculator: true,
+        answerKeySeparated: true,
+        enableTabDetection: false,
+        lockdownMode: false,
+        type: "standard",
+        createdAt: new Date(),
+        questions: [
+          {
+            id: "q1",
+            type: "multiple-choice",
+            text: "An object is dropped from rest near Earth's surface (neglect air resistance). Which graph best represents its velocity as a function of time?",
+            options: [
+              "A horizontal line above the time axis",
+              "A straight line starting at the origin with constant positive slope",
+              "A parabola opening upward",
+              "A curve that flattens out as time increases",
+            ],
+            points: 10,
+            apTopic: "1.3",
+          },
+          {
+            id: "q2",
+            type: "numerical",
+            text: "A cart starts from rest and accelerates uniformly at $2.5\\,\\text{m/s}^2$ for $4.0\\,\\text{s}$. How far does it travel during this interval, in meters?",
+            points: 10,
+            apTopic: "1.4",
+          },
+          {
+            id: "q3",
+            type: "short-answer",
+            text: "A ball is thrown straight upward and returns to the thrower's hand. Explain what happens to its velocity and acceleration at the highest point of its path.",
+            points: 10,
+            apTopic: "1.4",
+          },
+        ],
+      },
+      { merge: true },
+    );
+
+  await db
+    .collection("assignmentSolutions")
+    .doc("demo-kinematics-raise")
+    .set(
+      {
+        assignmentId: "demo-kinematics-raise",
+        teacherId: teacher,
+        organizationId: "demo-org",
+        solutions: {
+          q1: {
+            answer: "A straight line starting at the origin with constant positive slope",
+            explanation: "Constant gravitational acceleration produces a linear v-t graph.",
+          },
+          q2: {
+            answer: "20",
+            explanation: "Using x = (1/2) a t^2 = 0.5 * 2.5 * 4^2 = 20 m.",
+          },
+          q3: {
+            answer:
+              "Velocity is instantaneously zero, while acceleration remains 9.8 m/s^2 downward.",
+            explanation: "Gravity acts continuously even at the turning point.",
+          },
+        },
+      },
+      { merge: true },
+    );
+
   // A library waypoint in the legacy seeded shape (answers inline, no question ids), for the migration.
   await db
     .collection("assignments")
