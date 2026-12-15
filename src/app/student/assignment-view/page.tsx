@@ -25,7 +25,9 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
+import type { ImperativePanelHandle } from "react-resizable-panels";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   CheckCircle,
@@ -652,8 +654,21 @@ function AssignmentDetailContent() {
 
   // AI Helper Logic
   const [aiHelperOpen, setAiHelperOpen] = useState(false);
+  const [isDraggingRaise, setIsDraggingRaise] = useState(false);
+  const raisePanelRef = useRef<ImperativePanelHandle>(null);
   const closeAiHelper = useCallback(() => setAiHelperOpen(false), []);
   const mobileDrawerRef = useModalA11y<HTMLDivElement>(isMobile && aiHelperOpen, closeAiHelper);
+
+  useEffect(() => {
+    if (isMobile || !aiOn) return;
+    const panel = raisePanelRef.current;
+    if (!panel) return;
+    if (aiHelperOpen) {
+      if (panel.isCollapsed()) panel.expand(32);
+    } else {
+      if (!panel.isCollapsed()) panel.collapse();
+    }
+  }, [aiHelperOpen, isMobile, aiOn]);
   const [aiMessages, setAiMessages] = useState<ChatMessage[]>([]);
   const [aiInput, setAiInput] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
@@ -1291,7 +1306,12 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
           id="main-content"
           order={1}
           defaultSize={aiHelperOpen && !isMobile ? 68 : 100}
-          className="h-full flex flex-col min-w-0"
+          minSize={50}
+          className={cn(
+            "h-full flex flex-col min-w-0",
+            !isDraggingRaise &&
+              "transition-[flex-grow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          )}
         >
           <div className="relative flex-1 overflow-y-auto scroll-smooth">
             <div className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
@@ -1459,11 +1479,21 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
                   const isChoice =
                     (question.type === "multiple-choice" && !!question.options?.length) ||
                     question.type === "true-false";
+                  const isFocusedForRaise =
+                    aiOn &&
+                    assignment?.allowAIHelp &&
+                    !submitted &&
+                    aiHelperOpen &&
+                    focusedQuestionIndex === index;
                   return (
                     <li
                       key={question.id}
                       id={`question-${question.id}`}
-                      className="scroll-mt-20 rounded-2xl border border-border bg-card"
+                      className={`scroll-mt-20 rounded-2xl border bg-card transition-colors ${
+                        isFocusedForRaise
+                          ? "border-primary/40 ring-1 ring-primary/20"
+                          : "border-border"
+                      }`}
                       onFocusCapture={() => setFocusedQuestionIndex(index)}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
@@ -1727,17 +1757,43 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
           </div>
         </ResizablePanel>
 
-        {!isMobile && aiOn && aiHelperOpen && (
+        {!isMobile && aiOn && (
           <>
-            <ResizableHandle withHandle />
+            <ResizableHandle
+              withHandle={aiHelperOpen}
+              onDragging={setIsDraggingRaise}
+              className={cn(
+                "transition-[width,opacity,background-color] duration-300 hover:bg-primary/30",
+                !aiHelperOpen && "pointer-events-none w-0 opacity-0",
+              )}
+            />
             <ResizablePanel
+              ref={raisePanelRef}
               id="ai-tutor-panel"
               order={2}
-              defaultSize={32}
+              collapsible
+              collapsedSize={0}
+              defaultSize={aiHelperOpen ? 32 : 0}
               minSize={22}
-              className="flex h-full flex-col overflow-hidden"
+              maxSize={45}
+              onCollapse={() => setAiHelperOpen(false)}
+              onExpand={() => setAiHelperOpen(true)}
+              className={cn(
+                "flex h-full flex-col overflow-hidden",
+                !isDraggingRaise &&
+                  "transition-[flex-grow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              )}
             >
-              {raisePanel}
+              <div
+                aria-hidden={!aiHelperOpen}
+                inert={!aiHelperOpen || undefined}
+                className={cn(
+                  "flex h-full min-h-0 flex-1 flex-col transition-opacity duration-200",
+                  aiHelperOpen ? "opacity-100" : "pointer-events-none opacity-0",
+                )}
+              >
+                {raisePanel}
+              </div>
             </ResizablePanel>
           </>
         )}

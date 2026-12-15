@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { diagramsOn } from "@/lib/ai/tutor";
 import { TryAiClient } from "./try-ai-client";
 
 export const metadata: Metadata = {
@@ -11,5 +12,5 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function AIPage() {
-  return <TryAiClient diagrams={process.env.RAISE_DIAGRAMS === "on"} />;
+  return <TryAiClient diagrams={diagramsOn()} />;
 }
