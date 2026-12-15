@@ -2,13 +2,13 @@
 
 import type { ForwardRefExoticComponent, RefAttributes } from "react";
 import type { IconHandle } from "@animateicons/react";
+import { BlendIcon } from "@animateicons/react/lucide/blend-icon";
 import { BookOpenIcon } from "@animateicons/react/lucide/book-open-icon";
 import { Building2Icon } from "@animateicons/react/lucide/building-2-icon";
 import { ClipboardCheckIcon } from "@animateicons/react/lucide/clipboard-check-icon";
 import { ClipboardListIcon } from "@animateicons/react/lucide/clipboard-list-icon";
 import { HandIcon } from "@animateicons/react/lucide/hand-icon";
 import { HouseIcon } from "@animateicons/react/lucide/house-icon";
-import { LayersIcon } from "@animateicons/react/lucide/layers-icon";
 import { LeafIcon } from "@animateicons/react/lucide/leaf-icon";
 import { RouteIcon } from "@animateicons/react/lucide/route-icon";
 import { UsersIcon } from "@animateicons/react/lucide/users-icon";
@@ -33,7 +33,7 @@ export const NAV_ANIMATED_ICONS = {
   grading: ClipboardCheckIcon,
   classes: UsersIcon,
   study: BookOpenIcon,
-  canvas: LayersIcon,
+  blend: BlendIcon,
   raise: HandIcon,
   department: Building2Icon,
   impact: LeafIcon,

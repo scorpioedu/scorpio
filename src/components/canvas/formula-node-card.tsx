@@ -1,7 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { Calculator, Check, ChevronsUpDown, GripHorizontal, Link2Off, Search } from "lucide-react";
+import {
+  AlertTriangle,
+  Calculator,
+  Check,
+  ChevronsUpDown,
+  CopyPlus,
+  GripHorizontal,
+  Link2Off,
+  Search,
+} from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { SparklesIcon as AnimatedSparkles } from "@animateicons/react/lucide/sparkles-icon";
 import { Trash2Icon as AnimatedTrash2 } from "@animateicons/react/lucide/trash-2-icon";
@@ -23,6 +32,7 @@ import {
   PHYSICS_CONSTANTS,
   extractExpressionVariables,
   formatCanvasNumber,
+  hasUnitMismatch,
 } from "@/lib/canvas/formulas";
 import type { EvaluatedNodeResult, FormulaCanvasNode, FormulaNodeData } from "@/lib/canvas/types";
 import { cn } from "@/lib/utils";
@@ -31,14 +41,23 @@ interface FormulaNodeCardProps {
   node: FormulaCanvasNode;
   evaluation: EvaluatedNodeResult | undefined;
   selected: boolean;
+  screenshotMode?: boolean;
   connectingFrom: { nodeId: string; port: string } | null;
+  canAcceptConnection?: boolean;
+  snappedInputPort?: string | null;
   onSelect: () => void;
   onDragStart: (e: React.PointerEvent) => void;
   onUpdateData: (patch: Partial<FormulaNodeData>, title?: string) => void;
+  onDuplicate?: () => void;
   onDelete: () => void;
   onStartConnect: (port: string) => void;
   onCompleteConnect: (port: string) => void;
   onDisconnectInput: (port: string) => void;
+  onPortPointerDown?: (
+    kind: "in" | "out",
+    port: string,
+    e: React.PointerEvent<HTMLButtonElement>,
+  ) => void;
   registerPortRef: (kind: "in" | "out", port: string, el: HTMLButtonElement | null) => void;
 }
 
@@ -46,14 +65,19 @@ export function FormulaNodeCard({
   node,
   evaluation,
   selected,
+  screenshotMode = false,
   connectingFrom,
+  canAcceptConnection = true,
+  snappedInputPort = null,
   onSelect,
   onDragStart,
   onUpdateData,
+  onDuplicate,
   onDelete,
   onStartConnect,
   onCompleteConnect,
   onDisconnectInput,
+  onPortPointerDown,
   registerPortRef,
 }: FormulaNodeCardProps) {
   const [pickerOpen, setPickerOpen] = React.useState(false);
@@ -96,7 +120,9 @@ export function FormulaNodeCard({
     ? node.data.customOutputName.trim() || "out"
     : (formula?.outputKey ?? "out");
   const outputVal = evaluation?.outputs[outputKey];
-  const isTargetable = Boolean(connectingFrom && connectingFrom.nodeId !== node.id);
+  const isTargetable = Boolean(
+    connectingFrom && connectingFrom.nodeId !== node.id && canAcceptConnection,
+  );
   const isActiveSource = connectingFrom?.nodeId === node.id && connectingFrom?.port === outputKey;
 
   const handleFormulaChange = (nextId: string) => {
@@ -145,58 +171,73 @@ export function FormulaNodeCard({
           <Calculator className="size-3.5 shrink-0 text-primary" />
           <span className="truncate text-xs font-semibold">{node.title}</span>
         </div>
-        <div
-          className="flex shrink-0 items-center gap-0.5"
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+        {!screenshotMode && (
+          <div
+            className="flex shrink-0 items-center gap-0.5"
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7 cursor-pointer"
+                  aria-label="Insert physics constant"
+                  title="Insert physics constant"
+                >
+                  <ClickIcon icon={AnimatedSparkles} className="size-3.5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="max-h-64 overflow-y-auto">
+                {PHYSICS_CONSTANTS.slice(0, 12).map((c) => (
+                  <DropdownMenuItem
+                    key={`${c.symbol}-${c.name}`}
+                    onSelect={() => {
+                      if (isCustom) {
+                        onUpdateData({
+                          customExpression: `${node.data.customExpression} * ${c.value}`.trim(),
+                        });
+                      } else if (inputSpecs[0]) {
+                        handleInputChange(inputSpecs[0].key, Number(c.value));
+                      }
+                    }}
+                    className="flex cursor-pointer items-center justify-between gap-4 text-xs"
+                  >
+                    <span>
+                      <strong className="font-mono">{c.symbol}</strong> {c.name}
+                    </span>
+                    <span className="font-mono text-muted-foreground">{c.displayValue}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {onDuplicate && (
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 className="size-7 cursor-pointer"
-                aria-label="Insert physics constant"
-                title="Insert physics constant"
+                aria-label={`Duplicate ${node.title}`}
+                title="Duplicate tile (⌘D)"
+                onClick={onDuplicate}
               >
-                <ClickIcon icon={AnimatedSparkles} className="size-3.5" />
+                <CopyPlus className="size-3.5" />
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="max-h-64 overflow-y-auto">
-              {PHYSICS_CONSTANTS.slice(0, 12).map((c) => (
-                <DropdownMenuItem
-                  key={`${c.symbol}-${c.name}`}
-                  onSelect={() => {
-                    if (isCustom) {
-                      onUpdateData({
-                        customExpression: `${node.data.customExpression} * ${c.value}`.trim(),
-                      });
-                    } else if (inputSpecs[0]) {
-                      handleInputChange(inputSpecs[0].key, Number(c.value));
-                    }
-                  }}
-                  className="flex cursor-pointer items-center justify-between gap-4 text-xs"
-                >
-                  <span>
-                    <strong className="font-mono">{c.symbol}</strong> {c.name}
-                  </span>
-                  <span className="font-mono text-muted-foreground">{c.displayValue}</span>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-7 cursor-pointer text-muted-foreground hover:text-destructive"
-            aria-label={`Delete ${node.title}`}
-            title="Delete node"
-            onClick={onDelete}
-          >
-            <ClickIcon icon={AnimatedTrash2} className="size-3.5" />
-          </Button>
-        </div>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-7 cursor-pointer text-muted-foreground hover:text-destructive"
+              aria-label={`Delete ${node.title}`}
+              title="Delete node"
+              onClick={onDelete}
+            >
+              <ClickIcon icon={AnimatedTrash2} className="size-3.5" />
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Body */}
@@ -327,6 +368,8 @@ export function FormulaNodeCard({
           {inputSpecs.map((inp) => {
             const wired = wiredInputs[inp.key];
             const val = resolvedInputs[inp.key] ?? inp.defaultValue;
+            const isOpenTarget = isTargetable && !wired;
+            const isSnapped = isOpenTarget && snappedInputPort === inp.key;
             return (
               <div
                 key={inp.key}
@@ -335,23 +378,43 @@ export function FormulaNodeCard({
                 <button
                   ref={(el) => registerPortRef("in", inp.key, el)}
                   type="button"
+                  data-port-kind="in"
+                  data-port-node={node.id}
+                  data-port-key={inp.key}
                   aria-label={
                     wired
                       ? `Input ${inp.key} wired from ${wired.fromPort}`
                       : `Connect input ${inp.key}`
                   }
-                  title={wired ? `Wired from ${wired.fromPort}` : `Connect input ${inp.key}`}
+                  title={
+                    wired
+                      ? `Wired from ${wired.fromPort}`
+                      : isOpenTarget
+                        ? `Connect to ${inp.key}`
+                        : connectingFrom
+                          ? `Cannot connect here (${connectingFrom.nodeId === node.id ? "same tile" : "would create a loop"})`
+                          : `${inp.key} input — click a circle output first to connect`
+                  }
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    onPortPointerDown?.("in", inp.key, e);
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (isTargetable) onCompleteConnect(inp.key);
+                    onCompleteConnect(inp.key);
                   }}
                   className={cn(
-                    "absolute -left-[19px] flex size-3.5 cursor-pointer items-center justify-center rounded-[4px] border-2 bg-background transition-transform",
-                    wired
-                      ? "border-primary bg-primary"
-                      : isTargetable
-                        ? "scale-125 border-primary ring-2 ring-primary/30"
-                        : "border-muted-foreground/50 hover:border-primary",
+                    "absolute -left-[19px] flex size-3.5 cursor-pointer items-center justify-center rounded-[4px] border-2 bg-background transition-all after:absolute after:-inset-1.5 after:content-['']",
+                    screenshotMode && "pointer-events-none opacity-0",
+                    isSnapped
+                      ? "scale-150 border-primary bg-primary ring-4 ring-primary/60 shadow-[0_0_14px_color-mix(in_oklab,var(--primary)_70%,transparent)]"
+                      : isOpenTarget
+                        ? "scale-135 border-primary bg-primary/25 ring-4 ring-primary/45 shadow-[0_0_10px_color-mix(in_oklab,var(--primary)_55%,transparent)]"
+                        : wired
+                          ? "border-primary bg-primary"
+                          : connectingFrom
+                            ? "border-muted-foreground/30 opacity-40"
+                            : "border-muted-foreground/50 hover:border-primary",
                   )}
                 />
                 <span className="truncate text-muted-foreground">
@@ -359,23 +422,41 @@ export function FormulaNodeCard({
                   {inp.label !== inp.key ? `(${inp.label})` : ""}
                 </span>
                 {wired ? (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-medium text-primary">
-                    {formatCanvasNumber(wired.value)}
-                    {inp.unit ? ` ${inp.unit}` : ""}
-                    <button
-                      type="button"
-                      aria-label={`Disconnect wire from ${inp.key}`}
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onDisconnectInput(inp.key);
-                      }}
-                      title="Unlink wire"
-                      className="cursor-pointer hover:text-destructive"
-                    >
-                      <Link2Off className="size-3" />
-                    </button>
-                  </span>
+                  (() => {
+                    const mismatch = hasUnitMismatch(wired.fromUnit, inp.unit);
+                    return (
+                      <span
+                        title={
+                          mismatch
+                            ? `Unit mismatch: ${wired.fromUnit} wired into ${inp.unit}`
+                            : undefined
+                        }
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium",
+                          mismatch
+                            ? "border border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            : "bg-primary/10 text-primary",
+                        )}
+                      >
+                        {mismatch && <AlertTriangle className="size-3 shrink-0" />}
+                        {formatCanvasNumber(wired.value)}
+                        {inp.unit ? ` ${inp.unit}` : ""}
+                        <button
+                          type="button"
+                          aria-label={`Disconnect wire from ${inp.key}`}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDisconnectInput(inp.key);
+                          }}
+                          title="Unlink wire"
+                          className="cursor-pointer hover:text-destructive"
+                        >
+                          <Link2Off className="size-3" />
+                        </button>
+                      </span>
+                    );
+                  })()
                 ) : (
                   <div className="flex items-center gap-1">
                     <Input
@@ -415,14 +496,22 @@ export function FormulaNodeCard({
             <button
               ref={(el) => registerPortRef("out", outputKey, el)}
               type="button"
+              data-port-kind="out"
+              data-port-node={node.id}
+              data-port-key={outputKey}
               aria-label={`Wire output ${outputKey}`}
-              title={`Wire output ${outputKey}`}
+              title={`Click or drag from ${outputKey} to a square input`}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                onPortPointerDown?.("out", outputKey, e);
+              }}
               onClick={(e) => {
                 e.stopPropagation();
                 onStartConnect(outputKey);
               }}
               className={cn(
-                "absolute -right-[19px] flex size-3.5 cursor-pointer items-center justify-center rounded-full border-2 bg-background transition-transform",
+                "absolute -right-[19px] flex size-3.5 cursor-pointer items-center justify-center rounded-full border-2 bg-background transition-transform after:absolute after:-inset-1.5 after:content-['']",
+                screenshotMode && "pointer-events-none opacity-0",
                 isActiveSource
                   ? "scale-125 border-primary bg-primary ring-2 ring-primary/30"
                   : "border-primary hover:scale-125 hover:bg-primary",

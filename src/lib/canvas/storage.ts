@@ -1,5 +1,4 @@
-// Per-student persistence for Student Canvas (Firestore `canvases` collection + localStorage fallback)
-// plus Notebook handoff helpers to send ```dg diagram blocks into /student/notebook.
+// Per-student persistence for Student Blend (Firestore `canvases` collection + localStorage fallback).
 
 import {
   collection,
@@ -9,12 +8,10 @@ import {
   query,
   serverTimestamp,
   setDoc,
-  updateDoc,
   where,
   type Timestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { defaultNotebookId } from "@/lib/notebook-ids";
 import { defaultDiagramParams } from "./diagrams";
 import type { CanvasPayload, SavedCanvas } from "./types";
 
@@ -23,7 +20,7 @@ export const MAX_STUDENT_BOARDS = 5;
 
 export class BoardLimitError extends Error {
   constructor() {
-    super(`You can save up to ${MAX_STUDENT_BOARDS} boards. Delete a board to create a new one.`);
+    super(`You can save up to ${MAX_STUDENT_BOARDS} blends. Delete a blend to create a new one.`);
     this.name = "BoardLimitError";
   }
 }
@@ -513,71 +510,4 @@ export async function deleteStudentCanvas(uid: string | undefined, id: string): 
   } catch {
     // Already removed locally
   }
-}
-
-// ─── Notebook Integration (Send ```dg block to /student/notebook) ────────────
-
-export interface StudentNotebookSummary {
-  id: string;
-  title: string;
-  content: string;
-}
-
-export async function listStudentNotebooks(uid: string): Promise<StudentNotebookSummary[]> {
-  const q = query(collection(db, "notebooks"), where("studentId", "==", uid));
-  const snap = await getDocs(q);
-  return snap.docs
-    .map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        title: typeof data.title === "string" ? data.title : "Untitled Notebook",
-        content: typeof data.content === "string" ? data.content : "",
-        updatedMs: timestampToMs(data.updatedAt),
-      };
-    })
-    .sort((a, b) => b.updatedMs - a.updatedMs)
-    .map(({ id, title, content }) => ({ id, title, content }));
-}
-
-export async function sendDiagramToNotebook(params: {
-  uid: string;
-  notebookId?: string;
-  heading: string;
-  dgSource: string;
-  extraNotes?: string;
-}): Promise<{ notebookId: string; notebookTitle: string }> {
-  const { uid, heading, dgSource, extraNotes } = params;
-  const block = [
-    `\n\n## ${heading.trim() || "Canvas Diagram"}`,
-    "```dg",
-    dgSource.trim(),
-    "```",
-    extraNotes?.trim() ? `\n${extraNotes.trim()}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const notebooks = await listStudentNotebooks(uid);
-  const target = params.notebookId
-    ? notebooks.find((n) => n.id === params.notebookId)
-    : notebooks[0];
-
-  if (target) {
-    await updateDoc(doc(db, "notebooks", target.id), {
-      content: `${target.content}${block}`.trimStart(),
-      updatedAt: serverTimestamp(),
-    });
-    return { notebookId: target.id, notebookTitle: target.title };
-  }
-
-  const newId = defaultNotebookId(uid);
-  await setDoc(doc(db, "notebooks", newId), {
-    studentId: uid,
-    title: "My Research Notebook",
-    content: `# My Research Notebook${block}`,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-  return { notebookId: newId, notebookTitle: "My Research Notebook" };
 }

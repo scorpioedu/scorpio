@@ -1,5 +1,5 @@
-import { CanvasWorkspace } from "@/components/canvas/canvas-workspace";
+import { redirect } from "next/navigation";
 
-export default function StudentCanvasPage() {
-  return <CanvasWorkspace />;
+export default function StudentCanvasRedirectPage() {
+  redirect("/student/blend");
 }

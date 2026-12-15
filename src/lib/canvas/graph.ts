@@ -47,6 +47,12 @@ export function evaluateCanvasGraph(
     if (!order.includes(n.id)) order.push(n.id);
   }
 
+  // Any node still with inDegree > 0 after Kahn's sort is in or downstream of a cycle.
+  const cycleNodes = new Set<string>();
+  for (const [id, deg] of inDegree.entries()) {
+    if (deg > 0) cycleNodes.add(id);
+  }
+
   const results: Record<string, EvaluatedNodeResult> = {};
 
   for (const nodeId of order) {
@@ -62,6 +68,7 @@ export function evaluateCanvasGraph(
           fromNodeId: e.fromNodeId,
           fromPort: e.fromPort,
           value: portVal.value,
+          fromUnit: portVal.unit,
         };
       }
     }
@@ -72,13 +79,16 @@ export function evaluateCanvasGraph(
         resolvedInputs[port] = wired.value;
       }
       const diagramEval = evaluateDiagramData(node.data, resolvedInputs);
+      const cycleError = cycleNodes.has(nodeId)
+        ? "Circular connection detected — remove a looping wire so values can flow"
+        : undefined;
       results[nodeId] = {
         resolvedInputs,
         wiredInputs,
         outputs: diagramEval.outputs,
         diagramSource: diagramEval.source,
         error: diagramEval.renderResult.ok
-          ? undefined
+          ? cycleError
           : (diagramEval.renderResult.errors[0]?.msg ?? "Diagram error"),
       };
     } else if (node.type === "formula") {
@@ -90,6 +100,9 @@ export function evaluateCanvasGraph(
         }
         const evaluated = evaluateExpression(node.data.customExpression, resolvedInputs);
         const outKey = node.data.customOutputName.trim() || "out";
+        const cycleError = cycleNodes.has(nodeId)
+          ? "Circular connection detected — remove a looping wire so values can flow"
+          : undefined;
         results[nodeId] = {
           resolvedInputs,
           wiredInputs,
@@ -103,7 +116,7 @@ export function evaluateCanvasGraph(
                   },
                 }
               : {},
-          error: evaluated.error,
+          error: evaluated.error ?? cycleError,
         };
       } else {
         const formula = FORMULA_MAP[node.data.formulaId];
@@ -122,6 +135,9 @@ export function evaluateCanvasGraph(
             wiredInputs[inp.key]?.value ?? node.data.inputs[inp.key] ?? inp.defaultValue;
         }
         const value = formula.compute(resolvedInputs);
+        const cycleError = cycleNodes.has(nodeId)
+          ? "Circular connection detected — remove a looping wire so values can flow"
+          : undefined;
         results[nodeId] = {
           resolvedInputs,
           wiredInputs,
@@ -134,9 +150,23 @@ export function evaluateCanvasGraph(
                 },
               }
             : {},
-          error: Number.isFinite(value) ? undefined : "Undefined result (check domain / division)",
+          error: Number.isFinite(value) ? cycleError : "Undefined result (check domain / division)",
         };
       }
+    } else if (node.type === "slider") {
+      const sym = node.data.symbol.trim() || "x";
+      const val = Number.isFinite(node.data.value) ? node.data.value : 0;
+      results[nodeId] = {
+        resolvedInputs: {},
+        wiredInputs,
+        outputs: {
+          [sym]: {
+            value: val,
+            unit: node.data.unit.trim() || undefined,
+            label: node.title || sym,
+          },
+        },
+      };
     } else {
       results[nodeId] = {
         resolvedInputs: {},

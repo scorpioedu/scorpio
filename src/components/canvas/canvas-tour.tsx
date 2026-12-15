@@ -39,8 +39,8 @@ const TOUR_STEPS: TourStep[] = [
   {
     id: "welcome",
     badge: "1 / 5",
-    title: "Welcome to Canvas",
-    description: "Drop live diagrams, formulas, and notes onto a board.",
+    title: "Welcome to Blend",
+    description: "Blend live diagrams, formulas, and notes together on one workspace.",
     tips: ["Drag the grid to pan.", "Scroll to zoom."],
     visual: (
       <div className="flex items-center justify-center gap-3 rounded-xl border border-border/80 bg-muted/30 p-4">

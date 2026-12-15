@@ -40,6 +40,15 @@ export interface FormulaNodeData {
   customOutputUnit: string;
 }
 
+export interface SliderNodeData {
+  symbol: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
+}
+
 export type NoteColor = "default" | "amber" | "blue" | "emerald" | "rose";
 
 export interface NoteNodeData {
@@ -65,12 +74,17 @@ export interface FormulaCanvasNode extends BaseCanvasNode {
   data: FormulaNodeData;
 }
 
+export interface SliderCanvasNode extends BaseCanvasNode {
+  type: "slider";
+  data: SliderNodeData;
+}
+
 export interface NoteCanvasNode extends BaseCanvasNode {
   type: "note";
   data: NoteNodeData;
 }
 
-export type CanvasNode = DiagramCanvasNode | FormulaCanvasNode | NoteCanvasNode;
+export type CanvasNode = DiagramCanvasNode | FormulaCanvasNode | SliderCanvasNode | NoteCanvasNode;
 
 export interface CanvasEdge {
   id: string;
@@ -115,7 +129,10 @@ export interface EvaluatedNodeResult {
   /** Resolved numeric values for every input port (wired value if connected, else manual value). */
   resolvedInputs: Record<string, number>;
   /** Which input ports are currently driven by an incoming edge. */
-  wiredInputs: Record<string, { fromNodeId: string; fromPort: string; value: number }>;
+  wiredInputs: Record<
+    string,
+    { fromNodeId: string; fromPort: string; value: number; fromUnit?: string }
+  >;
   /** Computed numeric outputs exposed as output ports. */
   outputs: Record<string, PortValue>;
   /** Optional evaluation error message. */

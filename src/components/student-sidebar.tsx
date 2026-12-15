@@ -45,29 +45,37 @@ export const studentNavSections: NavSection[] = [
           { href: "/student/resources", label: "Resources" },
         ],
       },
-      {
-        href: "/student/canvas",
-        label: "Canvas",
-        icon: NAV_ANIMATED_ICONS.canvas,
-        match: ["/student/studio"],
-      },
     ],
   },
   {
-    // Raise sits at the bottom, apart from the everyday tools (coursework never requires it),
-    // just above Green Impact, which shows what using it costs.
+    // Blend and Raise sit at the bottom, apart from the everyday coursework items.
+    // Green Impact lives in Settings and in the Raise impact popover.
     placement: "bottom",
     items: [
+      {
+        href: "/student/blend",
+        label: "Blend",
+        icon: NAV_ANIMATED_ICONS.blend,
+        match: ["/student/canvas", "/student/studio"],
+      },
       { href: "/student/tutor", label: "Raise", icon: NAV_ANIMATED_ICONS.raise },
-      { href: "/student/sustainability", label: "Green Impact", icon: NAV_ANIMATED_ICONS.impact },
     ],
   },
 ];
 
-/** The same nav without Raise and Green Impact, for a student whose class has Raise off. */
-export const studentNavSectionsNoAi: NavSection[] = studentNavSections.filter(
-  (section) => section.placement !== "bottom",
-);
+/** The same nav without Raise, for a student whose class has Raise off (Blend stays available). */
+export const studentNavSectionsNoAi: NavSection[] = studentNavSections
+  .map((section) =>
+    section.placement === "bottom"
+      ? {
+          ...section,
+          items: section.items.filter(
+            (item) => !("href" in item && item.href === "/student/tutor"),
+          ),
+        }
+      : section,
+  )
+  .filter((section) => section.items.length > 0);
 
 export function StudentSidebar({
   isCollapsed,

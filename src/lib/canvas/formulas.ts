@@ -602,4 +602,12 @@ export function formatCanvasNumber(n: number): string {
   return Number(n.toPrecision(4)).toString();
 }
 
+export function hasUnitMismatch(fromUnit?: string, toUnit?: string): boolean {
+  const a = (fromUnit ?? "").trim();
+  const b = (toUnit ?? "").trim();
+  if (!a || !b) return false;
+  const norm = (u: string) => (u === "deg" ? "°" : u);
+  return norm(a) !== norm(b);
+}
+
 export { PHYSICS_CONSTANTS };

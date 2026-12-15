@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight, Download, LogOut } from "lucide-react";
+import { ChevronRight, Download, Leaf, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useIconHover } from "@animateicons/react";
 import { SlidersHorizontalIcon } from "@animateicons/react/lucide/sliders-horizontal-icon";
@@ -263,6 +263,25 @@ export function SettingsDialog({
                       checked={!(profile?.preferences?.disableWeeklyDigest ?? false)}
                       onCheckedChange={(on) => savePreferences({ disableWeeklyDigest: !on })}
                     />
+                  </SettingsRow>
+                )}
+                {studentRole && studentAi === true && (
+                  <SettingsRow
+                    label="Green Impact"
+                    description="See the estimated energy and water footprint of your Raise chats."
+                  >
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="cursor-pointer gap-1.5"
+                      onClick={() => {
+                        setOpen(false);
+                        router.push("/student/sustainability");
+                      }}
+                    >
+                      <Leaf className="size-3.5 text-emerald-500" />
+                      View impact
+                    </Button>
                   </SettingsRow>
                 )}
               </SettingsSection>

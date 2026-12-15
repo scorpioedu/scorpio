@@ -41,7 +41,14 @@ export function RaiseImpactNote({
           Each message runs on an AI model, which uses energy and water.{" "}
           {linkToSustainability ? (
             <>
-              Environmental impact can be found in{" "}
+              See your footprint in{" "}
+              <Link
+                href="/student/sustainability"
+                className="font-medium text-foreground underline underline-offset-2"
+              >
+                Green Impact
+              </Link>{" "}
+              or read more on{" "}
               <Link
                 href="/sustainability"
                 target="_blank"
@@ -53,7 +60,7 @@ export function RaiseImpactNote({
               .
             </>
           ) : (
-            "Environmental impact can be found in Sustainability."
+            "Environmental impact can be found in Settings → Green Impact."
           )}
         </p>
       </PopoverContent>

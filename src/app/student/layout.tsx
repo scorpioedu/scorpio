@@ -21,11 +21,13 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
 
   const isAssignmentView = pathname?.includes("assignment-view");
   const isTutor = pathname?.includes("/student/tutor");
-  const isStudio =
-    pathname?.startsWith("/student/studio") || pathname?.startsWith("/student/canvas");
+  const isBlend =
+    pathname?.startsWith("/student/blend") ||
+    pathname?.startsWith("/student/studio") ||
+    pathname?.startsWith("/student/canvas");
   // A unit guide is a reader with its own contents sidebar, so the site sidebar steps aside.
   const isGuideReader = pathname?.startsWith("/student/courses/");
-  const isFullScreen = isAssignmentView || isTutor || isStudio || isGuideReader;
+  const isFullScreen = isAssignmentView || isTutor || isBlend || isGuideReader;
 
   return (
     <ProtectedRoute allowedRole="student">

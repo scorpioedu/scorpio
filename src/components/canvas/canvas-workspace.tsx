@@ -3,11 +3,21 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { Check, Cloud, HardDrive, Loader2, Plus, X } from "lucide-react";
+import {
+  AlertCircle,
+  Camera,
+  Check,
+  Cloud,
+  Download,
+  HardDrive,
+  Info,
+  Loader2,
+  Plus,
+  X,
+} from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { ArrowUpRightIcon as AnimatedArrowUpRight } from "@animateicons/react/lucide/arrow-up-right-icon";
-import { BookOpenIcon as AnimatedBookOpen } from "@animateicons/react/lucide/book-open-icon";
 import { CalculatorIcon as AnimatedCalculator } from "@animateicons/react/lucide/calculator-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { CircleQuestionMarkIcon as AnimatedQuestion } from "@animateicons/react/lucide/circle-question-mark-icon";
@@ -21,7 +31,7 @@ import { PenToolIcon as AnimatedPenTool } from "@animateicons/react/lucide/pen-t
 import { SaveIcon as AnimatedSave } from "@animateicons/react/lucide/save-icon";
 import { ShapesIcon as AnimatedShapes } from "@animateicons/react/lucide/shapes-icon";
 import { SigmaIcon as AnimatedSigma } from "@animateicons/react/lucide/sigma-icon";
-import { SparklesIcon as AnimatedSparkles } from "@animateicons/react/lucide/sparkles-icon";
+import { SlidersHorizontalIcon as AnimatedSlidersHorizontal } from "@animateicons/react/lucide/sliders-horizontal-icon";
 import { StickyNoteIcon as AnimatedStickyNote } from "@animateicons/react/lucide/sticky-note-icon";
 import { Trash2Icon as AnimatedTrash2 } from "@animateicons/react/lucide/trash-2-icon";
 import { RedoIcon as AnimatedRedo } from "@animateicons/react/lucide/redo-icon";
@@ -53,16 +63,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useAuth } from "@/contexts/auth-context";
-import { useStudentAi } from "@/contexts/student-ai-context";
-import { DIAGRAM_PRESETS, defaultDiagramParams } from "@/lib/canvas/diagrams";
+import { DIAGRAM_PRESETS, defaultDiagramParams, evaluateDiagramData } from "@/lib/canvas/diagrams";
+import { downloadDiagramPng, downloadDiagramSvg } from "@/lib/canvas/export-image";
+import { formatCanvasNumber } from "@/lib/canvas/formulas";
 import { evaluateCanvasGraph } from "@/lib/canvas/graph";
 import {
   BoardLimitError,
@@ -72,11 +76,8 @@ import {
   createStarterCanvas,
   deleteStudentCanvas,
   listStudentCanvases,
-  listStudentNotebooks,
   saveStudentCanvas,
-  sendDiagramToNotebook,
   type CanvasTemplate,
-  type StudentNotebookSummary,
 } from "@/lib/canvas/storage";
 import type {
   CanvasEdge,
@@ -91,7 +92,7 @@ import type {
 import { DiagramNodeCard } from "./diagram-node-card";
 import { FormulaNodeCard } from "./formula-node-card";
 import { NoteNodeCard } from "./note-node-card";
-import { CanvasAiPanel } from "./canvas-ai-panel";
+import { SliderNodeCard } from "./slider-node-card";
 import { CANVAS_TOUR_STORAGE_KEY, CanvasTour } from "./canvas-tour";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -198,12 +199,11 @@ function strokeHitTest(stroke: DrawStroke, pt: DrawPoint, radius: number): boole
 export function CanvasWorkspace() {
   const router = useRouter();
   const { user } = useAuth();
-  const aiOn = useStudentAi() === true;
   const reducedMotion = useReducedMotion() ?? false;
 
   const starter = React.useMemo(() => createStarterCanvas(), []);
   const [canvasId, setCanvasId] = React.useState<string | undefined>(undefined);
-  const [title, setTitle] = React.useState("Physics Study Board");
+  const [title, setTitle] = React.useState("Physics Blend");
   const [nodes, setNodes] = React.useState<CanvasNode[]>(starter.nodes);
   const [edges, setEdges] = React.useState<CanvasEdge[]>(starter.edges);
   const [strokes, setStrokes] = React.useState<DrawStroke[]>(starter.strokes);
@@ -231,9 +231,52 @@ export function CanvasWorkspace() {
   } | null>(null);
   const [pointerWorld, setPointerWorld] = React.useState<DrawPoint | null>(null);
   const [hoveredEdgeId, setHoveredEdgeId] = React.useState<string | null>(null);
+  const [portHint, setPortHint] = React.useState<{
+    nodeId: string;
+    kind: "in" | "out";
+    port: string;
+    message: string;
+    tone: "info" | "warning" | "error";
+  } | null>(null);
+  const portHintTimerRef = React.useRef<number | null>(null);
+  const dragConnectRef = React.useRef<{
+    nodeId: string;
+    port: string;
+    startX: number;
+    startY: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressNextPortClickRef = React.useRef(false);
+
+  const showPortHint = React.useCallback(
+    (
+      nodeId: string,
+      kind: "in" | "out",
+      port: string,
+      message: string,
+      tone: "info" | "warning" | "error" = "info",
+    ) => {
+      if (portHintTimerRef.current !== null) {
+        window.clearTimeout(portHintTimerRef.current);
+      }
+      setPortHint({ nodeId, kind, port, message, tone });
+      portHintTimerRef.current = window.setTimeout(() => {
+        setPortHint(null);
+        portHintTimerRef.current = null;
+      }, 3600);
+    },
+    [],
+  );
+
+  React.useEffect(() => {
+    return () => {
+      if (portHintTimerRef.current !== null) {
+        window.clearTimeout(portHintTimerRef.current);
+      }
+    };
+  }, []);
 
   // UI panels & dialogs
-  const [showAi, setShowAi] = React.useState(false);
   const [showCalc, setShowCalc] = React.useState(false);
   const [loadOpen, setLoadOpen] = React.useState(false);
   const [savedList, setSavedList] = React.useState<SavedCanvas[]>([]);
@@ -247,6 +290,7 @@ export function CanvasWorkspace() {
   const [tourOpen, setTourOpen] = React.useState(false);
   const [snapEnabled, setSnapEnabled] = React.useState(false);
   const [showGrid, setShowGrid] = React.useState(true);
+  const [screenshotMode, setScreenshotMode] = React.useState(false);
 
   // Open the interactive guide automatically on a student's first visit to Canvas
   React.useEffect(() => {
@@ -269,7 +313,7 @@ export function CanvasWorkspace() {
   );
   const [savedSnapshot, setSavedSnapshot] = React.useState<string>(() =>
     JSON.stringify({
-      title: "Physics Study Board",
+      title: "Physics Blend",
       nodes: starter.nodes,
       edges: starter.edges,
       strokes: starter.strokes,
@@ -281,15 +325,6 @@ export function CanvasWorkspace() {
   React.useEffect(() => {
     hasUnsavedRef.current = hasUnsavedChanges;
   }, [hasUnsavedChanges]);
-
-  // Send-to-Notebook dialog
-  const [notebookDialog, setNotebookDialog] = React.useState<{
-    heading: string;
-    dgSource: string;
-  } | null>(null);
-  const [notebooks, setNotebooks] = React.useState<StudentNotebookSummary[]>([]);
-  const [selectedNotebookId, setSelectedNotebookId] = React.useState<string>("");
-  const [sendingToNotebook, setSendingToNotebook] = React.useState(false);
 
   // Refs for smooth pan/drag, node measurement, & port geometry
   const stageRef = React.useRef<HTMLDivElement>(null);
@@ -379,12 +414,27 @@ export function CanvasWorkspace() {
     });
   }, [nodes, edges, strokes]);
 
-  // Keyboard shortcuts (Escape cancels wire; Cmd/Ctrl+Z undo, Cmd/Ctrl+Shift+Z / Ctrl+Y redo)
+  // Keyboard shortcuts (Escape cancels wire; Cmd/Ctrl+Z undo, Cmd/Ctrl+Shift+Z / Ctrl+Y redo;
+  // Cmd/Ctrl+D duplicate selected tile, Delete/Backspace delete selected tile)
+  const keyActionsRef = React.useRef<{
+    undo: () => void;
+    redo: () => void;
+    duplicate: (id: string) => void;
+    remove: (id: string) => void;
+  }>({
+    undo: handleUndo,
+    redo: handleRedo,
+    duplicate: () => {},
+    remove: () => {},
+  });
+
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setConnectingFrom(null);
+        setPortHint(null);
         setActiveStroke(null);
+        setScreenshotMode(false);
         setTool("select");
         return;
       }
@@ -398,16 +448,22 @@ export function CanvasWorkspace() {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        if (e.shiftKey) handleRedo();
-        else handleUndo();
+        if (e.shiftKey) keyActionsRef.current.redo();
+        else keyActionsRef.current.undo();
       } else if (mod && e.key.toLowerCase() === "y") {
         e.preventDefault();
-        handleRedo();
+        keyActionsRef.current.redo();
+      } else if (mod && e.key.toLowerCase() === "d" && selectedNodeId) {
+        e.preventDefault();
+        keyActionsRef.current.duplicate(selectedNodeId);
+      } else if ((e.key === "Delete" || e.key === "Backspace") && selectedNodeId) {
+        e.preventDefault();
+        keyActionsRef.current.remove(selectedNodeId);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleUndo, handleRedo]);
+  }, [selectedNodeId]);
 
   const clientToWorld = React.useCallback(
     (clientX: number, clientY: number): DrawPoint => {
@@ -456,7 +512,12 @@ export function CanvasWorkspace() {
     if (target?.closest("[data-canvas-ui]")) return;
 
     if (e.button === 1 || (tool === "select" && e.target === e.currentTarget)) {
+      setPortHint(null);
       if (connectingFrom) {
+        if (snappedTarget) {
+          completeConnection(snappedTarget.nodeId, snappedTarget.port);
+          return;
+        }
         setConnectingFrom(null);
         return;
       }
@@ -519,6 +580,22 @@ export function CanvasWorkspace() {
   };
 
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const dragConn = dragConnectRef.current;
+    if (dragConn) {
+      if (
+        !dragConn.moved &&
+        Math.hypot(e.clientX - dragConn.startX, e.clientY - dragConn.startY) > 5
+      ) {
+        dragConn.moved = true;
+        setConnectingFrom({ nodeId: dragConn.nodeId, port: dragConn.port });
+        setPortHint(null);
+      }
+      if (dragConn.moved) {
+        setPointerWorld(clientToWorld(e.clientX, e.clientY));
+        return;
+      }
+    }
+
     if (connectingFrom) {
       setPointerWorld(clientToWorld(e.clientX, e.clientY));
     }
@@ -567,6 +644,51 @@ export function CanvasWorkspace() {
   };
 
   const handleStagePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const dragConn = dragConnectRef.current;
+    dragConnectRef.current = null;
+    if (dragConn?.moved) {
+      suppressNextPortClickRef.current = true;
+      window.setTimeout(() => {
+        suppressNextPortClickRef.current = false;
+      }, 0);
+      if (snappedTarget) {
+        completeConnection(snappedTarget.nodeId, snappedTarget.port, {
+          nodeId: dragConn.nodeId,
+          port: dragConn.port,
+        });
+      } else {
+        const hitPort = document
+          .elementFromPoint(e.clientX, e.clientY)
+          ?.closest<HTMLElement>("[data-port-kind]");
+        if (
+          hitPort?.dataset.portKind === "in" &&
+          hitPort.dataset.portNode &&
+          hitPort.dataset.portKey
+        ) {
+          completeConnection(hitPort.dataset.portNode, hitPort.dataset.portKey, {
+            nodeId: dragConn.nodeId,
+            port: dragConn.port,
+          });
+        } else {
+          if (
+            hitPort?.dataset.portKind === "out" &&
+            hitPort.dataset.portNode &&
+            hitPort.dataset.portKey
+          ) {
+            showPortHint(
+              hitPort.dataset.portNode,
+              "out",
+              hitPort.dataset.portKey,
+              "Drop onto a square input port on another tile to connect.",
+              "info",
+            );
+          }
+          setConnectingFrom(null);
+          setPointerWorld(null);
+        }
+      }
+    }
+
     erasingRef.current = false;
     eraserSnapshotPushedRef.current = false;
     dragSnapshotPushedRef.current = false;
@@ -708,6 +830,52 @@ export function CanvasWorkspace() {
     setTool("select");
   };
 
+  const addSliderNode = () => {
+    const pos = spawnPosition();
+    const id = makeId("sldr");
+    pushHistory();
+    setNodes((prev) => [
+      ...prev,
+      {
+        id,
+        type: "slider",
+        title: "Variable",
+        x: pos.x,
+        y: pos.y,
+        width: 264,
+        data: {
+          symbol: "k",
+          value: 10,
+          min: 0,
+          max: 100,
+          step: 1,
+          unit: "",
+        },
+      },
+    ]);
+    setSelectedNodeId(id);
+    setTool("select");
+  };
+
+  const duplicateNode = (nodeId: string) => {
+    const source = nodes.find((n) => n.id === nodeId);
+    if (!source) return;
+    const prefix = source.id.split("-")[0] || "node";
+    const id = makeId(prefix);
+    const copyTitle = source.title.endsWith(" (copy)") ? source.title : `${source.title} (copy)`;
+    const cloned: CanvasNode = {
+      ...structuredClone(source),
+      id,
+      title: copyTitle,
+      x: source.x + 28,
+      y: source.y + 28,
+    };
+    pushHistory();
+    setNodes((prev) => [...prev, cloned]);
+    setSelectedNodeId(id);
+    setTool("select");
+  };
+
   const deleteNode = (nodeId: string) => {
     pushHistory();
     setNodes((prev) => prev.filter((n) => n.id !== nodeId));
@@ -715,8 +883,110 @@ export function CanvasWorkspace() {
     if (selectedNodeId === nodeId) setSelectedNodeId(null);
   };
 
-  const completeConnection = (toNodeId: string, toPort: string) => {
-    if (!connectingFrom || connectingFrom.nodeId === toNodeId) return;
+  React.useEffect(() => {
+    keyActionsRef.current = {
+      undo: handleUndo,
+      redo: handleRedo,
+      duplicate: duplicateNode,
+      remove: deleteNode,
+    };
+  });
+
+  const handlePortPointerDown = (
+    nodeId: string,
+    kind: "in" | "out",
+    port: string,
+    e: React.PointerEvent<HTMLButtonElement>,
+  ) => {
+    if (e.button !== 0 || kind !== "out") return;
+    if (!evaluations[nodeId]?.outputs[port]) return;
+    dragConnectRef.current = {
+      nodeId,
+      port,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+    };
+  };
+
+  const startConnect = (nodeId: string, port: string) => {
+    if (suppressNextPortClickRef.current) {
+      suppressNextPortClickRef.current = false;
+      return;
+    }
+    setPortHint(null);
+    if (connectingFrom?.nodeId === nodeId && connectingFrom?.port === port) {
+      setConnectingFrom(null);
+      setPointerWorld(null);
+      return;
+    }
+    if (!evaluations[nodeId]?.outputs[port]) {
+      showPortHint(
+        nodeId,
+        "out",
+        port,
+        "This output has no valid number yet — fix the tile's inputs first.",
+        "error",
+      );
+      return;
+    }
+    setConnectingFrom({ nodeId, port });
+  };
+
+  const wouldCreateCycle = (fromNodeId: string, toNodeId: string): boolean => {
+    const visited = new Set<string>([toNodeId]);
+    const queue = [toNodeId];
+    while (queue.length > 0) {
+      const cur = queue.shift()!;
+      if (cur === fromNodeId) return true;
+      for (const edge of edges) {
+        if (edge.fromNodeId === cur && !visited.has(edge.toNodeId)) {
+          visited.add(edge.toNodeId);
+          queue.push(edge.toNodeId);
+        }
+      }
+    }
+    return false;
+  };
+
+  const completeConnection = (
+    toNodeId: string,
+    toPort: string,
+    sourceOverride?: { nodeId: string; port: string },
+  ) => {
+    const source = sourceOverride ?? connectingFrom;
+    if (!source) {
+      showPortHint(
+        toNodeId,
+        "in",
+        toPort,
+        "Try clicking a circle (output) first to start a connection.",
+        "info",
+      );
+      return;
+    }
+    if (source.nodeId === toNodeId) {
+      showPortHint(
+        toNodeId,
+        "in",
+        toPort,
+        "Can't connect a tile to itself — click a square on another tile.",
+        "warning",
+      );
+      return;
+    }
+    if (wouldCreateCycle(source.nodeId, toNodeId)) {
+      showPortHint(
+        toNodeId,
+        "in",
+        toPort,
+        "Circular connection — these tiles already feed into each other.",
+        "error",
+      );
+      setConnectingFrom(null);
+      setPointerWorld(null);
+      return;
+    }
     pushHistory();
     setEdges((prev) => {
       // Replace any existing edge driving the same target input port
@@ -725,15 +995,20 @@ export function CanvasWorkspace() {
         ...filtered,
         {
           id: makeId("edge"),
-          fromNodeId: connectingFrom.nodeId,
-          fromPort: connectingFrom.port,
+          fromNodeId: source.nodeId,
+          fromPort: source.port,
           toNodeId,
           toPort,
         },
       ];
     });
+    const targetNode = nodes.find((n) => n.id === toNodeId);
+    if (targetNode?.type === "diagram" && targetNode.data.mode === "source") {
+      toast.info("Wire connected — switch the diagram from raw code to sliders to use it.");
+    }
     setConnectingFrom(null);
     setPointerWorld(null);
+    setPortHint(null);
   };
 
   const disconnectInput = (toNodeId: string, toPort: string) => {
@@ -1014,7 +1289,7 @@ export function CanvasWorkspace() {
     setLoadOpen(false);
     window.requestAnimationFrame(() => fitNodesInView(built.nodes));
     toast.success(
-      mode === "replace" ? `Replaced board with ${tpl.name}` : `Created new board from ${tpl.name}`,
+      mode === "replace" ? `Replaced blend with ${tpl.name}` : `Created new blend from ${tpl.name}`,
     );
   };
 
@@ -1033,7 +1308,7 @@ export function CanvasWorkspace() {
   const applyBlankState = React.useCallback(() => {
     const blank = createBlankCanvas();
     setCanvasId(undefined);
-    setTitle("Untitled Board");
+    setTitle("Untitled Blend");
     setNodes(blank.nodes);
     setEdges(blank.edges);
     setStrokes(blank.strokes);
@@ -1045,7 +1320,7 @@ export function CanvasWorkspace() {
     setConnectingFrom(null);
     setSavedSnapshot(
       JSON.stringify({
-        title: "Untitled Board",
+        title: "Untitled Blend",
         nodes: blank.nodes,
         edges: blank.edges,
         strokes: blank.strokes,
@@ -1127,14 +1402,14 @@ export function CanvasWorkspace() {
         return true;
       } catch (err) {
         if (!silent) {
-          toast.error(err instanceof BoardLimitError ? err.message : "Could not save board.");
+          toast.error(err instanceof BoardLimitError ? err.message : "Could not save blend.");
         }
         return false;
       } finally {
         setSaving(false);
       }
     },
-    [uid, canvasId, title, nodes, edges, strokes, viewport, currentSnapshot],
+    [uid, canvasId, title, nodes, edges, strokes, viewport, currentSnapshot, setSavedBoardCount],
   );
 
   const handleSave = () => persistCanvas(false);
@@ -1195,13 +1470,13 @@ export function CanvasWorkspace() {
       // Deleted the currently open board: switch cleanly to the next remaining board
       applySavedBoard(remaining[0]);
     }
-    toast.success("Board deleted");
+    toast.success("Blend deleted");
   };
 
   const handleNewBlank = () => {
     if (atBoardLimit) {
       toast.error(
-        `Board limit reached (${MAX_STUDENT_BOARDS}/${MAX_STUDENT_BOARDS}). Delete a board to create a new one.`,
+        `Blend limit reached (${MAX_STUDENT_BOARDS}/${MAX_STUDENT_BOARDS}). Delete a blend to create a new one.`,
       );
       return;
     }
@@ -1209,68 +1484,38 @@ export function CanvasWorkspace() {
     setLoadOpen(false);
   };
 
-  // ─── Send ```dg Block to Notebook ──────────────────────────────────────────
-
-  const openSendToNotebook = async (heading: string, dgSource: string) => {
-    setNotebookDialog({ heading, dgSource });
-    if (user?.uid) {
-      try {
-        const list = await listStudentNotebooks(user.uid);
-        setNotebooks(list);
-        if (list[0]) setSelectedNotebookId(list[0].id);
-      } catch {
-        setNotebooks([]);
-      }
-    }
+  const getExportableDiagram = (): { title: string; svg: string } | null => {
+    const diagramNodes = nodes.filter((n) => n.type === "diagram");
+    if (diagramNodes.length === 0) return null;
+    const target = diagramNodes.find((n) => n.id === selectedNodeId) ?? diagramNodes[0];
+    if (!target || target.type !== "diagram") return null;
+    const resolved = evaluations[target.id]?.resolvedInputs ?? target.data.params;
+    const res = evaluateDiagramData(target.data, resolved);
+    if (!res.renderResult.ok || !res.renderResult.svg) return null;
+    return { title: target.title || "diagram", svg: res.renderResult.svg };
   };
 
-  const confirmSendToNotebook = async () => {
-    if (!notebookDialog || !user?.uid) return;
-    setSendingToNotebook(true);
+  const handleExportDiagramImage = async (format: "png" | "svg") => {
+    const target = getExportableDiagram();
+    if (!target) {
+      toast.info("Add or select a valid diagram tile first.");
+      return;
+    }
+    if (format === "svg") {
+      if (!downloadDiagramSvg(target.svg, target.title)) {
+        toast.error("Could not export SVG.");
+      } else {
+        toast.success(`Saved "${target.title}" as SVG`);
+      }
+      return;
+    }
     try {
-      const res = await sendDiagramToNotebook({
-        uid: user.uid,
-        notebookId: selectedNotebookId || undefined,
-        heading: notebookDialog.heading,
-        dgSource: notebookDialog.dgSource,
-      });
-      toast.success(`Sent diagram to "${res.notebookTitle}"`);
-      setNotebookDialog(null);
+      const ok = await downloadDiagramPng(target.svg, target.title);
+      if (ok) toast.success(`Saved "${target.title}" as PNG`);
+      else toast.error("Could not export PNG.");
     } catch {
-      toast.error("Could not append diagram to Notebook.");
-    } finally {
-      setSendingToNotebook(false);
+      toast.error("Could not export PNG.");
     }
-  };
-
-  // ─── AI Summary & Insert ───────────────────────────────────────────────────
-
-  const canvasSummaryForAi = React.useMemo(() => {
-    const nodeLines = nodes.map((n) => {
-      const ev = evaluations[n.id];
-      const outs = Object.entries(ev?.outputs ?? {})
-        .map(([k, v]) => `${k}=${v.value.toPrecision(4)}${v.unit ? ` ${v.unit}` : ""}`)
-        .join(", ");
-      if (n.type === "diagram") {
-        return `- [Diagram ${n.id}] "${n.title}" (${n.data.presetId}) inputs=${JSON.stringify(ev?.resolvedInputs ?? n.data.params)} outputs=[${outs}]`;
-      }
-      if (n.type === "formula") {
-        return `- [Formula ${n.id}] "${n.title}" (${n.data.formulaId}) inputs=${JSON.stringify(ev?.resolvedInputs ?? n.data.inputs)} outputs=[${outs}]`;
-      }
-      return `- [Note ${n.id}] "${n.title}": ${n.data.content.slice(0, 240)}`;
-    });
-    const edgeLines = edges.map(
-      (e) => `- Wire: ${e.fromNodeId}.${e.fromPort} -> ${e.toNodeId}.${e.toPort}`,
-    );
-    return [...nodeLines, ...edgeLines].join("\n");
-  }, [nodes, edges, evaluations]);
-
-  const handleInsertAiNodes = (newNodes: CanvasNode[], newEdges: CanvasEdge[]) => {
-    pushHistory();
-    const offsetY = nodes.length > 0 ? Math.max(...nodes.map((n) => n.y)) + 340 : 60;
-    const shifted = newNodes.map((n) => ({ ...n, y: n.y + (nodes.length > 0 ? offsetY - 70 : 0) }));
-    setNodes((prev) => [...prev, ...shifted]);
-    setEdges((prev) => [...prev, ...newEdges]);
   };
 
   // ─── Render Bezier Wires & Strokes ─────────────────────────────────────────
@@ -1289,13 +1534,53 @@ export function CanvasWorkspace() {
     })
     .filter((x): x is { edge: CanvasEdge; d: string; midX: number; midY: number } => x !== null);
 
-  const previewWire = React.useMemo(() => {
-    if (!connectingFrom || !pointerWorld) return null;
+  const validTargetNodeIds = new Set<string>();
+  const wiredInputPortKeys = new Set<string>(edges.map((e) => `${e.toNodeId}:${e.toPort}`));
+  if (connectingFrom) {
+    for (const n of nodes) {
+      if (
+        n.id !== connectingFrom.nodeId &&
+        n.type !== "note" &&
+        !wouldCreateCycle(connectingFrom.nodeId, n.id)
+      ) {
+        validTargetNodeIds.add(n.id);
+      }
+    }
+  }
+
+  let snappedTarget: { nodeId: string; port: string; pos: DrawPoint; dist: number } | null = null;
+  if (connectingFrom && pointerWorld) {
+    const snapRadius = 32;
+    for (const [k, pos] of Object.entries(portPositions)) {
+      const firstColon = k.indexOf(":");
+      const secondColon = k.indexOf(":", firstColon + 1);
+      if (firstColon === -1 || secondColon === -1) continue;
+      const nodeId = k.slice(0, firstColon);
+      const kind = k.slice(firstColon + 1, secondColon);
+      const port = k.slice(secondColon + 1);
+      if (
+        kind !== "in" ||
+        !validTargetNodeIds.has(nodeId) ||
+        wiredInputPortKeys.has(`${nodeId}:${port}`)
+      ) {
+        continue;
+      }
+      const dist = Math.hypot(pos.x - pointerWorld.x, pos.y - pointerWorld.y);
+      if (dist <= snapRadius && (!snappedTarget || dist < snappedTarget.dist)) {
+        snappedTarget = { nodeId, port, pos, dist };
+      }
+    }
+  }
+
+  let previewWire: string | null = null;
+  if (connectingFrom && pointerWorld) {
     const from = portPositions[portKey(connectingFrom.nodeId, "out", connectingFrom.port)];
-    if (!from) return null;
-    const dx = Math.max(40, Math.abs(pointerWorld.x - from.x) * 0.45);
-    return `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${pointerWorld.x - dx} ${pointerWorld.y}, ${pointerWorld.x} ${pointerWorld.y}`;
-  }, [connectingFrom, pointerWorld, portPositions]);
+    if (from) {
+      const target = snappedTarget ? snappedTarget.pos : pointerWorld;
+      const dx = Math.max(40, Math.abs(target.x - from.x) * 0.45);
+      previewWire = `M ${from.x} ${from.y} C ${from.x + dx} ${from.y}, ${target.x - dx} ${target.y}, ${target.x} ${target.y}`;
+    }
+  }
 
   const allStrokes = activeStroke ? [...strokes, activeStroke] : strokes;
   const isSketchTool = tool === "pen" || tool === "arrow" || tool === "line";
@@ -1336,7 +1621,7 @@ export function CanvasWorkspace() {
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              aria-label="Board title"
+              aria-label="Blend title"
               className="h-8 w-36 cursor-text border-0 bg-transparent pl-2.5 pr-1 text-sm font-semibold shadow-none focus-visible:ring-0 sm:w-52"
             />
             <Tooltip>
@@ -1345,7 +1630,7 @@ export function CanvasWorkspace() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label="Switch or manage saved boards"
+                  aria-label="Switch or manage saved blends"
                   className="size-7 shrink-0 cursor-pointer rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
                   onClick={() => void openLoadDialog()}
                 >
@@ -1353,7 +1638,7 @@ export function CanvasWorkspace() {
                 </Button>
               </TooltipTrigger>
               <TooltipContent side="bottom" sideOffset={8}>
-                Switch board
+                Switch blend
               </TooltipContent>
             </Tooltip>
           </div>
@@ -1375,7 +1660,7 @@ export function CanvasWorkspace() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
-              <DropdownMenuLabel className="text-xs">Board Templates</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-xs">Blend Templates</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {CANVAS_TEMPLATES.map((tpl) => (
                 <DropdownMenuItem
@@ -1442,21 +1727,6 @@ export function CanvasWorkspace() {
             </TooltipContent>
           </Tooltip>
 
-          {aiOn && (
-            <Button
-              type="button"
-              variant={showAi ? "default" : "outline"}
-              size="sm"
-              aria-label="Toggle Raise AI assistant"
-              aria-pressed={showAi}
-              className="h-8 cursor-pointer gap-1.5 text-xs"
-              onClick={() => setShowAi((v) => !v)}
-            >
-              <ClickIcon icon={AnimatedSparkles} className="size-3.5" />
-              Raise
-            </Button>
-          )}
-
           <DropdownMenu>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -1466,14 +1736,14 @@ export function CanvasWorkspace() {
                     variant="ghost"
                     size="icon"
                     className="size-8 cursor-pointer rounded-xl text-muted-foreground hover:text-foreground"
-                    aria-label="Canvas options"
+                    aria-label="Blend options"
                   >
                     <ClickIcon icon={AnimatedEllipsisVertical} className="size-4" />
                   </Button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
               <TooltipContent side="bottom" sideOffset={8}>
-                Canvas options
+                Blend options
               </TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end" className="w-60">
@@ -1529,8 +1799,59 @@ export function CanvasWorkspace() {
                 />
               </div>
 
+              <div
+                role="menuitemcheckbox"
+                tabIndex={0}
+                aria-checked={screenshotMode}
+                onClick={() => {
+                  setScreenshotMode((v) => !v);
+                  setConnectingFrom(null);
+                  setPortHint(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setScreenshotMode((v) => !v);
+                    setConnectingFrom(null);
+                    setPortHint(null);
+                  }
+                }}
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-sm px-2 py-2 text-left transition-colors hover:bg-accent focus:bg-accent focus:outline-none"
+              >
+                <div className="space-y-0.5">
+                  <div className="text-xs font-medium">Screenshot mode</div>
+                  <div className="text-[11px] text-muted-foreground">
+                    Hide UI chrome &amp; ports
+                  </div>
+                </div>
+                <Switch
+                  checked={screenshotMode}
+                  onCheckedChange={() => {}}
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  className="pointer-events-none"
+                />
+              </div>
+
               <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs">Tools &amp; Help</DropdownMenuLabel>
+              <DropdownMenuLabel className="text-xs">Export &amp; Tools</DropdownMenuLabel>
+
+              <DropdownMenuItem
+                disabled={!nodes.some((n) => n.type === "diagram")}
+                onSelect={() => void handleExportDiagramImage("png")}
+                className="flex cursor-pointer items-center gap-2 text-xs"
+              >
+                <Download className="size-3.5" />
+                Save diagram as PNG
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={!nodes.some((n) => n.type === "diagram")}
+                onSelect={() => void handleExportDiagramImage("svg")}
+                className="flex cursor-pointer items-center gap-2 text-xs"
+              >
+                <Download className="size-3.5" />
+                Save diagram as SVG
+              </DropdownMenuItem>
 
               <DropdownMenuItem
                 onSelect={() => setShowCalc((v) => !v)}
@@ -1551,7 +1872,7 @@ export function CanvasWorkspace() {
                 className="flex cursor-pointer items-center gap-2 text-xs"
               >
                 <ClickIcon icon={AnimatedQuestion} className="size-3.5" />
-                Canvas Guide
+                Blend Guide
               </DropdownMenuItem>
 
               <DropdownMenuSeparator />
@@ -1574,7 +1895,7 @@ export function CanvasWorkspace() {
               >
                 <span className="flex items-center gap-2">
                   <Plus className="size-3.5" />
-                  New blank board
+                  New Blend
                 </span>
                 {atBoardLimit && (
                   <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
@@ -1588,7 +1909,7 @@ export function CanvasWorkspace() {
                 className="flex cursor-pointer items-center gap-2 text-xs text-destructive focus:text-destructive"
               >
                 <ClickIcon icon={AnimatedTrash2} className="size-3.5" />
-                Delete board
+                Delete blend
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -1615,7 +1936,7 @@ export function CanvasWorkspace() {
                   : "cursor-grab",
           )}
           style={
-            showGrid
+            showGrid && !screenshotMode
               ? {
                   backgroundImage:
                     "radial-gradient(circle, color-mix(in oklab, var(--muted-foreground) 22%, transparent) 1px, transparent 1px)",
@@ -1628,8 +1949,8 @@ export function CanvasWorkspace() {
           {/* Active wiring or 2-click line/arrow placement hint banner */}
           {connectingFrom ? (
             <div className="pointer-events-none absolute left-1/2 top-3 z-30 -translate-x-1/2 rounded-full border border-primary/40 bg-background/95 px-3 py-1 text-xs font-medium text-primary shadow-sm backdrop-blur-sm">
-              Wiring <span className="font-mono">{connectingFrom.port}</span> — click any input port
-              on another node (Esc to cancel)
+              Wiring <span className="font-mono">{connectingFrom.port}</span> — click a square input
+              on another tile (or click the circle again / Esc to cancel)
             </div>
           ) : (
             activeStroke &&
@@ -1690,48 +2011,77 @@ export function CanvasWorkspace() {
                 );
               })}
               {previewWire && (
-                <path
-                  d={previewWire}
-                  fill="none"
-                  pointerEvents="none"
-                  className="stroke-primary"
-                  strokeWidth={2}
-                  strokeDasharray="6 4"
-                />
+                <g pointerEvents="none">
+                  <path
+                    d={previewWire}
+                    fill="none"
+                    className="stroke-primary"
+                    strokeWidth={snappedTarget ? 2.75 : 2}
+                    strokeDasharray={snappedTarget ? undefined : "6 4"}
+                    strokeLinecap="round"
+                  />
+                  {snappedTarget && (
+                    <circle
+                      cx={snappedTarget.pos.x}
+                      cy={snappedTarget.pos.y}
+                      r={11}
+                      fill="none"
+                      className="stroke-primary/50"
+                      strokeWidth={2}
+                    />
+                  )}
+                </g>
               )}
             </svg>
 
-            {/* Clickable Wire Disconnect Buttons at Midpoints */}
+            {/* Clickable Wire Disconnect Buttons + Live Value Pill on Hover */}
             {!isDrawingTool &&
+              !screenshotMode &&
               renderedEdges.map(({ edge, midX, midY }) => {
                 const isHovered = hoveredEdgeId === edge.id;
+                const flowingVal = evaluations[edge.fromNodeId]?.outputs[edge.fromPort];
                 return (
-                  <button
-                    key={`del-${edge.id}`}
-                    type="button"
-                    data-canvas-ui="true"
-                    aria-label={`Remove wire from ${edge.fromPort} to ${edge.toPort}`}
-                    title={`Remove wire (${edge.fromPort} → ${edge.toPort})`}
-                    onMouseEnter={() => setHoveredEdgeId(edge.id)}
-                    onMouseLeave={() => setHoveredEdgeId((id) => (id === edge.id ? null : id))}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setHoveredEdgeId(null);
-                      pushHistory();
-                      setEdges((prev) => prev.filter((item) => item.id !== edge.id));
-                      toast.success("Wire removed");
-                    }}
-                    className={cn(
-                      "pointer-events-auto absolute z-25 flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors",
-                      isHovered
-                        ? "border-destructive bg-destructive text-white"
-                        : "border-border bg-background/95 text-muted-foreground",
+                  <React.Fragment key={`del-${edge.id}`}>
+                    {isHovered && (
+                      <div
+                        className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-full border border-border/90 bg-background/95 px-2.5 py-0.5 font-mono text-[11px] font-medium text-foreground shadow-md backdrop-blur-sm"
+                        style={{ left: midX, top: midY - 14 }}
+                      >
+                        <span className="text-muted-foreground">{edge.fromPort}</span>
+                        {" = "}
+                        <span className="font-semibold text-primary">
+                          {flowingVal ? formatCanvasNumber(flowingVal.value) : "—"}
+                          {flowingVal?.unit ? ` ${flowingVal.unit}` : ""}
+                        </span>
+                        <span className="text-muted-foreground"> → {edge.toPort}</span>
+                      </div>
                     )}
-                    style={{ left: midX, top: midY }}
-                  >
-                    <X className="size-3" />
-                  </button>
+                    <button
+                      type="button"
+                      data-canvas-ui="true"
+                      aria-label={`Remove wire from ${edge.fromPort} to ${edge.toPort}`}
+                      title={`Remove wire (${edge.fromPort} → ${edge.toPort})`}
+                      onMouseEnter={() => setHoveredEdgeId(edge.id)}
+                      onMouseLeave={() => setHoveredEdgeId((id) => (id === edge.id ? null : id))}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setHoveredEdgeId(null);
+                        pushHistory();
+                        setEdges((prev) => prev.filter((item) => item.id !== edge.id));
+                        toast.success("Wire removed");
+                      }}
+                      className={cn(
+                        "pointer-events-auto absolute z-25 flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border shadow-xs transition-colors",
+                        isHovered
+                          ? "border-destructive bg-destructive text-white"
+                          : "border-border bg-background/95 text-muted-foreground",
+                      )}
+                      style={{ left: midX, top: midY }}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </React.Fragment>
                 );
               })}
 
@@ -1795,8 +2145,13 @@ export function CanvasWorkspace() {
                       <DiagramNodeCard
                         node={node}
                         evaluation={evaluations[node.id]}
-                        selected={selectedNodeId === node.id}
+                        selected={!screenshotMode && selectedNodeId === node.id}
+                        screenshotMode={screenshotMode}
                         connectingFrom={connectingFrom}
+                        canAcceptConnection={validTargetNodeIds.has(node.id)}
+                        snappedInputPort={
+                          snappedTarget?.nodeId === node.id ? snappedTarget.port : null
+                        }
                         onSelect={() => setSelectedNodeId(node.id)}
                         onDragStart={(e) => startNodeDrag(node, e)}
                         onUpdateData={(patch, nextTitle) =>
@@ -1812,12 +2167,13 @@ export function CanvasWorkspace() {
                             ),
                           )
                         }
+                        onDuplicate={() => duplicateNode(node.id)}
                         onDelete={() => deleteNode(node.id)}
-                        onStartConnect={(port) => setConnectingFrom({ nodeId: node.id, port })}
+                        onStartConnect={(port) => startConnect(node.id, port)}
                         onCompleteConnect={(port) => completeConnection(node.id, port)}
                         onDisconnectInput={(port) => disconnectInput(node.id, port)}
-                        onSendToNotebook={(heading, dgSource) =>
-                          void openSendToNotebook(heading, dgSource)
+                        onPortPointerDown={(kind, port, e) =>
+                          handlePortPointerDown(node.id, kind, port, e)
                         }
                         registerPortRef={(kind, port, el) =>
                           registerPortRef(node.id, kind, port, el)
@@ -1827,8 +2183,13 @@ export function CanvasWorkspace() {
                       <FormulaNodeCard
                         node={node}
                         evaluation={evaluations[node.id]}
-                        selected={selectedNodeId === node.id}
+                        selected={!screenshotMode && selectedNodeId === node.id}
+                        screenshotMode={screenshotMode}
                         connectingFrom={connectingFrom}
+                        canAcceptConnection={validTargetNodeIds.has(node.id)}
+                        snappedInputPort={
+                          snappedTarget?.nodeId === node.id ? snappedTarget.port : null
+                        }
                         onSelect={() => setSelectedNodeId(node.id)}
                         onDragStart={(e) => startNodeDrag(node, e)}
                         onUpdateData={(patch, nextTitle) =>
@@ -1844,10 +2205,46 @@ export function CanvasWorkspace() {
                             ),
                           )
                         }
+                        onDuplicate={() => duplicateNode(node.id)}
                         onDelete={() => deleteNode(node.id)}
-                        onStartConnect={(port) => setConnectingFrom({ nodeId: node.id, port })}
+                        onStartConnect={(port) => startConnect(node.id, port)}
                         onCompleteConnect={(port) => completeConnection(node.id, port)}
                         onDisconnectInput={(port) => disconnectInput(node.id, port)}
+                        onPortPointerDown={(kind, port, e) =>
+                          handlePortPointerDown(node.id, kind, port, e)
+                        }
+                        registerPortRef={(kind, port, el) =>
+                          registerPortRef(node.id, kind, port, el)
+                        }
+                      />
+                    ) : node.type === "slider" ? (
+                      <SliderNodeCard
+                        node={node}
+                        evaluation={evaluations[node.id]}
+                        selected={!screenshotMode && selectedNodeId === node.id}
+                        screenshotMode={screenshotMode}
+                        connectingFrom={connectingFrom}
+                        onSelect={() => setSelectedNodeId(node.id)}
+                        onDragStart={(e) => startNodeDrag(node, e)}
+                        onUpdateData={(patch, nextTitle) =>
+                          setNodes((prev) =>
+                            prev.map((n) =>
+                              n.id === node.id && n.type === "slider"
+                                ? {
+                                    ...n,
+                                    title: nextTitle ?? n.title,
+                                    data: { ...n.data, ...patch },
+                                  }
+                                : n,
+                            ),
+                          )
+                        }
+                        onDuplicate={() => duplicateNode(node.id)}
+                        onDelete={() => deleteNode(node.id)}
+                        onStartConnect={(port) => startConnect(node.id, port)}
+                        onPortPointerDown={(kind, port, e) =>
+                          handlePortPointerDown(node.id, kind, port, e)
+                        }
                         registerPortRef={(kind, port, el) =>
                           registerPortRef(node.id, kind, port, el)
                         }
@@ -1855,7 +2252,8 @@ export function CanvasWorkspace() {
                     ) : (
                       <NoteNodeCard
                         node={node}
-                        selected={selectedNodeId === node.id}
+                        selected={!screenshotMode && selectedNodeId === node.id}
+                        screenshotMode={screenshotMode}
                         onSelect={() => setSelectedNodeId(node.id)}
                         onDragStart={(e) => startNodeDrag(node, e)}
                         onUpdateData={(patch, nextTitle) =>
@@ -1871,12 +2269,60 @@ export function CanvasWorkspace() {
                             ),
                           )
                         }
+                        onDuplicate={() => duplicateNode(node.id)}
                         onDelete={() => deleteNode(node.id)}
                       />
                     )}
                   </motion.div>
                 </div>
               ))}
+            </AnimatePresence>
+
+            {/* Port Error / Guidance Popup */}
+            <AnimatePresence>
+              {portHint &&
+                (() => {
+                  const pos = portPositions[portKey(portHint.nodeId, portHint.kind, portHint.port)];
+                  if (!pos) return null;
+                  const toneClasses =
+                    portHint.tone === "error"
+                      ? "border-destructive/40 bg-background/95 text-destructive"
+                      : portHint.tone === "warning"
+                        ? "border-amber-500/40 bg-background/95 text-amber-700 dark:text-amber-300"
+                        : "border-primary/40 bg-background/95 text-foreground";
+                  return (
+                    <motion.div
+                      key={`${portHint.nodeId}-${portHint.kind}-${portHint.port}-${portHint.message}`}
+                      initial={{ opacity: 0, y: 4, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 2, scale: 0.96 }}
+                      transition={{ duration: 0.14 }}
+                      data-canvas-ui="true"
+                      onPointerDown={(e) => e.stopPropagation()}
+                      role="status"
+                      style={{ left: pos.x, top: pos.y - 14 }}
+                      className={cn(
+                        "pointer-events-auto absolute z-40 flex max-w-64 -translate-x-1/2 -translate-y-full items-start gap-2 rounded-xl border px-3 py-2 text-xs shadow-lg backdrop-blur-md",
+                        toneClasses,
+                      )}
+                    >
+                      {portHint.tone === "error" ? (
+                        <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                      ) : (
+                        <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                      )}
+                      <span className="leading-snug">{portHint.message}</span>
+                      <button
+                        type="button"
+                        aria-label="Dismiss message"
+                        onClick={() => setPortHint(null)}
+                        className="ml-0.5 shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </motion.div>
+                  );
+                })()}
             </AnimatePresence>
 
             {/* Freehand & Vector Annotation SVG Overlay */}
@@ -1953,373 +2399,461 @@ export function CanvasWorkspace() {
             </svg>
           </div>
 
-          {/* Bottom macOS-style Dock + Contextual Draw Sub-bar */}
-          <div
-            data-canvas-ui="true"
-            onPointerDown={(e) => e.stopPropagation()}
-            onWheel={(e) => e.stopPropagation()}
-            className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2"
-          >
-            <AnimatePresence>
-              {isDrawingTool && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                  transition={{ duration: 0.16 }}
-                  className="flex items-center gap-1 rounded-full border border-border/80 bg-background/90 px-2 py-1 shadow-md backdrop-blur-xl"
-                >
-                  {isSketchTool && (
-                    <>
-                      {(
-                        [
-                          { id: "pen", icon: AnimatedPenTool, label: "Freehand pen" },
-                          { id: "arrow", icon: AnimatedArrowUpRight, label: "Vector arrow" },
-                          { id: "line", icon: AnimatedMinus, label: "Straight line" },
-                        ] as const
-                      ).map((sub) => (
-                        <Tooltip key={sub.id}>
-                          <TooltipTrigger asChild>
-                            <Button
-                              type="button"
-                              variant={tool === sub.id ? "secondary" : "ghost"}
-                              size="icon"
-                              className="size-8 cursor-pointer"
-                              aria-label={sub.label}
-                              aria-pressed={tool === sub.id}
-                              onClick={() => selectSketchTool(sub.id)}
-                            >
-                              <ClickIcon icon={sub.icon} className="size-4" />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent side="top" sideOffset={8}>
-                            {sub.label}
-                          </TooltipContent>
-                        </Tooltip>
-                      ))}
+          {!screenshotMode ? (
+            <>
+              {/* Bottom macOS-style Dock + Contextual Draw Sub-bar */}
+              <div
+                data-canvas-ui="true"
+                onPointerDown={(e) => e.stopPropagation()}
+                onWheel={(e) => e.stopPropagation()}
+                className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 flex-col items-center gap-2"
+              >
+                <AnimatePresence>
+                  {isDrawingTool && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                      transition={{ duration: 0.16 }}
+                      className="flex items-center gap-1 rounded-full border border-border/80 bg-background/90 px-2 py-1 shadow-md backdrop-blur-xl"
+                    >
+                      {isSketchTool && (
+                        <>
+                          {(
+                            [
+                              { id: "pen", icon: AnimatedPenTool, label: "Freehand pen" },
+                              { id: "arrow", icon: AnimatedArrowUpRight, label: "Vector arrow" },
+                              { id: "line", icon: AnimatedMinus, label: "Straight line" },
+                            ] as const
+                          ).map((sub) => (
+                            <Tooltip key={sub.id}>
+                              <TooltipTrigger asChild>
+                                <Button
+                                  type="button"
+                                  variant={tool === sub.id ? "secondary" : "ghost"}
+                                  size="icon"
+                                  className="size-8 cursor-pointer"
+                                  aria-label={sub.label}
+                                  aria-pressed={tool === sub.id}
+                                  onClick={() => selectSketchTool(sub.id)}
+                                >
+                                  <ClickIcon icon={sub.icon} className="size-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent side="top" sideOffset={8}>
+                                {sub.label}
+                              </TooltipContent>
+                            </Tooltip>
+                          ))}
 
-                      <div className="mx-1 h-4 w-px bg-border" />
+                          <div className="mx-1 h-4 w-px bg-border" />
 
-                      <div
-                        className="flex items-center gap-1.5 px-1"
-                        role="group"
-                        aria-label="Stroke color"
-                      >
-                        {DRAW_COLORS.map((c) => (
-                          <Tooltip key={c.id}>
+                          <div
+                            className="flex items-center gap-1.5 px-1"
+                            role="group"
+                            aria-label="Stroke color"
+                          >
+                            {DRAW_COLORS.map((c) => (
+                              <Tooltip key={c.id}>
+                                <TooltipTrigger asChild>
+                                  <button
+                                    type="button"
+                                    aria-label={`Stroke color: ${c.label}`}
+                                    aria-pressed={drawColor === c.value}
+                                    onClick={() => setDrawColor(c.value)}
+                                    className={cn(
+                                      "size-4 cursor-pointer rounded-full transition-transform",
+                                      drawColor === c.value &&
+                                        "scale-110 ring-2 ring-foreground ring-offset-1",
+                                    )}
+                                    style={{ backgroundColor: c.value }}
+                                  />
+                                </TooltipTrigger>
+                                <TooltipContent side="top" sideOffset={8}>
+                                  {c.label}
+                                </TooltipContent>
+                              </Tooltip>
+                            ))}
+                          </div>
+
+                          <Tooltip>
                             <TooltipTrigger asChild>
                               <button
                                 type="button"
-                                aria-label={`Stroke color: ${c.label}`}
-                                aria-pressed={drawColor === c.value}
-                                onClick={() => setDrawColor(c.value)}
-                                className={cn(
-                                  "size-4 cursor-pointer rounded-full transition-transform",
-                                  drawColor === c.value &&
-                                    "scale-110 ring-2 ring-foreground ring-offset-1",
-                                )}
-                                style={{ backgroundColor: c.value }}
-                              />
+                                onClick={() => setDrawWidth((w) => (w === 2.5 ? 4.5 : 2.5))}
+                                aria-label={`Stroke thickness ${drawWidth === 2.5 ? "1x" : "2x"}`}
+                                className="cursor-pointer rounded-full px-2 py-0.5 font-mono text-xs text-muted-foreground hover:bg-accent"
+                              >
+                                {drawWidth === 2.5 ? "1×" : "2×"}
+                              </button>
                             </TooltipTrigger>
                             <TooltipContent side="top" sideOffset={8}>
-                              {c.label}
+                              Stroke width
                             </TooltipContent>
                           </Tooltip>
-                        ))}
-                      </div>
+
+                          <div className="mx-1 h-4 w-px bg-border" />
+                        </>
+                      )}
 
                       <Tooltip>
                         <TooltipTrigger asChild>
-                          <button
+                          <Button
                             type="button"
-                            onClick={() => setDrawWidth((w) => (w === 2.5 ? 4.5 : 2.5))}
-                            aria-label={`Stroke thickness ${drawWidth === 2.5 ? "1x" : "2x"}`}
-                            className="cursor-pointer rounded-full px-2 py-0.5 font-mono text-xs text-muted-foreground hover:bg-accent"
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 cursor-pointer text-muted-foreground hover:text-destructive"
+                            aria-label="Clear all drawings"
+                            disabled={strokes.length === 0}
+                            onClick={() => {
+                              pushHistory();
+                              setStrokes([]);
+                            }}
                           >
-                            {drawWidth === 2.5 ? "1×" : "2×"}
-                          </button>
+                            <ClickIcon icon={AnimatedTrash2} className="size-4" />
+                          </Button>
                         </TooltipTrigger>
                         <TooltipContent side="top" sideOffset={8}>
-                          Stroke width
+                          Clear all drawings
                         </TooltipContent>
                       </Tooltip>
-
-                      <div className="mx-1 h-4 w-px bg-border" />
-                    </>
+                    </motion.div>
                   )}
+                </AnimatePresence>
 
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="size-8 cursor-pointer text-muted-foreground hover:text-destructive"
-                        aria-label="Clear all drawings"
-                        disabled={strokes.length === 0}
-                        onClick={() => {
-                          pushHistory();
-                          setStrokes([]);
-                        }}
-                      >
-                        <ClickIcon icon={AnimatedTrash2} className="size-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="top" sideOffset={8}>
-                      Clear all drawings
-                    </TooltipContent>
-                  </Tooltip>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                {/* Port Error / Guidance Popup */}
+                <AnimatePresence>
+                  {portHint &&
+                    (() => {
+                      const pos =
+                        portPositions[portKey(portHint.nodeId, portHint.kind, portHint.port)];
+                      if (!pos) return null;
+                      const toneClasses =
+                        portHint.tone === "error"
+                          ? "border-destructive/40 bg-background/95 text-destructive"
+                          : portHint.tone === "warning"
+                            ? "border-amber-500/40 bg-background/95 text-amber-700 dark:text-amber-300"
+                            : "border-primary/40 bg-background/95 text-foreground";
+                      return (
+                        <motion.div
+                          key={`${portHint.nodeId}-${portHint.kind}-${portHint.port}-${portHint.message}`}
+                          initial={{ opacity: 0, y: 4, scale: 0.96 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 2, scale: 0.96 }}
+                          transition={{ duration: 0.14 }}
+                          data-canvas-ui="true"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          role="status"
+                          style={{ left: pos.x, top: pos.y - 14 }}
+                          className={cn(
+                            "pointer-events-auto absolute z-40 flex max-w-64 -translate-x-1/2 -translate-y-full items-start gap-2 rounded-xl border px-3 py-2 text-xs shadow-lg backdrop-blur-md",
+                            toneClasses,
+                          )}
+                        >
+                          {portHint.tone === "error" ? (
+                            <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                          ) : (
+                            <Info className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                          )}
+                          <span className="leading-snug">{portHint.message}</span>
+                          <button
+                            type="button"
+                            aria-label="Dismiss message"
+                            onClick={() => setPortHint(null)}
+                            className="ml-0.5 shrink-0 cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </motion.div>
+                      );
+                    })()}
+                </AnimatePresence>
 
-            <Dock size={42} aria-label="Canvas tools and tiles">
-              <DockItem
-                label="Select & Pan"
-                aria-label="Select nodes or drag grid to pan"
-                active={tool === "select"}
-                onClick={() => {
-                  setActiveStroke(null);
-                  setTool("select");
-                }}
+                <Dock size={42} aria-label="Canvas tools and tiles">
+                  <DockItem
+                    label="Select & Pan"
+                    aria-label="Select nodes or drag grid to pan"
+                    active={tool === "select"}
+                    onClick={() => {
+                      setActiveStroke(null);
+                      setTool("select");
+                    }}
+                  >
+                    <ClickIcon icon={MousePointerClickIcon} className="size-[18px]" />
+                  </DockItem>
+                  <DockItem
+                    label="Draw"
+                    aria-label="Draw and sketch"
+                    active={isSketchTool}
+                    onClick={() => {
+                      setActiveStroke(null);
+                      setTool(lastDrawTool);
+                    }}
+                  >
+                    <ClickIcon icon={AnimatedPenTool} className="size-[18px]" />
+                  </DockItem>
+                  <DockItem
+                    label="Eraser"
+                    aria-label="Eraser"
+                    active={tool === "eraser"}
+                    onClick={() => {
+                      setActiveStroke(null);
+                      setTool("eraser");
+                    }}
+                  >
+                    <ClickIcon icon={AnimatedEraser} className="size-[18px]" />
+                  </DockItem>
+
+                  <DockSeparator />
+
+                  <DockItem
+                    label="Add Diagram"
+                    aria-label="Add physics diagram tile"
+                    onClick={() => addDiagramNode("fbd-incline")}
+                  >
+                    <ClickIcon icon={AnimatedShapes} className="size-[18px]" />
+                  </DockItem>
+                  <DockItem
+                    label="Add Formula"
+                    aria-label="Add formula tile"
+                    onClick={addFormulaNode}
+                  >
+                    <ClickIcon icon={AnimatedSigma} className="size-[18px]" />
+                  </DockItem>
+                  <DockItem
+                    label="Add Slider"
+                    aria-label="Add slider variable tile"
+                    onClick={addSliderNode}
+                  >
+                    <ClickIcon icon={AnimatedSlidersHorizontal} className="size-[18px]" />
+                  </DockItem>
+                  <DockItem label="Add Note" aria-label="Add note tile" onClick={addNoteNode}>
+                    <ClickIcon icon={AnimatedStickyNote} className="size-[18px]" />
+                  </DockItem>
+                </Dock>
+              </div>
+
+              {/* Bottom-Left Zoom Controls */}
+              <div
+                data-canvas-ui="true"
+                onPointerDown={(e) => e.stopPropagation()}
+                onWheel={(e) => e.stopPropagation()}
+                role="group"
+                aria-label="Zoom and view controls"
+                className="absolute bottom-4 left-4 z-30 flex items-center gap-0.5 rounded-full border border-border/80 bg-background/90 px-1.5 py-1 shadow-md backdrop-blur-xl"
               >
-                <ClickIcon icon={MousePointerClickIcon} className="size-[18px]" />
-              </DockItem>
-              <DockItem
-                label="Draw"
-                aria-label="Draw and sketch"
-                active={isSketchTool}
-                onClick={() => {
-                  setActiveStroke(null);
-                  setTool(lastDrawTool);
-                }}
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 cursor-pointer"
+                      aria-label="Zoom out"
+                      onClick={() => zoomBy(0.88)}
+                    >
+                      <ClickIcon icon={AnimatedZoomOut} className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={8}>
+                    Zoom out
+                  </TooltipContent>
+                </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Reset zoom to 100%"
+                      onClick={() => setViewport((v) => ({ ...v, zoom: 1 }))}
+                      className="w-11 cursor-pointer rounded-full py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground transition-colors hover:bg-accent"
+                    >
+                      {Math.round(viewport.zoom * 100)}%
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={8}>
+                    Reset zoom (100%)
+                  </TooltipContent>
+                </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 cursor-pointer"
+                      aria-label="Zoom in"
+                      onClick={() => zoomBy(1.12)}
+                    >
+                      <ClickIcon icon={AnimatedZoomIn} className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={8}>
+                    Zoom in
+                  </TooltipContent>
+                </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 cursor-pointer"
+                      aria-label="Fit canvas to view"
+                      onClick={fitToView}
+                    >
+                      <ClickIcon icon={AnimatedMaximize2} className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={8}>
+                    Fit all tiles in view
+                  </TooltipContent>
+                </Tooltip>
+              </div>
+
+              {/* Bottom-Right History & Auto-Format Controls */}
+              <div
+                data-canvas-ui="true"
+                onPointerDown={(e) => e.stopPropagation()}
+                onWheel={(e) => e.stopPropagation()}
+                role="group"
+                aria-label="History and layout controls"
+                className="absolute bottom-4 right-4 z-30 flex items-center gap-0.5 rounded-full border border-border/80 bg-background/90 px-1.5 py-1 shadow-md backdrop-blur-xl"
               >
-                <ClickIcon icon={AnimatedPenTool} className="size-[18px]" />
-              </DockItem>
-              <DockItem
-                label="Eraser"
-                aria-label="Eraser"
-                active={tool === "eraser"}
-                onClick={() => {
-                  setActiveStroke(null);
-                  setTool("eraser");
-                }}
-              >
-                <ClickIcon icon={AnimatedEraser} className="size-[18px]" />
-              </DockItem>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 cursor-pointer"
+                      aria-label="Undo"
+                      disabled={past.length === 0}
+                      onClick={handleUndo}
+                    >
+                      <ClickIcon icon={AnimatedUndo} className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={8}>
+                    Undo (⌘Z)
+                  </TooltipContent>
+                </Tooltip>
 
-              <DockSeparator />
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 cursor-pointer"
+                      aria-label="Redo"
+                      disabled={future.length === 0}
+                      onClick={handleRedo}
+                    >
+                      <ClickIcon icon={AnimatedRedo} className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={8}>
+                    Redo (⌘⇧Z)
+                  </TooltipContent>
+                </Tooltip>
 
-              <DockItem
-                label="Add Diagram"
-                aria-label="Add physics diagram tile"
-                onClick={() => addDiagramNode("fbd-incline")}
-              >
-                <ClickIcon icon={AnimatedShapes} className="size-[18px]" />
-              </DockItem>
-              <DockItem label="Add Formula" aria-label="Add formula tile" onClick={addFormulaNode}>
-                <ClickIcon icon={AnimatedSigma} className="size-[18px]" />
-              </DockItem>
-              <DockItem label="Add Note" aria-label="Add note tile" onClick={addNoteNode}>
-                <ClickIcon icon={AnimatedStickyNote} className="size-[18px]" />
-              </DockItem>
-            </Dock>
-          </div>
+                <div className="mx-0.5 h-4 w-px bg-border/80" />
 
-          {/* Bottom-Left Zoom Controls */}
-          <div
-            data-canvas-ui="true"
-            onPointerDown={(e) => e.stopPropagation()}
-            onWheel={(e) => e.stopPropagation()}
-            role="group"
-            aria-label="Zoom and view controls"
-            className="absolute bottom-4 left-4 z-30 flex items-center gap-0.5 rounded-full border border-border/80 bg-background/90 px-1.5 py-1 shadow-md backdrop-blur-xl"
-          >
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 cursor-pointer"
-                  aria-label="Zoom out"
-                  onClick={() => zoomBy(0.88)}
-                >
-                  <ClickIcon icon={AnimatedZoomOut} className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={8}>
-                Zoom out
-              </TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="Reset zoom to 100%"
-                  onClick={() => setViewport((v) => ({ ...v, zoom: 1 }))}
-                  className="w-11 cursor-pointer rounded-full py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground transition-colors hover:bg-accent"
-                >
-                  {Math.round(viewport.zoom * 100)}%
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={8}>
-                Reset zoom (100%)
-              </TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 cursor-pointer"
-                  aria-label="Zoom in"
-                  onClick={() => zoomBy(1.12)}
-                >
-                  <ClickIcon icon={AnimatedZoomIn} className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={8}>
-                Zoom in
-              </TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 cursor-pointer"
-                  aria-label="Fit canvas to view"
-                  onClick={fitToView}
-                >
-                  <ClickIcon icon={AnimatedMaximize2} className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={8}>
-                Fit all tiles in view
-              </TooltipContent>
-            </Tooltip>
-          </div>
-
-          {/* Bottom-Right History & Auto-Format Controls */}
-          <div
-            data-canvas-ui="true"
-            onPointerDown={(e) => e.stopPropagation()}
-            onWheel={(e) => e.stopPropagation()}
-            role="group"
-            aria-label="History and layout controls"
-            className="absolute bottom-4 right-4 z-30 flex items-center gap-0.5 rounded-full border border-border/80 bg-background/90 px-1.5 py-1 shadow-md backdrop-blur-xl"
-          >
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 cursor-pointer"
-                  aria-label="Undo"
-                  disabled={past.length === 0}
-                  onClick={handleUndo}
-                >
-                  <ClickIcon icon={AnimatedUndo} className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={8}>
-                Undo (⌘Z)
-              </TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 cursor-pointer"
-                  aria-label="Redo"
-                  disabled={future.length === 0}
-                  onClick={handleRedo}
-                >
-                  <ClickIcon icon={AnimatedRedo} className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={8}>
-                Redo (⌘⇧Z)
-              </TooltipContent>
-            </Tooltip>
-
-            <div className="mx-0.5 h-4 w-px bg-border/80" />
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 cursor-pointer"
-                  aria-label="Auto-format layout"
-                  disabled={nodes.length === 0}
-                  onClick={autoFormatLayout}
-                >
-                  <ClickIcon icon={AnimatedPaintbrush} className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top" sideOffset={8}>
-                Auto-format layout
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        </div>
-
-        {/* Raise AI Side Panel (strictly gated by useStudentAi() === true) */}
-        <AnimatePresence>
-          {aiOn && showAi && user?.uid && (
-            <motion.div
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 40 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 40 }}
-              transition={{ type: "spring", stiffness: 360, damping: 30 }}
-              className="h-full shrink-0"
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 cursor-pointer"
+                      aria-label="Auto-format layout"
+                      disabled={nodes.length === 0}
+                      onClick={autoFormatLayout}
+                    >
+                      <ClickIcon icon={AnimatedPaintbrush} className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" sideOffset={8}>
+                    Auto-format layout
+                  </TooltipContent>
+                </Tooltip>
+              </div>
+            </>
+          ) : (
+            <div
+              data-canvas-ui="true"
+              onPointerDown={(e) => e.stopPropagation()}
+              className="absolute bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-border/80 bg-background/90 px-2.5 py-1.5 shadow-md backdrop-blur-xl"
             >
-              <CanvasAiPanel
-                studentId={user.uid}
-                canvasSummary={canvasSummaryForAi}
-                onInsertNodes={handleInsertAiNodes}
-                onClose={() => setShowAi(false)}
-              />
-            </motion.div>
+              <span className="flex items-center gap-1.5 px-1.5 text-xs font-medium text-muted-foreground">
+                <Camera className="size-3.5 text-primary" />
+                Screenshot mode
+              </span>
+              {nodes.some((n) => n.type === "diagram") && (
+                <>
+                  <div className="h-4 w-px bg-border/80" />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 cursor-pointer gap-1.5 rounded-full px-2.5 text-xs"
+                    onClick={() => void handleExportDiagramImage("png")}
+                  >
+                    <Download className="size-3.5" />
+                    Save PNG
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 cursor-pointer gap-1.5 rounded-full px-2.5 text-xs"
+                    onClick={() => void handleExportDiagramImage("svg")}
+                  >
+                    Save SVG
+                  </Button>
+                </>
+              )}
+              <div className="h-4 w-px bg-border/80" />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-7 cursor-pointer rounded-full px-3 text-xs"
+                onClick={() => setScreenshotMode(false)}
+              >
+                Exit (Esc)
+              </Button>
+            </div>
           )}
-        </AnimatePresence>
+        </div>
       </div>
 
       {/* Floating Scientific Calculator */}
       <ScientificCalculator isOpen={showCalc} onClose={() => setShowCalc(false)} />
 
-      {/* Load / Manage Saved Boards Dialog */}
+      {/* Load / Manage Saved Blends Dialog */}
       <Dialog open={loadOpen} onOpenChange={setLoadOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <div className="flex items-center justify-between pr-6">
-              <DialogTitle>Saved Boards</DialogTitle>
+              <DialogTitle>Saved Blends</DialogTitle>
               <Badge variant={atBoardLimit ? "destructive" : "secondary"} className="text-[11px]">
-                {savedList.length} / {MAX_STUDENT_BOARDS} boards
+                {savedList.length} / {MAX_STUDENT_BOARDS} blends
               </Badge>
             </div>
             <DialogDescription>
               {atBoardLimit
-                ? `You've reached the ${MAX_STUDENT_BOARDS}-board limit. Delete a board to create a new one.`
-                : "Switch to a saved board or start a fresh one. Boards sync to your account with automatic local fallback."}
+                ? `You've reached the ${MAX_STUDENT_BOARDS}-blend limit. Delete a blend to create a new one.`
+                : "Switch to a saved blend or start a fresh one. Blends sync to your account with automatic local fallback."}
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-72 space-y-2 overflow-y-auto py-2">
             {savedList.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
-                No saved boards yet. Click Save to store your current board.
+                No saved blends yet. Click Save to store your current blend.
               </p>
             ) : (
               savedList.map((item) => (
@@ -2351,7 +2885,7 @@ export function CanvasWorkspace() {
                     type="button"
                     variant="ghost"
                     size="icon"
-                    aria-label={`Delete saved board ${item.title}`}
+                    aria-label={`Delete saved blend ${item.title}`}
                     className="size-7 cursor-pointer text-muted-foreground hover:text-destructive"
                     onClick={() => void handleDeleteSaved(item.id)}
                   >
@@ -2371,7 +2905,7 @@ export function CanvasWorkspace() {
               className="cursor-pointer gap-1.5"
             >
               <Plus className="size-3.5" />
-              New Blank Board
+              New Blend
             </Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => setLoadOpen(false)}>
               Close
@@ -2383,7 +2917,7 @@ export function CanvasWorkspace() {
       {/* First-Time & On-Demand Interactive Guide / Tour */}
       <CanvasTour open={tourOpen} onOpenChange={setTourOpen} />
 
-      {/* Template Replace vs New Board Dialog */}
+      {/* Template Replace vs New Blend Dialog */}
       <Dialog
         open={Boolean(pendingTemplate)}
         onOpenChange={(open) => {
@@ -2394,7 +2928,7 @@ export function CanvasWorkspace() {
           <DialogHeader>
             <DialogTitle>Load &ldquo;{pendingTemplate?.name}&rdquo;?</DialogTitle>
             <DialogDescription>
-              Choose whether to replace your current board or start a brand-new board from this
+              Choose whether to replace your current blend or start a brand-new blend from this
               template.
             </DialogDescription>
           </DialogHeader>
@@ -2418,7 +2952,7 @@ export function CanvasWorkspace() {
                   if (pendingTemplate) loadTemplate(pendingTemplate, "replace");
                 }}
               >
-                Replace this board
+                Replace this blend
               </Button>
               <Button
                 type="button"
@@ -2427,7 +2961,7 @@ export function CanvasWorkspace() {
                 disabled={saving || atBoardLimit}
                 title={
                   atBoardLimit
-                    ? `Board limit reached (${MAX_STUDENT_BOARDS}/${MAX_STUDENT_BOARDS})`
+                    ? `Blend limit reached (${MAX_STUDENT_BOARDS}/${MAX_STUDENT_BOARDS})`
                     : undefined
                 }
                 onClick={async () => {
@@ -2438,22 +2972,20 @@ export function CanvasWorkspace() {
                   loadTemplate(pendingTemplate, "new");
                 }}
               >
-                {atBoardLimit
-                  ? `Limit (${MAX_STUDENT_BOARDS}/${MAX_STUDENT_BOARDS})`
-                  : "Make new board"}
+                {atBoardLimit ? `Limit (${MAX_STUDENT_BOARDS}/${MAX_STUDENT_BOARDS})` : "New Blend"}
               </Button>
             </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Current Board Confirmation Dialog */}
+      {/* Delete Current Blend Confirmation Dialog */}
       <Dialog open={deleteCanvasConfirmOpen} onOpenChange={setDeleteCanvasConfirmOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete &ldquo;{title || "Untitled Board"}&rdquo;?</DialogTitle>
+            <DialogTitle>Delete &ldquo;{title || "Untitled Blend"}&rdquo;?</DialogTitle>
             <DialogDescription>
-              This permanently removes this board and all its tiles, wires, and drawings.
+              This permanently removes this blend and all its tiles, wires, and drawings.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-col gap-2 sm:flex-row">
@@ -2485,10 +3017,10 @@ export function CanvasWorkspace() {
                   markCanvasCleared(true);
                   applyBlankState();
                 }
-                toast.success("Board deleted");
+                toast.success("Blend deleted");
               }}
             >
-              Delete board
+              Delete blend
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2501,7 +3033,7 @@ export function CanvasWorkspace() {
             <DialogTitle>Unsaved changes</DialogTitle>
             <DialogDescription>
               You have changes that haven&apos;t finished saving yet. Would you like to save before
-              leaving Canvas?
+              leaving Blend?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-col gap-2 sm:flex-row">
@@ -2531,70 +3063,6 @@ export function CanvasWorkspace() {
               }}
             >
               {saving ? "Saving…" : "Save & leave"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Send ```dg Block to Notebook Dialog */}
-      <Dialog
-        open={Boolean(notebookDialog)}
-        onOpenChange={(open) => {
-          if (!open) setNotebookDialog(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Send Diagram to Notebook</DialogTitle>
-            <DialogDescription>
-              Appends this live <code className="font-mono text-xs">```dg</code> block to your
-              Scorpio Notebook so it renders directly in your study notes.
-            </DialogDescription>
-          </DialogHeader>
-          {notebookDialog && (
-            <div className="space-y-3 py-1">
-              {notebooks.length > 0 && (
-                <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">
-                    Target Notebook
-                  </label>
-                  <Select value={selectedNotebookId} onValueChange={setSelectedNotebookId}>
-                    <SelectTrigger className="h-9 text-xs">
-                      <SelectValue placeholder="Choose notebook" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {notebooks.map((nb) => (
-                        <SelectItem key={nb.id} value={nb.id} className="text-xs">
-                          {nb.title}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-              <pre className="max-h-44 overflow-auto rounded-lg border border-border bg-muted/40 p-2.5 font-mono text-xs">
-                {`\`\`\`dg\n${notebookDialog.dgSource}\n\`\`\``}
-              </pre>
-            </div>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setNotebookDialog(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={sendingToNotebook || !user?.uid}
-              onClick={() => void confirmSendToNotebook()}
-              className="cursor-pointer gap-1.5"
-            >
-              <ClickIcon icon={AnimatedBookOpen} className="size-3.5" />
-              {sendingToNotebook ? "Sending…" : "Append to Notebook"}
             </Button>
           </DialogFooter>
         </DialogContent>

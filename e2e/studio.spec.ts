@@ -20,19 +20,19 @@ test("student Studio end-to-end flow: nav, tour, tiles, wiring, undo/redo, optio
 }) => {
   const { page, errors, context } = await signInStudent(browser);
 
-  await test.step("Canvas appears in top-level student sidebar and /student/studio redirects", async () => {
-    const canvasLink = page.getByRole("link", { name: "Canvas" }).first();
-    await expect(canvasLink).toBeVisible();
-    await canvasLink.click();
-    await page.waitForURL(/\/student\/canvas$/);
+  await test.step("Blend appears in top-level student sidebar and /student/canvas redirects", async () => {
+    const blendLink = page.getByRole("link", { name: "Blend" }).first();
+    await expect(blendLink).toBeVisible();
+    await blendLink.click();
+    await page.waitForURL(/\/student\/blend$/);
 
-    // Legacy /student/studio redirects to /student/canvas
-    await page.goto("/student/studio");
-    await page.waitForURL(/\/student\/canvas$/);
+    // Legacy /student/canvas redirects to /student/blend
+    await page.goto("/student/canvas");
+    await page.waitForURL(/\/student\/blend$/);
   });
 
-  await test.step("First-time Canvas Guide opens and can be stepped through & dismissed", async () => {
-    const tourHeading = page.getByRole("heading", { name: "Welcome to Canvas" });
+  await test.step("First-time Blend Guide opens and can be stepped through & dismissed", async () => {
+    const tourHeading = page.getByRole("heading", { name: "Welcome to Blend" });
     await expect(tourHeading).toBeVisible();
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Connect Tiles with Wires" })).toBeVisible();
@@ -80,10 +80,10 @@ test("student Studio end-to-end flow: nav, tour, tiles, wiring, undo/redo, optio
     await page.getByRole("button", { name: "Fit canvas to view" }).click();
   });
 
-  await test.step("Canvas options switches toggle cleanly and Save persists across reload", async () => {
+  await test.step("Blend options switches toggle cleanly and Save persists across reload", async () => {
     // In `next dev`, the Next.js dev-tools N badge floats in the top-right corner over the ⋮ button.
     await page.addStyleTag({ content: "nextjs-portal { pointer-events: none !important; }" });
-    await page.getByRole("button", { name: "Canvas options" }).click();
+    await page.getByRole("button", { name: "Blend options" }).click();
     const snapToggle = page.getByRole("menuitemcheckbox", { name: /Snap to grid/i });
     await expect(snapToggle).toHaveAttribute("aria-checked", "false");
     await snapToggle.click();
@@ -92,26 +92,26 @@ test("student Studio end-to-end flow: nav, tour, tiles, wiring, undo/redo, optio
     await expect(snapToggle).toHaveAttribute("aria-checked", "false");
     await page.keyboard.press("Escape");
 
-    // Rename & save board, then reload and verify persistence
-    const boardName = `E2E Studio Board ${Date.now()}`;
-    const titleInput = page.getByRole("textbox", { name: "Board title" });
-    await titleInput.fill(boardName);
+    // Rename & save blend, then reload and verify persistence
+    const blendName = `E2E Blend ${Date.now()}`;
+    const titleInput = page.getByRole("textbox", { name: "Blend title" });
+    await titleInput.fill(blendName);
     await page.getByRole("button", { name: "Save unsaved changes", exact: true }).click();
     await expect(page.getByRole("button", { name: /^Saved/i })).toBeVisible();
 
     await page.reload();
-    await expect(page.getByRole("textbox", { name: "Board title" })).toHaveValue(boardName);
+    await expect(page.getByRole("textbox", { name: "Blend title" })).toHaveValue(blendName);
     // Tour should NOT reopen after reload
-    await expect(page.getByRole("heading", { name: "Welcome to Canvas" })).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Welcome to Blend" })).toBeHidden();
   });
 
-  await test.step("Templates prompt Replace vs Make new board", async () => {
+  await test.step("Templates prompt Replace vs New Blend", async () => {
     await page.getByRole("button", { name: "Load a physics template" }).click();
     await page.getByRole("menuitem", { name: /Incline Forces & Kinematics/i }).click();
     await expect(
       page.getByRole("heading", { name: /Load .*Incline Forces & Kinematics/i }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Replace this board" }).click();
+    await page.getByRole("button", { name: "Replace this blend" }).click();
     await expect(page.getByText("Incline Free-Body Diagram").first()).toBeVisible();
   });
 
