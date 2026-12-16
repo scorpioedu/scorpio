@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { collection, getDocs, query, where, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
+import { parseDueDate } from "@/lib/due-date";
 import { JoinClassPrompt } from "@/components/student/join-class-form";
 import { WorkspaceHeader } from "@/components/ui/workspace";
 import { Button } from "@/components/ui/button";
@@ -17,19 +19,14 @@ import {
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { groupByUnit, sortByDueThenCourse } from "@/lib/student-grouping";
-import { TONE, pillClass, type Tone } from "@/components/student/tones";
+import { TONE, pillClass, scoreTone, type Tone } from "@/components/student/tones";
 import { normalisePlan } from "@/lib/curriculum-plan";
 import { getCurriculum } from "@/data/curricula";
 import type { ApCourseId } from "@/data/ap";
 
 /** A stored due date (Timestamp, ISO string or epoch ms) as a Date, or null when there is none. */
 function toDueDate(v: unknown): Date | null {
-  if (!v) return null;
-  const d =
-    typeof (v as { toDate?: unknown }).toDate === "function"
-      ? (v as { toDate: () => Date }).toDate()
-      : new Date(v as string | number);
-  return Number.isNaN(d.getTime()) ? null : d;
+  return parseDueDate(v as Parameters<typeof parseDueDate>[0]);
 }
 
 /** Sort key that puts assignments with no due date last in either direction. */
@@ -48,13 +45,34 @@ interface Assignment {
   curriculumSequence?: number;
 }
 
+interface SubmissionSummary {
+  graded: boolean;
+  score: number | null;
+}
+
+const VALID_FILTERS = new Set(["all", "pending", "submitted", "pastDue"]);
+const VALID_SORTS = new Set(["dueDateAsc", "dueDateDesc", "titleAsc", "titleDesc"]);
+
 export default function StudentAssignmentsPage() {
+  return (
+    <Suspense fallback={null}>
+      <StudentAssignmentsInner />
+    </Suspense>
+  );
+}
+
+function StudentAssignmentsInner() {
   const { user, profile } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   // Set by the lookup below, which also checks the older students/{uid} enrollment record.
   const [notInClass, setNotInClass] = useState(false);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [submissions, setSubmissions] = useState<Set<string>>(new Set());
+  const [submissions, setSubmissions] = useState<Map<string, SubmissionSummary>>(new Map());
+  const [draftIds, setDraftIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
   // Set when the student's class follows a course roadmap; then assignments are grouped by unit.
   const [followsCourse, setFollowsCourse] = useState(false);
   // The class's own order of sets, when its teacher changed it.
@@ -65,24 +83,68 @@ export default function StudentAssignmentsPage() {
   // "todo" (the default): what is still to hand in, by due date then course order, with handed-in
   // work behind a button. "all": every assignment with the status filter and, for a class on a
   // course roadmap, grouped by unit.
-  const [view, setView] = useState<"todo" | "all">("todo");
-  const [showSubmitted, setShowSubmitted] = useState(false);
+  const paramView = searchParams?.get("view");
+  const paramFilter = searchParams?.get("filter");
+  const paramSort = searchParams?.get("sort");
+  const [view, setViewState] = useState<"todo" | "all">(paramView === "all" ? "all" : "todo");
+  const [showSubmitted, setShowSubmittedState] = useState(searchParams?.get("submitted") === "1");
   // When the page opened, for "due this week" (render must not read the clock).
   const [openedAt] = useState(() => Date.now());
-  const [filter, setFilter] = useState<string>("all");
-  const [sort, setSort] = useState<string>("dueDateAsc");
+  const [filter, setFilterState] = useState<string>(
+    paramFilter && VALID_FILTERS.has(paramFilter) ? paramFilter : "all",
+  );
+  const [sort, setSortState] = useState<string>(
+    paramSort && VALID_SORTS.has(paramSort) ? paramSort : "dueDateAsc",
+  );
+
+  const syncUrl = useCallback(
+    (next: { view: "todo" | "all"; filter: string; sort: string; submitted: boolean }) => {
+      const params = new URLSearchParams();
+      if (next.view !== "todo") params.set("view", next.view);
+      if (next.filter !== "all") params.set("filter", next.filter);
+      if (next.sort !== "dueDateAsc") params.set("sort", next.sort);
+      if (next.submitted) params.set("submitted", "1");
+      const qs = params.toString();
+      router.replace(qs ? `/student/assignments?${qs}` : "/student/assignments", { scroll: false });
+    },
+    [router],
+  );
+
+  const setView = (next: "todo" | "all") => {
+    setViewState(next);
+    syncUrl({ view: next, filter, sort, submitted: showSubmitted });
+  };
+  const setFilter = (next: string) => {
+    setFilterState(next);
+    syncUrl({ view, filter: next, sort, submitted: showSubmitted });
+  };
+  const setSort = (next: string) => {
+    setSortState(next);
+    syncUrl({ view, filter, sort: next, submitted: showSubmitted });
+  };
+  const toggleSubmitted = () => {
+    const next = !showSubmitted;
+    setShowSubmittedState(next);
+    syncUrl({ view, filter, sort, submitted: next });
+  };
+
+  const uid = user?.uid;
+  const profileTeacherId = profile?.teacherId;
+  const profileCourseId = profile?.courseId;
 
   useEffect(() => {
+    let active = true;
     async function fetchData() {
-      if (!user) return;
+      if (!uid) return;
+      setLoadError(false);
       try {
         // Source of truth: Use unified profile if available, otherwise fallback to legacy students collection
-        let teacherId = profile?.teacherId;
-        let courseId = profile?.courseId;
+        let teacherId = profileTeacherId;
+        let courseId = profileCourseId;
 
-        if (!courseId || !teacherId) {
+        if (!courseId) {
           try {
-            const studentDoc = await getDoc(doc(db, "students", user.uid));
+            const studentDoc = await getDoc(doc(db, "students", uid));
             if (studentDoc.exists()) {
               const studentData = studentDoc.data();
               teacherId = teacherId || studentData.teacherId;
@@ -92,79 +154,100 @@ export default function StudentAssignmentsPage() {
             console.error("Could not fetch legacy student profile", e);
           }
         }
+        if (!active) return;
         setNotInClass(!teacherId && !courseId);
 
-        let data: Assignment[] = [];
-        if (courseId) {
-          try {
-            const classDoc = await getDoc(doc(db, "courses", courseId));
-            const curriculumId = classDoc.data()?.curriculumId;
-            setFollowsCourse(typeof curriculumId === "string");
-            setApCourse(getCurriculum(curriculumId)?.apCourse);
-            setClassCurriculum(getCurriculum(curriculumId)?.id);
-            // The class's order of sets (the course's own order when the teacher kept it).
-            setSetOrder(
-              getCurriculum(curriculumId)
-                ? normalisePlan(curriculumId, classDoc.data()?.curriculumPlan).order
-                : undefined,
-            );
-          } catch {
-            setFollowsCourse(false);
-          }
-          // New system: filter by specific course
-          const assignmentsSnap = await getDocs(
-            query(
-              collection(db, "assignments"),
-              where("answerKeySeparated", "==", true),
-              where("courseId", "==", courseId),
-            ),
+        const submissionsPromise = getDocs(
+          query(collection(db, "submissions"), where("studentId", "==", uid)),
+        );
+        const classDocPromise = courseId
+          ? getDoc(doc(db, "courses", courseId)).catch(() => null)
+          : Promise.resolve(null);
+        const assignmentsPromise = courseId
+          ? getDocs(
+              query(
+                collection(db, "assignments"),
+                where("answerKeySeparated", "==", true),
+                where("courseId", "==", courseId),
+              ),
+            )
+          : teacherId
+            ? getDocs(
+                query(
+                  collection(db, "assignments"),
+                  where("answerKeySeparated", "==", true),
+                  where("teacherId", "==", teacherId),
+                  where("courseId", "==", null),
+                ),
+              )
+            : Promise.resolve(null);
+
+        const [classDoc, assignmentsSnap, submissionsSnap] = await Promise.all([
+          classDocPromise,
+          assignmentsPromise,
+          submissionsPromise,
+        ]);
+        if (!active) return;
+
+        if (courseId && classDoc?.exists()) {
+          const curriculumId = classDoc.data()?.curriculumId;
+          setFollowsCourse(typeof curriculumId === "string");
+          setApCourse(getCurriculum(curriculumId)?.apCourse);
+          setClassCurriculum(getCurriculum(curriculumId)?.id);
+          // The class's order of sets (the course's own order when the teacher kept it).
+          setSetOrder(
+            getCurriculum(curriculumId)
+              ? normalisePlan(curriculumId, classDoc.data()?.curriculumPlan).order
+              : undefined,
           );
-          // Archived assignments are hidden from students (the teacher can restore them).
-          data = assignmentsSnap.docs
-            .filter((doc) => doc.data().archivedAt == null)
-            .map((doc) => ({
-              id: doc.id,
-              ...doc.data(),
-              dueDate: toDueDate(doc.data().dueDate),
-            })) as Assignment[];
-        } else if (teacherId) {
-          // Fallback for legacy connections
-          const assignmentsSnap = await getDocs(
-            query(
-              collection(db, "assignments"),
-              where("answerKeySeparated", "==", true),
-              where("teacherId", "==", teacherId),
-              where("courseId", "==", null),
-            ),
-          );
-          // Archived assignments are hidden from students (the teacher can restore them).
-          data = assignmentsSnap.docs
-            .filter((doc) => doc.data().archivedAt == null)
-            .map((doc) => ({
-              id: doc.id,
-              ...doc.data(),
-              dueDate: toDueDate(doc.data().dueDate),
-            })) as Assignment[];
+        } else {
+          setFollowsCourse(false);
+          setApCourse(undefined);
+          setClassCurriculum(undefined);
+          setSetOrder(undefined);
         }
+
+        const data: Assignment[] = assignmentsSnap
+          ? (assignmentsSnap.docs
+              .filter((d) => d.data().archivedAt == null)
+              .map((d) => ({
+                id: d.id,
+                ...d.data(),
+                dueDate: toDueDate(d.data().dueDate),
+              })) as Assignment[])
+          : [];
         setAssignments(data);
 
-        const submissionsSnap = await getDocs(
-          query(collection(db, "submissions"), where("studentId", "==", user.uid)),
-        );
-        const submittedIds = new Set(
-          submissionsSnap.docs
-            .filter((doc) => doc.data().status !== "draft")
-            .map((doc) => doc.data().assignmentId),
-        );
-        setSubmissions(submittedIds);
+        const submittedMap = new Map<string, SubmissionSummary>();
+        const drafts = new Set<string>();
+        for (const d of submissionsSnap.docs) {
+          const s = d.data();
+          if (typeof s.assignmentId !== "string" || !s.assignmentId) continue;
+          if (s.status === "draft") {
+            drafts.add(s.assignmentId);
+          } else {
+            const existing = submittedMap.get(s.assignmentId);
+            const graded = Boolean(s.graded);
+            const score = typeof s.score === "number" ? s.score : null;
+            if (!existing || (!existing.graded && graded)) {
+              submittedMap.set(s.assignmentId, { graded, score });
+            }
+          }
+        }
+        setSubmissions(submittedMap);
+        setDraftIds(drafts);
       } catch (error) {
         console.error("Error fetching assignments:", error);
+        if (active) setLoadError(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     fetchData();
-  }, [user, profile]);
+    return () => {
+      active = false;
+    };
+  }, [uid, profileTeacherId, profileCourseId, retry]);
 
   const isPastDue = (date: Date | null) => !!date && new Date(date) < new Date();
 
@@ -199,9 +282,10 @@ export default function StudentAssignmentsPage() {
     if (isSubmitted) {
       relativeText = "Submitted";
       urgency = "submitted";
-    } else if (diffDays < 0) {
+    } else if (due < now) {
       const daysAgo = Math.abs(diffDays);
-      relativeText = daysAgo === 1 ? "1 day overdue" : `${daysAgo} days overdue`;
+      relativeText =
+        diffDays < 0 ? (daysAgo === 1 ? "1 day overdue" : `${daysAgo} days overdue`) : "Overdue";
       urgency = "past";
     } else if (diffDays === 0) {
       relativeText = "Due today";
@@ -274,8 +358,11 @@ export default function StudentAssignmentsPage() {
   });
 
   const renderItem = (assignment: Assignment) => {
-    const isSubmitted = submissions.has(assignment.id);
+    const submission = submissions.get(assignment.id);
+    const isSubmitted = !!submission;
+    const hasDraft = !isSubmitted && draftIds.has(assignment.id);
     const dateInfo = formatDueDate(assignment.dueDate, isSubmitted);
+    const ctaLabel = isSubmitted ? "View" : hasDraft ? "Resume" : "Start";
 
     return (
       <li
@@ -287,7 +374,17 @@ export default function StudentAssignmentsPage() {
             <h2 className="break-words text-sm font-semibold text-foreground">
               {assignment.title}
             </h2>
-            {isSubmitted && <span className={pillClass("quiet")}>Submitted</span>}
+            {isSubmitted ? (
+              submission.graded && submission.score !== null ? (
+                <span className={`${pillClass(scoreTone(submission.score))} tabular-nums`}>
+                  {submission.score}%
+                </span>
+              ) : (
+                <span className={pillClass("quiet")}>Awaiting grade</span>
+              )
+            ) : hasDraft ? (
+              <span className={pillClass("accent")}>In progress</span>
+            ) : null}
           </div>
           {assignment.description && (
             <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
@@ -318,10 +415,10 @@ export default function StudentAssignmentsPage() {
             className="shrink-0 h-9 px-4 text-xs font-medium"
           >
             <Link
-              href={`/student/assignment-view?id=${assignment.id}`}
-              aria-label={`${isSubmitted ? "View" : "Start"} ${assignment.title}`}
+              href={`/student/assignment-view?id=${encodeURIComponent(assignment.id)}`}
+              aria-label={`${ctaLabel} ${assignment.title}`}
             >
-              {isSubmitted ? "View" : "Start"}
+              {ctaLabel}
             </Link>
           </Button>
         </div>
@@ -336,6 +433,24 @@ export default function StudentAssignmentsPage() {
   return (
     <div className="space-y-6">
       <WorkspaceHeader title="Assignments" description="Open coursework and check what’s due." />
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+        >
+          <span>Couldn&apos;t load your assignments right now.</span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setLoading(true);
+              setRetry((n) => n + 1);
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
       <div
         role="tablist"
         aria-label="Assignments view"
@@ -419,7 +534,7 @@ export default function StudentAssignmentsPage() {
                 size="sm"
                 aria-expanded={showSubmitted}
                 aria-controls="past-submissions"
-                onClick={() => setShowSubmitted((v) => !v)}
+                onClick={toggleSubmitted}
               >
                 {showSubmitted
                   ? "Hide past submissions"
@@ -537,6 +652,8 @@ export default function StudentAssignmentsPage() {
               <p role="status" className="p-6 text-sm text-muted-foreground">
                 Loading assignments…
               </p>
+            ) : notInClass ? (
+              <JoinClassPrompt what="your assignments" />
             ) : filteredAssignments.length === 0 ? (
               <p className="p-6 text-sm text-muted-foreground">No assignments match this view.</p>
             ) : groups ? (

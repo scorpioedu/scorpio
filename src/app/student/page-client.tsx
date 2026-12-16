@@ -42,9 +42,8 @@ type FirestoreDate = { seconds?: number } | string | number | Date | null | unde
 
 /** Milliseconds for a FirestoreDate; `fallback` when the value is empty. */
 function dateMs(value: FirestoreDate, fallback: number): number {
-  const seconds = (value as { seconds?: number } | null | undefined)?.seconds;
-  if (seconds) return seconds * 1000;
-  return value ? new Date(value as string | number | Date).getTime() : fallback;
+  const parsed = parseDueDate(value as Parameters<typeof parseDueDate>[0]);
+  return parsed ? parsed.getTime() : fallback;
 }
 
 interface AssignmentDoc {
@@ -73,6 +72,7 @@ interface RecentAssignment {
   questionCount: number;
   dueDate: FirestoreDate;
   isSubmitted: boolean;
+  hasDraft: boolean;
 }
 
 interface ScorePoint {
@@ -170,48 +170,43 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
       setDataReady(false);
       setDashboardError(false);
       try {
-        if (teacherId) {
-          const teacherDoc = await getDoc(doc(db, "teachers", teacherId)).catch(() => null);
-          if (active) setTeacherName(teacherDoc?.data()?.name || null);
-          // The picture they picked lives on their user profile, which their students may read.
-          const teacherUser = await getDoc(doc(db, "users", teacherId)).catch(() => null);
-          if (active) setTeacherAvatar(teacherUser?.data()?.avatar || null);
-        } else {
-          setTeacherName(null);
-          setTeacherAvatar(null);
-        }
+        const assignmentsPromise = courseId
+          ? getDocs(
+              query(
+                collection(db, "assignments"),
+                where("answerKeySeparated", "==", true),
+                where("courseId", "==", courseId),
+              ),
+            )
+          : teacherId
+            ? getDocs(
+                query(
+                  collection(db, "assignments"),
+                  where("answerKeySeparated", "==", true),
+                  where("teacherId", "==", teacherId),
+                  where("courseId", "==", null),
+                ),
+              )
+            : Promise.resolve(null);
+
+        const [teacherDoc, teacherUser, assignmentsSnap, submissionsSnap] = await Promise.all([
+          teacherId
+            ? getDoc(doc(db, "teachers", teacherId)).catch(() => null)
+            : Promise.resolve(null),
+          teacherId ? getDoc(doc(db, "users", teacherId)).catch(() => null) : Promise.resolve(null),
+          assignmentsPromise,
+          getDocs(query(collection(db, "submissions"), where("studentId", "==", user.uid))),
+        ]);
+        if (!active) return;
+
+        setTeacherName(teacherId ? teacherDoc?.data()?.name || null : null);
+        setTeacherAvatar(teacherId ? teacherUser?.data()?.avatar || null : null);
 
         let totalAssignments = 0;
         const currentAssignmentIds = new Set<string>();
         const assignmentsList: AssignmentDoc[] = [];
 
-        // FETCHING LOGIC: Priority to courseId, fallback to teacherId (legacy)
-        if (courseId) {
-          const assignmentsSnap = await getDocs(
-            query(
-              collection(db, "assignments"),
-              where("answerKeySeparated", "==", true),
-              where("courseId", "==", courseId),
-            ),
-          );
-          // Archived assignments are hidden from students (the teacher can restore them).
-          const shown = assignmentsSnap.docs.filter((doc) => doc.data().archivedAt == null);
-          totalAssignments = shown.length;
-          shown.forEach((doc) => {
-            currentAssignmentIds.add(doc.id);
-            assignmentsList.push({ id: doc.id, ...doc.data() } as AssignmentDoc);
-          });
-        } else if (teacherId) {
-          // Fallback for legacy mode: fetch ALL assignments for this teacher
-          // Note: If teacherId is a code, we'll try to resolve it first in syncTeacherId
-          const assignmentsSnap = await getDocs(
-            query(
-              collection(db, "assignments"),
-              where("answerKeySeparated", "==", true),
-              where("teacherId", "==", teacherId),
-              where("courseId", "==", null),
-            ),
-          );
+        if (assignmentsSnap) {
           // Archived assignments are hidden from students (the teacher can restore them).
           const shown = assignmentsSnap.docs.filter((doc) => doc.data().archivedAt == null);
           totalAssignments = shown.length;
@@ -220,10 +215,6 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
             assignmentsList.push({ id: doc.id, ...doc.data() } as AssignmentDoc);
           });
         }
-
-        const submissionsSnap = await getDocs(
-          query(collection(db, "submissions"), where("studentId", "==", user.uid)),
-        );
 
         const submissions = submissionsSnap.docs.map(
           (d) => ({ id: d.id, ...d.data() }) as SubmissionDoc,
@@ -231,9 +222,13 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
         const submittedAssignmentIds = new Set(
           submissions.filter((data) => data.status !== "draft").map((data) => data.assignmentId),
         );
-        const completedAssignments = submissions.filter(
-          (data) => data.status !== "draft" && currentAssignmentIds.has(data.assignmentId),
-        ).length;
+        const draftAssignmentIds = new Set(
+          submissions.filter((data) => data.status === "draft").map((data) => data.assignmentId),
+        );
+        let completedAssignments = 0;
+        for (const id of submittedAssignmentIds) {
+          if (currentAssignmentIds.has(id)) completedAssignments += 1;
+        }
 
         // Map assignment title lookup
         const titleMap = new Map<string, string>();
@@ -272,6 +267,7 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
             questionCount: Array.isArray(a.questions) ? a.questions.length : 0,
             dueDate: a.dueDate,
             isSubmitted: submittedAssignmentIds.has(a.id),
+            hasDraft: !submittedAssignmentIds.has(a.id) && draftAssignmentIds.has(a.id),
           }))
           .sort((a, b) => {
             if (a.isSubmitted !== b.isSubmitted) {
@@ -790,9 +786,13 @@ function NextUpCard({
             </div>
             <Button asChild>
               <Link
-                href={`/student/assignment-view?id=${encodeURIComponent(assignment.id)}${anySubmitted ? "" : "&first=1"}`}
+                href={`/student/assignment-view?id=${encodeURIComponent(assignment.id)}&from=home${anySubmitted ? "" : "&first=1"}`}
               >
-                {anySubmitted ? "Start" : "Start your first assignment"}
+                {assignment.hasDraft
+                  ? "Resume"
+                  : anySubmitted
+                    ? "Start"
+                    : "Start your first assignment"}
                 <ClickIcon icon={AnimatedArrowRight} className="size-4" />
               </Link>
             </Button>
@@ -818,7 +818,7 @@ function NextUpCard({
                 return (
                   <li key={a.id}>
                     <Link
-                      href={`/student/assignment-view?id=${encodeURIComponent(a.id)}`}
+                      href={`/student/assignment-view?id=${encodeURIComponent(a.id)}&from=home`}
                       className="group flex items-center justify-between gap-3 px-5 py-2 transition-colors hover:bg-muted/40"
                     >
                       <span

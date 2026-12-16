@@ -54,24 +54,43 @@ export function AuthProvider({ children, needsAuth }: { children: ReactNode; nee
         }
 
         setState({ user, role: "checking", profile: null, loading: true });
-        profileUnsubscribe = onSnapshot(doc(db, "users", user.uid), (snapshot) => {
-          const profile = snapshot.exists() ? (snapshot.data() as UserProfile) : null;
-          setState({ user, role: profile?.role ?? null, profile, loading: false });
+        let syncedSessionKey: string | null = null;
+        profileUnsubscribe = onSnapshot(
+          doc(db, "users", user.uid),
+          (snapshot) => {
+            const profile = snapshot.exists() ? (snapshot.data() as UserProfile) : null;
+            setState({ user, role: profile?.role ?? null, profile, loading: false });
 
-          if (profile) {
-            user.getIdToken().then((idToken) => {
-              if (disposed || auth.currentUser !== user) return;
-              return fetch("/api/auth/session", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ idToken, role: profile.role, organizationId: profile.organizationId }),
-              });
-            }).catch(() => {});
-          }
-        }, (error) => {
-          if (error.code !== "permission-denied") console.error("Profile snapshot error:", error);
-          setState({ user, role: null, profile: null, loading: false });
-        });
+            if (profile) {
+              // /login creates the session cookie explicitly before navigating; skip the duplicate POST here.
+              if (typeof window !== "undefined" && window.location.pathname === "/login") return;
+              const sessionKey = `${user.uid}:${profile.role}:${profile.organizationId ?? ""}`;
+              if (syncedSessionKey === sessionKey) return;
+              syncedSessionKey = sessionKey;
+              user
+                .getIdToken()
+                .then((idToken) => {
+                  if (disposed || auth.currentUser !== user) return;
+                  return fetch("/api/auth/session", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      idToken,
+                      role: profile.role,
+                      organizationId: profile.organizationId,
+                    }),
+                  });
+                })
+                .catch(() => {
+                  if (syncedSessionKey === sessionKey) syncedSessionKey = null;
+                });
+            }
+          },
+          (error) => {
+            if (error.code !== "permission-denied") console.error("Profile snapshot error:", error);
+            setState({ user, role: null, profile: null, loading: false });
+          },
+        );
       });
     }
 

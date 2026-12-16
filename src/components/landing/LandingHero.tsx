@@ -96,7 +96,7 @@ export function LandingHero() {
           </span>
           {/* Reduced motion: nothing rotates, so the line names every course. */}
           <span aria-hidden="true" className="hidden max-w-[24ch] text-balance motion-reduce:block">
-            AP Physics {COURSE_LIST}
+            Assign AP Physics {COURSE_LIST}
           </span>
           <span className="block whitespace-nowrap text-muted-foreground">
             <Words words={LINE_TWO} start={LINE_TWO_AT} />

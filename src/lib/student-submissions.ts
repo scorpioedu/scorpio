@@ -3,7 +3,13 @@
 // Now the listener only stores raw submissions; assignments are fetched once per id and cached,
 // and these functions derive the displayed rows from both.
 
-type DateLike = { toDate?: () => Date } | string | number | Date | null | undefined;
+type DateLike =
+  | { toDate?: () => Date; seconds?: number; _seconds?: number }
+  | string
+  | number
+  | Date
+  | null
+  | undefined;
 
 export interface SubmissionData {
   assignmentId?: string;
@@ -61,21 +67,38 @@ export async function loadAssignments(
   fetchOne: (id: string) => Promise<AssignmentInfo | null>,
   onError: (id: string, error: unknown) => void = () => {},
 ): Promise<Map<string, AssignmentInfo | null>> {
-  const entries = await Promise.all(ids.map(async (id): Promise<[string, AssignmentInfo | null]> => {
-    try {
-      return [id, await fetchOne(id)];
-    } catch (error) {
-      onError(id, error);
-      return [id, null];
-    }
-  }));
+  const entries = await Promise.all(
+    ids.map(async (id): Promise<[string, AssignmentInfo | null]> => {
+      try {
+        return [id, await fetchOne(id)];
+      } catch (error) {
+        onError(id, error);
+        return [id, null];
+      }
+    }),
+  );
   return new Map(entries);
 }
 
 function toDate(value: DateLike): Date | null {
   if (!value) return null;
-  if (typeof value === "object" && !(value instanceof Date) && typeof value.toDate === "function") return value.toDate();
-  return new Date(value as string | number | Date);
+  let parsed: Date;
+  if (value instanceof Date) {
+    parsed = value;
+  } else if (typeof value === "object") {
+    if (typeof value.toDate === "function") {
+      parsed = value.toDate();
+    } else if (typeof value.seconds === "number") {
+      parsed = new Date(value.seconds * 1000);
+    } else if (typeof value._seconds === "number") {
+      parsed = new Date(value._seconds * 1000);
+    } else {
+      return null;
+    }
+  } else {
+    parsed = new Date(value);
+  }
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 /**
@@ -94,7 +117,11 @@ export function buildSubmissionRows(
 
     if (scope.courseId) {
       if (assignment.courseId !== scope.courseId) continue;
-    } else if (scope.teacherId && assignment.teacherId && scope.teacherId !== assignment.teacherId) {
+    } else if (
+      scope.teacherId &&
+      assignment.teacherId &&
+      scope.teacherId !== assignment.teacherId
+    ) {
       continue;
     }
 
@@ -113,6 +140,9 @@ export function buildSubmissionRows(
       status,
     });
   }
-  rows.sort((a, b) => (b.submittedAt ? b.submittedAt.getTime() : 0) - (a.submittedAt ? a.submittedAt.getTime() : 0));
+  rows.sort(
+    (a, b) =>
+      (b.submittedAt ? b.submittedAt.getTime() : 0) - (a.submittedAt ? a.submittedAt.getTime() : 0),
+  );
   return rows;
 }

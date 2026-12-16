@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { inviteAuthPath, studyNextPath } from "@/lib/onboarding-links";
 import { resetPassword } from "@/lib/firebase";
 import { AuthPageNav } from "@/components/landing/auth-page-nav";
 import { Button } from "@/components/ui/button";
@@ -19,6 +21,25 @@ import { motion } from "framer-motion";
 import { errorCode } from "@/lib/error-utils";
 
 export default function ForgotPasswordPage() {
+  return (
+    <Suspense fallback={null}>
+      <ForgotPasswordForm />
+    </Suspense>
+  );
+}
+
+function ForgotPasswordForm() {
+  const params = useSearchParams();
+  const teacherInvite = params.get("teacherInvite") || "";
+  const classCode = params.get("classCode") || "";
+  const studyNext = studyNextPath(params.get("next"));
+  const loginPath = teacherInvite
+    ? inviteAuthPath("login", "network", teacherInvite)
+    : classCode
+      ? inviteAuthPath("login", "class", classCode)
+      : studyNext
+        ? `/login?next=${encodeURIComponent(studyNext)}`
+        : "/login";
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -26,7 +47,8 @@ export default function ForgotPasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
       setError("Please enter your email address.");
       return;
     }
@@ -35,7 +57,8 @@ export default function ForgotPasswordPage() {
     setError("");
 
     try {
-      await resetPassword(email);
+      await resetPassword(trimmedEmail);
+      setEmail(trimmedEmail);
       setSuccess(true);
     } catch (err: unknown) {
       console.error("Reset password error:", err);
@@ -116,7 +139,7 @@ export default function ForgotPasswordPage() {
                         variant="ghost"
                         className="w-full text-muted-foreground hover:text-foreground"
                       >
-                        <Link href="/login" className="block">
+                        <Link href={loginPath} className="block">
                           Return to sign in
                         </Link>
                       </Button>
@@ -145,6 +168,7 @@ export default function ForgotPasswordPage() {
 
                   {error && (
                     <motion.div
+                      role="alert"
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: "auto" }}
                       className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium rounded-lg flex items-center gap-2"

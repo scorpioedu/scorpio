@@ -2,10 +2,11 @@
 
 // Every assignment the teacher owns. Rename, change a due date, share or archive right on the row;
 // select several to move their due dates together. Open one for its results, problems and settings.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { collection, doc, getDocs, query, updateDoc, where } from "firebase/firestore";
-import { Globe, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Globe, Lock, RotateCcw, Search, ShieldAlert, ShieldCheck } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArchiveIcon as AnimatedArchive } from "@animateicons/react/lucide/archive-icon";
 import { CirclePlusIcon as AnimatedCirclePlus } from "@animateicons/react/lucide/circle-plus-icon";
@@ -22,6 +23,7 @@ import { undoToast } from "@/lib/undo-toast";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -68,10 +70,23 @@ const STATUS = [
 ] as const;
 type Status = (typeof STATUS)[number]["value"];
 
+const VALID_STATUS = new Set<string>(STATUS.map((s) => s.value));
+const VALID_SORT = new Set(["dueDateAsc", "dueDateDesc", "titleAsc", "titleDesc"]);
+
 const time = (d: Date | null, missing: number) => (d ? d.getTime() : missing);
 
 export default function AssignmentsPage() {
+  return (
+    <Suspense fallback={null}>
+      <AssignmentsPageInner />
+    </Suspense>
+  );
+}
+
+function AssignmentsPageInner() {
   const { user } = useAuth();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { classes, archivedClasses, classId } = useSelectedClass({ allowAll: true });
   // Archiving a class puts its assignments away too: they leave "All but archived" and show under
   // "Archived", marked "Class archived".
@@ -79,11 +94,59 @@ export default function AssignmentsPage() {
     () => new Set((archivedClasses ?? []).map((c) => c.id)),
     [archivedClasses],
   );
+  const paramStatus = searchParams?.get("status");
+  const paramSort = searchParams?.get("sort");
   const [rows, setRows] = useState<Row[] | null>(null);
-  const [status, setStatus] = useState<Status>("all");
-  const [sort, setSort] = useState("dueDateAsc");
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [status, setStatusState] = useState<Status>(
+    paramStatus && VALID_STATUS.has(paramStatus) ? (paramStatus as Status) : "all",
+  );
+  const [sort, setSortState] = useState(
+    paramSort && VALID_SORT.has(paramSort) ? paramSort : "dueDateAsc",
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const selectionScope = `${classId}:${status}`;
+  const [selectionState, setSelectionState] = useState<{ scope: string; ids: Set<string> }>({
+    scope: selectionScope,
+    ids: new Set(),
+  });
+  const selected = useMemo(
+    () => (selectionState.scope === selectionScope ? selectionState.ids : new Set<string>()),
+    [selectionState, selectionScope],
+  );
+  const setSelected = useCallback(
+    (next: Set<string> | ((cur: Set<string>) => Set<string>)) => {
+      setSelectionState((prev) => {
+        const cur = prev.scope === selectionScope ? prev.ids : new Set<string>();
+        const ids = typeof next === "function" ? next(cur) : next;
+        return { scope: selectionScope, ids };
+      });
+    },
+    [selectionScope],
+  );
   const [shiftBy, setShiftBy] = useState("1");
+
+  const updateUrl = useCallback(
+    (nextStatus: Status, nextSort: string) => {
+      const params = new URLSearchParams(searchParams?.toString() ?? "");
+      if (nextStatus === "all") params.delete("status");
+      else params.set("status", nextStatus);
+      if (nextSort === "dueDateAsc") params.delete("sort");
+      else params.set("sort", nextSort);
+      const qs = params.toString();
+      router.replace(qs ? `/teacher/assignments?${qs}` : "/teacher/assignments", { scroll: false });
+    },
+    [router, searchParams],
+  );
+
+  const setStatus = (next: Status) => {
+    setStatusState(next);
+    updateUrl(next, sort);
+  };
+
+  const setSort = (next: string) => {
+    setSortState(next);
+    updateUrl(status, next);
+  };
 
   const uid = user?.uid;
   const load = useCallback(async () => {
@@ -134,8 +197,10 @@ export default function AssignmentsPage() {
 
   const visible = useMemo(() => {
     const now = new Date();
+    const needle = searchQuery.trim().toLowerCase();
     const list = (rows ?? []).filter((r) => {
       if (classId !== ALL_CLASSES && r.courseId !== classId) return false;
+      if (needle && !r.title.toLowerCase().includes(needle)) return false;
       const putAway = isPutAway(
         r.archived ? { archivedAt: true } : { courseId: r.courseId },
         archivedClassIds,
@@ -154,7 +219,7 @@ export default function AssignmentsPage() {
       if (sort === "titleAsc") return a.title.localeCompare(b.title, undefined, { numeric: true });
       return b.title.localeCompare(a.title, undefined, { numeric: true });
     });
-  }, [rows, classId, status, sort, archivedClassIds]);
+  }, [rows, classId, status, sort, archivedClassIds, searchQuery]);
 
   const selectedRows = visible.filter((r) => selected.has(r.id));
   const toggle = (id: string, on: boolean) =>
@@ -234,20 +299,40 @@ export default function AssignmentsPage() {
     }
   }
 
-  async function archiveSelected() {
+  async function setSelectedArchived(archived: boolean) {
     const targets = selectedRows;
-    const setAll = async (archived: boolean) => {
-      await Promise.all(targets.map((r) => updateAssignment(r.id, { archived })));
-      targets.forEach((r) => patchRow(r.id, { archived }));
-    };
-    try {
-      await setAll(true);
-      setSelected(new Set());
-      undoToast(`Archived ${targets.length} assignment${targets.length === 1 ? "" : "s"}`, () =>
-        setAll(false),
+    const apply = async (list: Row[], nextArchived: boolean) => {
+      const results = await Promise.allSettled(
+        list.map((r) => updateAssignment(r.id, { archived: nextArchived })),
       );
-    } catch {
-      toast.error("Could not archive every assignment. Please try again.");
+      const succeeded: Row[] = [];
+      list.forEach((r, i) => {
+        if (results[i].status === "fulfilled") {
+          patchRow(r.id, { archived: nextArchived });
+          succeeded.push(r);
+        }
+      });
+      return { succeeded, failed: list.length - succeeded.length };
+    };
+    const { succeeded, failed } = await apply(targets, archived);
+    if (succeeded.length > 0) {
+      setSelected((cur) => {
+        const next = new Set(cur);
+        succeeded.forEach((r) => next.delete(r.id));
+        return next;
+      });
+    }
+    if (failed > 0) {
+      toast.error(
+        `Could not ${archived ? "archive" : "restore"} ${failed} assignment${failed === 1 ? "" : "s"}. Please try again.`,
+      );
+    } else if (succeeded.length > 0) {
+      undoToast(
+        `${archived ? "Archived" : "Restored"} ${succeeded.length} assignment${succeeded.length === 1 ? "" : "s"}`,
+        async () => {
+          await apply(succeeded, !archived);
+        },
+      );
     }
   }
 
@@ -270,7 +355,29 @@ export default function AssignmentsPage() {
 
       <Card className="min-w-0 gap-0 py-0">
         <CardHeader className="flex flex-wrap items-end justify-between gap-3 px-4 py-4 sm:px-5">
-          <div className="grid w-full max-w-md gap-3 sm:grid-cols-2">
+          <div className="grid w-full max-w-2xl gap-3 sm:grid-cols-3">
+            <div className="min-w-0 space-y-1.5">
+              <label
+                htmlFor="assignment-search"
+                className="block text-xs font-medium text-muted-foreground"
+              >
+                Search
+              </label>
+              <div className="relative">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  id="assignment-search"
+                  type="search"
+                  placeholder="Filter by title…"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-9 pl-8 text-sm"
+                />
+              </div>
+            </div>
             <div className="min-w-0 space-y-1.5">
               <label
                 htmlFor="assignment-status"
@@ -326,8 +433,8 @@ export default function AssignmentsPage() {
                 : status === "archived"
                   ? "Nothing archived. Archived assignments are hidden from students and can be restored."
                   : rows.length === 0
-                    ? "No assignments yet. Assign a ready-made unit from Course, or write your own with New assignment."
-                    : "No assignments match. Try another class or “All but archived”."}
+                    ? "No assignments yet. Assign a ready-made unit from Course, or write your own with Create assignment."
+                    : "No assignments match. Try another class, search term, or “All but archived”."}
             </div>
           ) : (
             <Table aria-label="Assignments">
@@ -424,9 +531,15 @@ export default function AssignmentsPage() {
                         title={row.title}
                         archived={row.archived}
                         onChanged={(archived) => patchRow(row.id, { archived })}
-                        onDeleted={() =>
-                          setRows((cur) => (cur ?? []).filter((r) => r.id !== row.id))
-                        }
+                        onDeleted={() => {
+                          setRows((cur) => (cur ?? []).filter((r) => r.id !== row.id));
+                          setSelected((cur) => {
+                            if (!cur.has(row.id)) return cur;
+                            const next = new Set(cur);
+                            next.delete(row.id);
+                            return next;
+                          });
+                        }}
                       />
                     </TableCell>
                   </TableRow>
@@ -461,8 +574,12 @@ export default function AssignmentsPage() {
           <Button size="sm" variant="outline" onClick={shiftSelected}>
             Move
           </Button>
-          {status !== "archived" && (
-            <Button size="sm" variant="ghost" onClick={archiveSelected}>
+          {status === "archived" ? (
+            <Button size="sm" variant="ghost" onClick={() => setSelectedArchived(false)}>
+              <RotateCcw className="size-3.5" /> Restore
+            </Button>
+          ) : (
+            <Button size="sm" variant="ghost" onClick={() => setSelectedArchived(true)}>
               <ClickIcon icon={AnimatedArchive} /> Archive
             </Button>
           )}

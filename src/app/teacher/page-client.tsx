@@ -27,6 +27,7 @@ import Link from "next/link";
 import { NAV_ICONS } from "@/components/nav-icons";
 import { useRouter } from "next/navigation";
 import { isCurrentAssignment, timeOf } from "@/lib/assignment-listing";
+import { parseDueDate } from "@/lib/due-date";
 import { WELCOME_SKIPPED_KEY } from "@/lib/first-run";
 import { RundownDialog } from "@/components/ui/rundown-dialog";
 import {
@@ -170,13 +171,8 @@ async function countMyStudents(teacherId: string, courseIds: string[]): Promise<
 }
 
 function assignmentDueLabel(dueDate: RecentAssignment["dueDate"]) {
-  if (!dueDate) return "No due date";
-
-  const date =
-    typeof dueDate === "object" && "seconds" in dueDate
-      ? new Date(dueDate.seconds * 1000)
-      : new Date(dueDate);
-  return `Due ${date.toLocaleDateString()}`;
+  const date = parseDueDate(dueDate as never);
+  return date ? `Due ${date.toLocaleDateString()}` : "No due date";
 }
 
 export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }) {
@@ -197,6 +193,7 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
   const [recentAssignments, setRecentAssignments] = useState<RecentAssignment[]>([]);
   const [pendingGrading, setPendingGrading] = useState<PendingSubmission[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
+  const [hasAnyCourse, setHasAnyCourse] = useState(false);
   const [dataReady, setDataReady] = useState(false);
   const [setupOverride, setSetupOverride] = useState<"started" | "done" | null>(null);
   const classManager = useClassManager({
@@ -239,23 +236,31 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
         if (!active) return;
 
         const courseDocs = courseSnapshot.docs;
-        setCourses(courseDocs.map((doc) => ({ id: doc.id, ...doc.data() }) as Course));
-        setClassAssignmentIds(
-          assignmentsSnap.docs.map((doc) => doc.data().courseId).filter(Boolean),
+        const activeCourseDocs = courseDocs.filter((d) => !d.data().archivedAt);
+        const archivedClassIds = new Set(
+          courseDocs.filter((d) => d.data().archivedAt).map((d) => d.id),
         );
+        // Same rule as My Assignments: no archived assignments, none in archived classes, and not the
+        // published course library.
+        const current = assignmentsSnap.docs.filter((d) =>
+          isCurrentAssignment(d.data(), archivedClassIds),
+        );
+        setHasAnyCourse(courseDocs.length > 0);
+        setCourses(activeCourseDocs.map((doc) => ({ id: doc.id, ...doc.data() }) as Course));
+        setClassAssignmentIds(current.map((doc) => doc.data().courseId).filter(Boolean));
 
-        const myCourseIdsArr = courseDocs.slice(0, 30).map((doc) => doc.id);
+        const myCourseIdsArr = activeCourseDocs.slice(0, 30).map((doc) => doc.id);
+        // Submissions can't be queried by teacher, so count per chunk of the teacher's current assignments.
+        const myAssignmentIdsArr = current.map((d) => d.id);
+        const subChunks = chunk(myAssignmentIdsArr, SUBMISSION_QUERY_CHUNK);
         // RT-29 / I-012: totals come from aggregate count queries (1 billed read per 1000 index entries)
         // instead of downloading every student and submission document.
-        const totalStudents = await countMyStudents(user.uid, myCourseIdsArr);
+        const [totalStudents, countParts] = await Promise.all([
+          countMyStudents(user.uid, myCourseIdsArr),
+          Promise.all(subChunks.map((ids) => countSubmissionParts(ids).catch(() => zeroParts))),
+        ]);
         if (!active) return;
 
-        // Submissions can't be queried by teacher, so count per chunk of the teacher's assignments.
-        const myAssignmentIdsArr = assignmentsSnap.docs.map((d) => d.id);
-        const subChunks = chunk(myAssignmentIdsArr, SUBMISSION_QUERY_CHUNK);
-        const countParts = await Promise.all(
-          subChunks.map((ids) => countSubmissionParts(ids).catch(() => zeroParts)),
-        );
         // Only look inside chunks the counts say contain something waiting to be graded.
         const chunksWithPending = subChunks.filter(
           (_, i) => summarizeSubmissionCounts([countParts[i]]).pendingSubmissions > 0,
@@ -263,14 +268,6 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
         const pendingSubmissionDocs = await firstPendingSubmissions(chunksWithPending, 3);
 
         if (!active) return;
-        // Same rule as My Assignments: no archived assignments, none in archived classes, and not the
-        // published course library.
-        const archivedClassIds = new Set(
-          courseDocs.filter((d) => d.data().archivedAt).map((d) => d.id),
-        );
-        const current = assignmentsSnap.docs.filter((d) =>
-          isCurrentAssignment(d.data(), archivedClassIds),
-        );
         setStats({
           totalAssignments: current.length,
           totalStudents,
@@ -322,9 +319,10 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
     };
   }, [user, retry]);
 
-  // A teacher with no classes goes to the guided first-run page (unless they skipped it before).
+  // A teacher with no classes (not even archived ones) goes to the guided first-run page.
   useEffect(() => {
-    if (!dataReady || setupError || !networkId || !profile || courses.length > 0) return;
+    if (!dataReady || setupError || !networkId || !profile || hasAnyCourse || courses.length > 0)
+      return;
     let skipped = profile.preferences?.welcomeSkipped === true;
     try {
       skipped ||= localStorage.getItem(WELCOME_SKIPPED_KEY) === "1";
@@ -332,7 +330,7 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
       /* storage unavailable */
     }
     if (!skipped) router.replace("/teacher/welcome");
-  }, [dataReady, setupError, networkId, profile, courses.length, router]);
+  }, [dataReady, setupError, networkId, profile, hasAnyCourse, courses.length, router]);
 
   function retrySetup() {
     setNetworkError(false);
@@ -524,16 +522,23 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
         dataReady={dataReady}
         pending={{
           action: (
-            <Button
-              variant="ghost"
-              size="sm"
-              asChild
-              className="h-7 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <Link href="/teacher/grades">
-                Gradebook <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
-              </Link>
-            </Button>
+            <div className="flex items-center gap-2">
+              {stats.pendingSubmissions > 0 && (
+                <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                  {stats.pendingSubmissions} waiting
+                </span>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                asChild
+                className="h-7 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <Link href="/teacher/grades">
+                  Gradebook <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
+                </Link>
+              </Button>
+            </div>
           ),
           rows: pendingGrading.map((submission) => (
             <li

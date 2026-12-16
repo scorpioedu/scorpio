@@ -8,7 +8,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { Button } from "@/components/ui/button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
-import { db } from "@/lib/firebase";
+import { db, logout } from "@/lib/firebase";
 import { inviteAuthPath } from "@/lib/onboarding-links";
 
 export function InviteActions({
@@ -59,11 +59,38 @@ export function InviteActions({
     );
   }
 
-  if (profile?.role !== (studentInvite ? "student" : "teacher")) {
+  if (!profile) {
     return (
-      <p className="text-sm">
-        Sign in with a {studentInvite ? "student" : "teacher"} account to use this invite.
-      </p>
+      <div className="space-y-3">
+        <p className="text-sm">Finish setting up your account to use this invite.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link href={inviteAuthPath("login", kind, code)}>Finish sign-up</Link>
+          </Button>
+          <Button variant="outline" onClick={() => logout().catch(() => {})}>
+            Sign out
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (profile.role !== (studentInvite ? "student" : "teacher")) {
+    const currentDashboard = profile.role === "teacher" ? "/teacher" : "/student";
+    return (
+      <div className="space-y-3">
+        <p className="text-sm">
+          Sign in with a {studentInvite ? "student" : "teacher"} account to use this invite.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => logout().catch(() => {})}>
+            Sign out &amp; switch account
+          </Button>
+          <Button asChild variant="ghost">
+            <Link href={currentDashboard}>Go to dashboard</Link>
+          </Button>
+        </div>
+      </div>
     );
   }
 
@@ -80,7 +107,7 @@ export function InviteActions({
           body: JSON.stringify({ action, code }),
         },
       );
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Could not join. Try again.");
       if (studentInvite && action === "join") confettiOnArrival();
       window.location.assign(destination);

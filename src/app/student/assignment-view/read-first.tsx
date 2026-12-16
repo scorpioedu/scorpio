@@ -111,7 +111,7 @@ export function ReadFirst({
         )}
       </div>
       <p className="text-sm text-muted-foreground">
-        Your teacher wants you to read {topics.length === 1 ? "this lesson" : "these lessons"}{" "}
+        Your teacher wants you to read {required.length === 1 ? "this lesson" : "these lessons"}{" "}
         before the problems. Open each one and mark it read when you&apos;re done.
       </p>
       {broken && (

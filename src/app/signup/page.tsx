@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { inviteAuthPath, STUDY_HOME, studyNextPath } from "@/lib/onboarding-links";
 import { register, startSession, type SignupResult } from "@/lib/firebase";
 import { VerifyEmailStep } from "@/components/auth/verify-email-step";
@@ -59,8 +59,9 @@ function SignupForm() {
     ? inviteAuthPath("login", "network", teacherInvite)
     : classInvite
       ? inviteAuthPath("login", "class", classInvite)
-      : "/login";
-  const router = useRouter();
+      : studyNext
+        ? `/login?next=${encodeURIComponent(studyNext)}`
+        : "/login";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -79,10 +80,9 @@ function SignupForm() {
   const [sent, setSent] = useState<Extract<SignupResult, { status: "sent" }> | null>(null);
 
   // A student who joined no class has nothing on Home yet, so they start in Study (or the Study
-  // page a link asked for).
+  // page a link asked for). Hard navigation ensures middleware sees the new __session cookie.
   const enter = (role: "teacher" | "student", joinedClass = !!classCode.trim()) => {
-    router.refresh();
-    router.push(
+    window.location.assign(
       role === "teacher" ? "/teacher" : (studyNext ?? (joinedClass ? "/student" : STUDY_HOME)),
     );
   };
@@ -160,10 +160,10 @@ function SignupForm() {
 
     try {
       const result = await register(
-        email,
+        email.trim(),
         password,
         role,
-        name,
+        name.trim(),
         (role === "teacher" ? accessCode : classCode).trim(),
       );
       if (result.status === "sent") return setSent(result);
@@ -194,12 +194,7 @@ function SignupForm() {
 
   return (
     <AuthSplit side="left" wide>
-      {(teacherInvite || classInvite) && (
-        <InviteCelebration
-          kind={teacherInvite ? "network" : "class"}
-          code={teacherInvite || classInvite}
-        />
-      )}
+      {teacherInvite && <InviteCelebration kind="network" code={teacherInvite} />}
       <motion.div
         initial={{ y: 12, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
@@ -354,6 +349,7 @@ function SignupForm() {
                   </motion.div>
                   {error && (
                     <motion.p
+                      role="alert"
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
                       className="text-sm font-medium text-destructive bg-destructive/10 p-2 rounded-md border border-destructive/20"
@@ -579,6 +575,7 @@ function SignupForm() {
                     </motion.div>
                     {error && (
                       <motion.p
+                        role="alert"
                         initial={{ opacity: 0, scale: 0.95 }}
                         animate={{ opacity: 1, scale: 1 }}
                         className="text-sm font-medium text-destructive bg-destructive/10 p-2 rounded-md border border-destructive/20"

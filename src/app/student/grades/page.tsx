@@ -53,21 +53,29 @@ export default function StudentGradesPage() {
   const { user, profile } = useAuth();
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
   // Rows showing their problems. Until the student opens or closes one, the newest graded
   // submission with problems is open.
   const [openRows, setOpenRows] = useState<Set<string> | null>(null);
 
+  const uid = user?.uid;
+  const profileTeacherId = profile?.teacherId;
+  const profileCourseId = profile?.courseId;
+
   useEffect(() => {
+    let active = true;
     async function fetchGrades() {
-      if (!user) return;
+      if (!uid) return;
+      setLoadError(false);
 
       try {
-        let studentTeacherId = profile?.teacherId;
-        let studentCourseId = profile?.courseId;
+        let studentTeacherId = profileTeacherId;
+        let studentCourseId = profileCourseId;
 
         if (!studentTeacherId || !studentCourseId) {
           try {
-            const studentDoc = await getDoc(doc(db, "students", user.uid));
+            const studentDoc = await getDoc(doc(db, "students", uid));
             if (studentDoc.exists()) {
               const studentData = studentDoc.data();
               studentTeacherId = studentTeacherId || studentData.teacherId;
@@ -90,20 +98,48 @@ export default function StudentGradesPage() {
           }
         }
 
-        const q = query(collection(db, "submissions"), where("studentId", "==", user.uid));
-        const snapshot = await getDocs(q);
-        const raw: RawSubmission[] = snapshot.docs.map((d) => ({ id: d.id, data: d.data() }));
-
-        // An assignment the student cannot read (rules deny legacy, deleted or other-class ones) is skipped on
-        // its own; it used to reject the whole load and leave the page showing no grades at all.
-        const assignments = await loadAssignments(
-          assignmentIdsOf(raw),
-          async (id) => {
-            const assignmentDoc = await getDoc(doc(db, "assignments", id));
-            return assignmentDoc.exists() ? (assignmentDoc.data() as AssignmentInfo) : null;
-          },
-          (id, e) => console.error("Could not read assignment", id, e),
+        const submissionsPromise = getDocs(
+          query(collection(db, "submissions"), where("studentId", "==", uid)),
         );
+        const classAssignmentsPromise = studentCourseId
+          ? getDocs(
+              query(
+                collection(db, "assignments"),
+                where("courseId", "==", studentCourseId),
+                where("answerKeySeparated", "==", true),
+              ),
+            ).catch(() => null)
+          : Promise.resolve(null);
+
+        const [snapshot, classAssignmentsSnap] = await Promise.all([
+          submissionsPromise,
+          classAssignmentsPromise,
+        ]);
+        if (!active) return;
+
+        const raw: RawSubmission[] = snapshot.docs.map((d) => ({ id: d.id, data: d.data() }));
+        const assignments = new Map<string, AssignmentInfo | null>();
+        if (classAssignmentsSnap) {
+          for (const d of classAssignmentsSnap.docs) {
+            assignments.set(d.id, d.data() as AssignmentInfo);
+          }
+        }
+
+        // Only fetch per-doc for assignments not already returned by the class query.
+        const missingIds = assignmentIdsOf(raw).filter((id) => !assignments.has(id));
+        if (missingIds.length > 0) {
+          const extra = await loadAssignments(
+            missingIds,
+            async (id) => {
+              const assignmentDoc = await getDoc(doc(db, "assignments", id));
+              return assignmentDoc.exists() ? (assignmentDoc.data() as AssignmentInfo) : null;
+            },
+            (id, e) => console.error("Could not read assignment", id, e),
+          );
+          for (const [id, info] of extra) assignments.set(id, info);
+        }
+        if (!active) return;
+
         const filteredSubmissions = buildSubmissionRows(raw, assignments, {
           courseId: studentCourseId,
           teacherId: studentTeacherId,
@@ -112,13 +148,17 @@ export default function StudentGradesPage() {
         setSubmissions(filteredSubmissions);
       } catch (error) {
         console.error("Error fetching grades:", error);
+        if (active) setLoadError(true);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     fetchGrades();
-  }, [user, profile]);
+    return () => {
+      active = false;
+    };
+  }, [uid, profileTeacherId, profileCourseId, retry]);
 
   const stats = useMemo(() => {
     const graded = submissions.filter((s) => s.graded && s.score !== null);
@@ -153,6 +193,25 @@ export default function StudentGradesPage() {
         description="Everything you turned in, with your scores and your teacher’s feedback."
       />
 
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
+        >
+          <span>Couldn&apos;t load your grades right now.</span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setLoading(true);
+              setRetry((n) => n + 1);
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+
       <section aria-label="Grade summary" className="grid gap-3 lg:grid-cols-[1.3fr_2fr]">
         {/* The average, large, with the recent scores as coloured bars. */}
         <div className="rounded-2xl border border-border bg-card p-5">
@@ -174,7 +233,7 @@ export default function StudentGradesPage() {
                       key={s.id}
                       title={`${s.assignmentTitle}: ${s.score}%`}
                       className={`rounded-t-md ${TONE[scoreTone(s.score)].solid}`}
-                      style={{ height: `${Math.max(8, s.score as number)}%` }}
+                      style={{ height: `${Math.min(100, Math.max(8, s.score as number))}%` }}
                     />
                   ) : (
                     <div key={`empty-${i}`} className="h-1.5 rounded-full bg-muted" />
@@ -248,7 +307,7 @@ export default function StudentGradesPage() {
                         </span>
                       </div>
                     </div>
-                    {hasAnswers(submission) && (
+                    {(hasAnswers(submission) || !!submission.feedback?.trim()) && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -258,7 +317,11 @@ export default function StudentGradesPage() {
                         onClick={() => toggleRow(submission.id)}
                       >
                         <span className="hidden sm:inline">
-                          {isOpen ? "Hide problems" : "Problems"}
+                          {isOpen
+                            ? "Hide details"
+                            : hasAnswers(submission)
+                              ? "Problems"
+                              : "Feedback"}
                         </span>
                         <ClickIcon
                           icon={AnimatedChevronDown}
@@ -271,9 +334,21 @@ export default function StudentGradesPage() {
                   {isOpen && (
                     <div
                       id={`problems-${submission.id}`}
-                      className="border-t border-border bg-muted/10 px-4 py-4 sm:px-5"
+                      className="space-y-4 border-t border-border bg-muted/10 px-4 py-4 sm:px-5"
                     >
-                      <QuestionList answers={submission.answers!} compact />
+                      {submission.feedback?.trim() && (
+                        <div className="rounded-lg border border-border bg-card px-3.5 py-2.5 text-sm">
+                          <p className="text-xs font-medium text-muted-foreground">
+                            Teacher feedback
+                          </p>
+                          <div className="mt-1 break-words">
+                            <MarkdownRenderer noProse>{submission.feedback}</MarkdownRenderer>
+                          </div>
+                        </div>
+                      )}
+                      {hasAnswers(submission) && (
+                        <QuestionList answers={submission.answers!} compact />
+                      )}
                     </div>
                   )}
                 </li>

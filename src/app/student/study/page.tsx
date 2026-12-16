@@ -141,7 +141,7 @@ export default function StudyHomePage() {
         </Button>
       </WorkspaceHeader>
 
-      {state.status === "loading" ? (
+      {state.status === "loading" || (!courseId && roadmapState.status === "loading") ? (
         <StudySkeleton />
       ) : state.status === "error" ? (
         <div role="alert" className="space-y-3 rounded-2xl border border-border bg-card p-5">
@@ -244,7 +244,7 @@ function StudyHome({
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-        {progress.lastTopic ? (
+        {progress.lastTopic && progress.lastTopic.courseId === course.id ? (
           <ContinueCard progress={progress} />
         ) : (
           <StartCard course={course} roadmap={roadmap} />
@@ -505,7 +505,18 @@ function ReviewCard({
                 : "Review"}
             </h2>
           </div>
-          <Button variant="ghost" size="sm" onClick={() => setRun({ phase: "idle" })}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              if (answered.current > 0 && !refreshed) {
+                loadProgress(authenticatedFetch)
+                  .then(onProgress)
+                  .catch(() => undefined);
+              }
+              setRun({ phase: "idle" });
+            }}
+          >
             {review.problems.length === 0 ? "Close" : "Stop review"}
           </Button>
         </div>

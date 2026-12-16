@@ -4,7 +4,7 @@ import { celebrateFirst } from "@/lib/first-time";
 import { WorkspaceHeader } from "@/components/ui/workspace";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
-import { useCallback, useEffect, useState, useRef, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, Suspense } from "react";
 import { useModalA11y } from "@/hooks/use-modal-a11y";
 import { getTimerExpiryAction, GRACE_PERIOD_SECONDS, resumeTimer } from "@/lib/assignment-timer";
 import { isCountedLeave } from "@/lib/leave-detection";
@@ -173,9 +173,14 @@ function AssignmentDetailContent() {
   const isMobile = useIsMobile();
   const searchParams = useSearchParams();
   const id = searchParams ? (searchParams.get("id") ?? "") : "";
-  // Opened from Grades ("Full view"): Back returns there instead of to Assignments.
+  // Opened from Grades ("Full view") or Home: Back returns there instead of to Assignments.
+  const fromParam = searchParams?.get("from");
   const backHref =
-    searchParams?.get("from") === "grades" ? "/student/grades" : "/student/assignments";
+    fromParam === "grades"
+      ? "/student/grades"
+      : fromParam === "home"
+        ? "/student"
+        : "/student/assignments";
   // Home's "Start your first assignment" adds this: a new student gets the short briefing first.
   const firstAssignment = searchParams?.get("first") === "1";
   const router = useRouter();
@@ -330,23 +335,57 @@ function AssignmentDetailContent() {
     };
   }, [ignoreNextBlurRef, assignment, submitted, hasStarted]);
 
-  useEffect(() => {
-    async function fetchAssignment() {
-      if (!id || !user) return;
+  const uid = user?.uid;
+  const profileCourseId = profile?.courseId;
+  const profileTeacherId = profile?.teacherId;
 
+  useEffect(() => {
+    if (!id || !uid) return;
+    let active = true;
+    draftReadyRef.current = false;
+    lastSyncedRef.current = {};
+    timeRanOutAwayRef.current = false;
+    setLoading(true);
+    setAssignment(null);
+    setAnswers({});
+    setSubmitted(false);
+    setSubmitError(null);
+    setExistingSubmission(null);
+    setSolutions(null);
+    setUploadedFiles([]);
+    setUploadProgress({});
+    setUnfocusCount(0);
+    setHasStarted(false);
+    setTimeLeft(null);
+    setTimerActive(false);
+    setInGracePeriod(false);
+    setAutosaveStatus("idle");
+
+    async function fetchAssignment() {
+      if (!uid) return;
       try {
-        const docSnap = await getDoc(doc(db, "assignments", id));
+        const submissionsQuery = query(
+          collection(db, "submissions"),
+          where("assignmentId", "==", id),
+          where("studentId", "==", uid),
+        );
+        const [docSnap, submissionsSnap] = await Promise.all([
+          getDoc(doc(db, "assignments", id)),
+          getDocs(submissionsQuery),
+        ]);
+        if (!active) return;
+
         if (docSnap.exists()) {
           const data = docSnap.data();
 
           // Check if student belongs to this teacher or course (New Unified Logic)
-          let studentCourseId = profile?.courseId;
-          let studentTeacherId = profile?.teacherId;
+          let studentCourseId = profileCourseId;
+          let studentTeacherId = profileTeacherId;
 
           // Fallback to legacy if profile is not yet fully populated or missing
           if (!studentCourseId || !studentTeacherId) {
             try {
-              const studentDoc = await getDoc(doc(db, "students", user.uid));
+              const studentDoc = await getDoc(doc(db, "students", uid));
               if (studentDoc.exists()) {
                 const sData = studentDoc.data();
                 studentCourseId = studentCourseId || sData.courseId;
@@ -370,6 +409,7 @@ function AssignmentDetailContent() {
             }
           }
           // --- LEGACY RESOLUTION END ---
+          if (!active) return;
 
           if (data.courseId) {
             // Strict Course Check
@@ -416,13 +456,6 @@ function AssignmentDetailContent() {
 
           setAssignment(assignmentData);
 
-          // Check for existing submission
-          const submissionsQuery = query(
-            collection(db, "submissions"),
-            where("assignmentId", "==", id),
-            where("studentId", "==", user.uid),
-          );
-          const submissionsSnap = await getDocs(submissionsQuery);
           if (!submissionsSnap.empty) {
             const existingData = submissionsSnap.docs[0].data();
             setExistingSubmission({ ...existingData, id: submissionsSnap.docs[0].id });
@@ -446,12 +479,12 @@ function AssignmentDetailContent() {
               const restored = pickStartingAnswers(
                 existingAnswers,
                 toMillis(existingData.updatedAt),
-                readLocalDraft(localDraftKey(id, user.uid)),
+                readLocalDraft(localDraftKey(id, uid)),
               );
               setAnswers(restored.answers);
               if (restored.fromLocal) setAutosaveStatus("unsaved");
             } else {
-              clearLocalDraft(localDraftKey(id, user.uid));
+              clearLocalDraft(localDraftKey(id, uid));
               setAnswers(existingAnswers);
             }
           } else if (
@@ -466,7 +499,7 @@ function AssignmentDetailContent() {
           }
           if (submissionsSnap.empty) {
             // Nothing on the server yet, but answers typed here before the first sync.
-            const local = readLocalDraft(localDraftKey(id, user.uid));
+            const local = readLocalDraft(localDraftKey(id, uid));
             if (local && !sameAnswers(local.answers, {})) {
               setAnswers(local.answers);
               setAutosaveStatus("unsaved");
@@ -479,8 +512,8 @@ function AssignmentDetailContent() {
           const handedIn =
             !submissionsSnap.empty && submissionsSnap.docs[0].data().status !== "draft";
           if (assignmentData.timeLimit && !handedIn) {
-            const startKey = `assignment_start_${id}_${user.uid}`;
-            const limitKey = `assignment_limit_${id}_${user.uid}`;
+            const startKey = `assignment_start_${id}_${uid}`;
+            const limitKey = `assignment_limit_${id}_${uid}`;
             const startedAt = Number(localStorage.getItem(startKey));
             const startedLimit = localStorage.getItem(limitKey);
             // The limit the clock was started under. A start saved before this was recorded counts
@@ -520,18 +553,22 @@ function AssignmentDetailContent() {
       } catch (error) {
         console.error("Error fetching assignment:", error);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
     fetchAssignment();
-  }, [id, user, profile, firstAssignment]);
+    return () => {
+      active = false;
+    };
+  }, [id, uid, profileCourseId, profileTeacherId, firstAssignment]);
 
-  // Correct answers and worked solutions. The server decides what this student may see (graded,
-  // and past the due date); a failure leaves the page as it is without them.
+  // Correct answers and worked solutions. Only requested once handed in or graded, so opening
+  // an unfinished assignment doesn't spend rate-limit budget or Firestore reads.
   const [solutions, setSolutions] = useState<SolutionsResponse | null>(null);
   const assignmentId = assignment?.id;
+  const isGraded = !!existingSubmission?.graded;
   useEffect(() => {
-    if (!assignmentId || !user) return;
+    if (!assignmentId || !uid || (!submitted && !isGraded)) return;
     let active = true;
     authenticatedFetch(`/api/assignments/${encodeURIComponent(assignmentId)}/solutions`)
       .then((res) => (res.ok ? res.json() : null))
@@ -542,15 +579,21 @@ function AssignmentDetailContent() {
     return () => {
       active = false;
     };
-  }, [assignmentId, user]);
+  }, [assignmentId, uid, submitted, isGraded]);
+
+  const gradedAnswerMap = useMemo(() => {
+    const map = new Map<string, SubmissionAnswer>();
+    if (!isGraded || !existingSubmission?.answers) return map;
+    for (const a of existingSubmission.answers) {
+      map.set(a.questionId, a);
+    }
+    return map;
+  }, [isGraded, existingSubmission?.answers]);
 
   // Guides are loaded only for graded work whose answers carry a misconception tag.
-  const isGraded = !!existingSubmission?.graded;
   const taggedUnits = isGraded
     ? (assignment?.questions ?? []).flatMap((q) => {
-        const tags = existingSubmission?.answers?.find(
-          (a) => a.questionId === q.id,
-        )?.misconceptions;
+        const tags = gradedAnswerMap.get(q.id)?.misconceptions;
         const unit = guideUnitOf(q.apTopic);
         return unit !== null && Array.isArray(tags) && tags.length ? [unit] : [];
       })
@@ -812,9 +855,10 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
       toast.error("Some files were not added:\n" + invalidFiles.join("\n"));
     }
 
-    setUploadedFiles([...uploadedFiles, ...validFiles]);
-    // Reset upload progress for new files
+    setUploadedFiles((prev) => [...prev, ...validFiles]);
+    // Reset upload progress for new files and clear input so re-selecting a removed file fires onChange
     setUploadProgress({});
+    e.target.value = "";
   };
 
   const removeFile = (index: number) => {
@@ -923,11 +967,19 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
 
   const handleSaveDraft = () => saveDraftToServer(false);
 
-  // Every change goes to this browser's copy at once.
+  // Debounce localStorage writes so typing doesn't synchronously serialize on every keystroke,
+  // and flush on pagehide so closing/refreshing immediately after typing never drops answers.
   useEffect(() => {
     if (!draftReadyRef.current || !assignment || !user || submitted) return;
-    writeLocalDraft(localDraftKey(assignment.id, user.uid), answers);
+    const key = localDraftKey(assignment.id, user.uid);
     if (!sameAnswers(answers, lastSyncedRef.current)) setAutosaveStatus("unsaved");
+    const flush = () => writeLocalDraft(key, answersRef.current);
+    const timer = window.setTimeout(flush, 350);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", flush);
+    };
   }, [answers, assignment, user, submitted]);
 
   useEffect(() => {
@@ -966,7 +1018,9 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
   }, [autosaveOn]);
 
   const handleBackClick = () => {
-    if (submitted || !hasStarted) {
+    const hasUnsavedWork =
+      !sameAnswers(answersRef.current, lastSyncedRef.current) || uploadedFiles.length > 0;
+    if (submitted || !hasStarted || (!assignment?.lockdownMode && !hasUnsavedWork)) {
       router.push(backHref);
       return;
     }
@@ -975,15 +1029,13 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
 
   const handleSaveAndLeave = async () => {
     if (await handleSaveDraft()) {
-      router.push("/student/assignments");
+      router.push(backHref);
     }
   };
 
   const handleSubmit = async () => {
-    console.log("handleSubmit called");
     setSubmitError(null);
     if (!assignment || !user || submittingRef.current) return;
-    ignoreNextBlurRef.current = true;
     // Validate work submission
     if (assignment.requireWorkSubmission && uploadedFiles.length === 0 && !timeUpRef.current) {
       toast.error("Please upload your work (PDF or images) before submitting.");
@@ -994,6 +1046,11 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
     setUploadProgress({}); // Reset progress
 
     try {
+      // Wait for any in-flight autosave so a draft POST can't overwrite the submitted status.
+      if (savingRef.current) {
+        await savingRef.current.catch(() => false);
+      }
+
       // Upload files to Firebase Storage (Blaze plan compatible)
       let workFilesData: WorkFile[] = [];
       if (uploadedFiles.length > 0) {
@@ -1006,10 +1063,11 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
         );
       }
 
+      const currentAnswers = answersRef.current;
       const answersArray = assignment.questions.map((q) => ({
         questionId: q.id,
         questionText: q.text,
-        answer: answers[q.id] || "",
+        answer: currentAnswers[q.id] || "",
       }));
 
       // Fetch student name from profile or students collection
@@ -1267,6 +1325,27 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
               Blank answers get no points, and you can’t change them after you submit.
             </DialogDescription>
           </DialogHeader>
+          <div className="flex flex-wrap gap-1.5">
+            {assignment.questions.map((q, i) =>
+              (answers[q.id] ?? "").trim() ? null : (
+                <Button
+                  key={q.id}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 px-2.5 text-xs tabular-nums"
+                  onClick={() => {
+                    setConfirmBlank(false);
+                    document
+                      .getElementById(`question-${q.id}`)
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }}
+                >
+                  Q{i + 1}
+                </Button>
+              ),
+            )}
+          </div>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button variant="ghost" onClick={() => setConfirmBlank(false)}>
               Keep working
@@ -1286,17 +1365,29 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
       <Dialog open={showLeaveDialog} onOpenChange={setShowLeaveDialog}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Save your progress?</DialogTitle>
-            <DialogDescription>Save a draft before leaving?</DialogDescription>
+            <DialogTitle>
+              {assignment.lockdownMode ? "Leave this assignment?" : "Save your progress?"}
+            </DialogTitle>
+            <DialogDescription>
+              {assignment.lockdownMode
+                ? "This assignment is in lockdown mode, so drafts aren't saved to the server. Your answers stay on this device until you submit."
+                : uploadedFiles.length > 0
+                  ? "Save your answers as a draft before leaving? Attached work files will need to be re-selected when you return."
+                  : "Save a draft before leaving?"}
+            </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="ghost" onClick={() => router.push("/student/assignments")}>
-              Leave without saving
+            <Button variant="ghost" onClick={() => router.push(backHref)}>
+              {assignment.lockdownMode ? "Leave assignment" : "Leave without saving"}
             </Button>
-            <Button onClick={handleSaveAndLeave} disabled={savingDraft || submitting}>
-              <ClickIcon icon={AnimatedSave} className="mr-2 h-4 w-4" />
-              Save draft & leave
-            </Button>
+            {assignment.lockdownMode ? (
+              <Button onClick={() => setShowLeaveDialog(false)}>Keep working</Button>
+            ) : (
+              <Button onClick={handleSaveAndLeave} disabled={savingDraft || submitting}>
+                <ClickIcon icon={AnimatedSave} className="mr-2 h-4 w-4" />
+                Save draft & leave
+              </Button>
+            )}
           </div>
         </DialogContent>
       </Dialog>
@@ -1335,9 +1426,7 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
                 </div>
                 <QuestionNav
                   items={assignment.questions.map((q, i) => {
-                    const graded = isGraded
-                      ? existingSubmission?.answers?.find((a) => a.questionId === q.id)
-                      : undefined;
+                    const graded = gradedAnswerMap.get(q.id);
                     return {
                       id: q.id,
                       number: i + 1,
@@ -1451,9 +1540,7 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
               <ol className="space-y-4">
                 {assignment.questions.map((question, index) => {
                   const points = question.points || 10;
-                  const gradedAnswer = isGraded
-                    ? existingSubmission?.answers?.find((a) => a.questionId === question.id)
-                    : undefined;
+                  const gradedAnswer = gradedAnswerMap.get(question.id);
                   // Following a link while the page watches for tab switches would count against
                   // the student, so those assignments get the guide link once they are handed in.
                   const watched =
@@ -1648,7 +1735,7 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
                     <ul className="space-y-2">
                       {uploadedFiles.map((file, index) => (
                         <li
-                          key={index}
+                          key={`${file.name}-${file.size}-${file.lastModified}-${index}`}
                           className="flex items-center justify-between gap-2 rounded-lg bg-secondary p-2"
                         >
                           <div className="flex min-w-0 flex-1 items-center gap-2">

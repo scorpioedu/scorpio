@@ -41,6 +41,13 @@ import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Dialog } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -156,7 +163,7 @@ async function loadSubmissions(id: string): Promise<Submission[]> {
         studentId: data.studentId,
         studentName,
         studentEmail,
-        submittedAt: data.submittedAt?.toDate?.() || new Date(data.submittedAt),
+        submittedAt: parseDueDate(data.submittedAt as never) ?? new Date(0),
         score: data.score,
         reviewQuestions: Array.isArray(data.reviewQuestions) ? data.reviewQuestions : [],
       } as Submission;
@@ -165,20 +172,24 @@ async function loadSubmissions(id: string): Promise<Submission[]> {
   return rows.filter((s): s is Submission => s !== null);
 }
 
-function AssignmentHub() {
+function AssignmentHub({ assignmentId }: { assignmentId: string }) {
   const { user, profile } = useAuth();
-  const { classes } = useSelectedClass({ allowAll: true, mirror: false });
+  const { classes, archivedClasses } = useSelectedClass({ allowAll: true, mirror: false });
   const router = useRouter();
   const searchParams = useSearchParams();
-  const assignmentId = searchParams?.get("id") ?? "";
-  const initialTab = searchParams?.get("tab");
-  const [tab, setTabState] = useState<Tab>(
-    TABS.includes(initialTab as Tab) ? (initialTab as Tab) : "results",
+  const urlTab = searchParams?.get("tab") ?? null;
+  const tabFromUrl: Tab = TABS.includes(urlTab as Tab) ? (urlTab as Tab) : "results";
+  const [tabOverride, setTabOverride] = useState<{ urlTab: string | null; tab: Tab } | null>(null);
+  const tab: Tab = tabOverride && tabOverride.urlTab === urlTab ? tabOverride.tab : tabFromUrl;
+  const [submissionSort, setSubmissionSort] = useState<"review" | "recent" | "name" | "score">(
+    "review",
   );
 
   const [assignment, setAssignment] = useState<AssignmentDoc | null>(null);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "missing">(
+    assignmentId ? "loading" : "missing",
+  );
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, setSaving] = useState(false);
   /** Opened from "Edit problems first": the copy is hidden until the teacher assigns it here. */
@@ -234,16 +245,22 @@ function AssignmentHub() {
   }, [assignmentId, readKey]);
 
   const original = useMemo(() => (assignment ? draftFrom(assignment) : null), [assignment]);
-  const dirty = !!draft && !!original && !sameJson(draft, original);
+  const dirty = useMemo(
+    () => !!draft && !!original && !sameJson(draft, original),
+    [draft, original],
+  );
   const { guardDialog } = useUnsavedGuard(dirty);
 
-  const setTab = useCallback((next: Tab) => {
-    setTabState(next);
-    const url = new URL(window.location.href);
-    if (next === "results") url.searchParams.delete("tab");
-    else url.searchParams.set("tab", next);
-    window.history.replaceState(null, "", url.pathname + url.search);
-  }, []);
+  const setTab = useCallback(
+    (next: Tab) => {
+      setTabOverride({ urlTab, tab: next });
+      const url = new URL(window.location.href);
+      if (next === "results") url.searchParams.delete("tab");
+      else url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", url.pathname + url.search);
+    },
+    [urlTab],
+  );
 
   // With points per question the total is their sum; split evenly, it is the number the teacher sets.
   const totalPoints = draft
@@ -265,6 +282,31 @@ function AssignmentHub() {
     };
   }, [assignment, summary]);
 
+  const sortedSubmissions = useMemo(() => {
+    const list = [...submissions];
+    const priority = (s: Submission) =>
+      typeof s.score !== "number" ? 0 : s.reviewQuestions?.length ? 1 : 2;
+    list.sort((a, b) => {
+      if (submissionSort === "review") {
+        const diff = priority(a) - priority(b);
+        if (diff !== 0) return diff;
+        return b.submittedAt.getTime() - a.submittedAt.getTime();
+      }
+      if (submissionSort === "recent") return b.submittedAt.getTime() - a.submittedAt.getTime();
+      if (submissionSort === "name") return a.studentName.localeCompare(b.studentName);
+      return (b.score ?? -1) - (a.score ?? -1);
+    });
+    return list;
+  }, [submissions, submissionSort]);
+
+  const nextToGrade = useMemo(
+    () =>
+      submissions.find((s) => typeof s.score !== "number") ??
+      submissions.find((s) => (s.reviewQuestions?.length ?? 0) > 0) ??
+      null,
+    [submissions],
+  );
+
   if (status === "loading") return <LoadingSpinner fullPage />;
   if (status === "missing" || !assignment || !draft || !summary) {
     return (
@@ -279,7 +321,9 @@ function AssignmentHub() {
 
   const handedIn = submissions.length;
   const affectsGrades = handedIn > 0 && (gradingChanges.changed > 0 || gradingChanges.removed > 0);
-  const className = classes?.find((c) => c.id === assignment.courseId)?.name;
+  const className = [...(classes ?? []), ...(archivedClasses ?? [])].find(
+    (c) => c.id === assignment.courseId,
+  )?.name;
 
   const patchHeader = async (
     patch: AssignmentPatch,
@@ -518,15 +562,46 @@ function AssignmentHub() {
           />
           <Card className="min-w-0 gap-0 py-0">
             <CardHeader className="px-4 py-4 sm:px-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h2 className="text-base font-semibold">Submissions</h2>
-                {readTopics.length > 0 && lessonReads && (
-                  <p className="text-xs text-muted-foreground">
-                    Read the lessons first ({readTopics.join(", ")}):{" "}
-                    <span className="font-medium text-foreground">
-                      {readCount} student{readCount === 1 ? " has" : "s have"} read them
-                    </span>
-                  </p>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                <div>
+                  <h2 className="text-base font-semibold">Submissions</h2>
+                  {readTopics.length > 0 && lessonReads && (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Read the lessons first ({readTopics.join(", ")}):{" "}
+                      <span className="font-medium text-foreground">
+                        {readCount} student{readCount === 1 ? " has" : "s have"} read them
+                      </span>
+                    </p>
+                  )}
+                </div>
+                {handedIn > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Select
+                      value={submissionSort}
+                      onValueChange={(v) => setSubmissionSort(v as typeof submissionSort)}
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        aria-label="Sort submissions"
+                        className="w-40 cursor-pointer text-xs"
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="review">Needs review first</SelectItem>
+                        <SelectItem value="recent">Most recent</SelectItem>
+                        <SelectItem value="name">Student name</SelectItem>
+                        <SelectItem value="score">Highest score</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {nextToGrade && (
+                      <Button asChild size="sm">
+                        <Link href={`/teacher/submission/grade?id=${nextToGrade.id}`}>
+                          Grade next <ClickIcon icon={AnimatedChevronRight} />
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
                 )}
               </div>
             </CardHeader>
@@ -547,7 +622,7 @@ function AssignmentHub() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {submissions.map((s) => (
+                    {sortedSubmissions.map((s) => (
                       <TableRow key={s.id}>
                         <TableCell className="max-w-64 whitespace-normal py-3 pl-4 sm:pl-5">
                           <p className="break-words font-medium">{s.studentName}</p>
@@ -556,13 +631,19 @@ function AssignmentHub() {
                           </p>
                         </TableCell>
                         <TableCell>
-                          <p className="text-sm">{s.submittedAt.toLocaleDateString()}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {s.submittedAt.toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </p>
+                          {s.submittedAt.getTime() > 0 ? (
+                            <>
+                              <p className="text-sm">{s.submittedAt.toLocaleDateString()}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {s.submittedAt.toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </p>
+                            </>
+                          ) : (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                         {readTopics.length > 0 && (
                           <TableCell className="text-sm tabular-nums text-muted-foreground">
@@ -761,10 +842,16 @@ function AssignmentHub() {
   );
 }
 
+function AssignmentHubRoute() {
+  const searchParams = useSearchParams();
+  const assignmentId = searchParams?.get("id") ?? "";
+  return <AssignmentHub key={assignmentId} assignmentId={assignmentId} />;
+}
+
 export default function AssignmentPage() {
   return (
     <Suspense fallback={<LoadingSpinner fullPage />}>
-      <AssignmentHub />
+      <AssignmentHubRoute />
     </Suspense>
   );
 }

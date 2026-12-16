@@ -9,6 +9,7 @@ import {
   studyNextPath,
 } from "@/lib/onboarding-links";
 import { login } from "@/lib/firebase";
+import { confettiOnArrival } from "@/lib/confetti";
 import { FinishSignup } from "@/components/auth/finish-signup";
 import { useAuth } from "@/contexts/auth-context";
 import { AuthSplit } from "@/components/landing/auth-split";
@@ -78,7 +79,16 @@ function LoginForm() {
     ? inviteAuthPath("signup", "network", teacherInvite)
     : classCode
       ? inviteAuthPath("signup", "class", classCode)
-      : "/signup";
+      : studyNext
+        ? `/signup?next=${encodeURIComponent(studyNext)}`
+        : "/signup";
+  const forgotParams = new URLSearchParams();
+  if (teacherInvite) forgotParams.set("teacherInvite", teacherInvite);
+  if (classCode) forgotParams.set("classCode", classCode);
+  if (studyNext) forgotParams.set("next", studyNext);
+  const forgotPasswordPath = forgotParams.size
+    ? `/forgot-password?${forgotParams.toString()}`
+    : "/forgot-password";
   const { user, role, loading: authLoading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -100,17 +110,19 @@ function LoginForm() {
   );
 
   const handleLogin = async (role: "teacher" | "student") => {
-    console.log(`[Login] Starting login for role: ${role}`);
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
+      setError("Enter your email and password.");
+      return;
+    }
+
     setLoading(true);
     setError("");
 
     try {
-      console.log(`[Login] Attempting Firebase Auth sign-in...`);
-      const userCredential = await login(email, password);
-      console.log(`[Login] Firebase Auth success. Fetching ID token...`);
+      const userCredential = await login(trimmedEmail, password);
       const idToken = await userCredential.user.getIdToken();
 
-      console.log(`[Login] ID Token received. Calling session API...`);
       // Set session cookie
       const response = await fetch("/api/auth/session", {
         method: "POST",
@@ -118,14 +130,12 @@ function LoginForm() {
         body: JSON.stringify({ idToken, role }),
       });
 
-      console.log(`[Login] Session API response status: ${response.status}`);
       if (response.status === 429) throw new Error("rate-limited");
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));
         throw new Error(errData.error || "Failed to create session");
       }
 
-      console.log(`[Login] Redirecting to: ${role === "teacher" ? "/teacher" : "/student"}`);
       // Hard redirect is safer for ensuring middleware catches the new session
       const sessionData = await response.json();
       let target =
@@ -144,7 +154,10 @@ function LoginForm() {
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
           body: JSON.stringify({ action: "join", code: classCode }),
         }).catch(() => null);
-        if (joined?.ok) target = "/student";
+        if (joined?.ok) {
+          confettiOnArrival();
+          target = "/student";
+        }
       }
       window.location.href = target;
     } catch (err: unknown) {
@@ -185,6 +198,7 @@ function LoginForm() {
                 teacherInvite || params.get("role") === "teacher" ? "teacher" : "student"
               }
               className="w-full"
+              onValueChange={() => setError("")}
             >
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="student" className="flex items-center gap-2 cursor-pointer">
@@ -235,7 +249,7 @@ function LoginForm() {
                     <div className="flex items-center justify-between">
                       <Label htmlFor="student-password">Password</Label>
                       <Link
-                        href="/forgot-password"
+                        href={forgotPasswordPath}
                         className="text-xs text-primary hover:underline"
                       >
                         Forgot password?
@@ -269,6 +283,7 @@ function LoginForm() {
                   </motion.div>
                   {error && (
                     <motion.p
+                      role="alert"
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
                       className="text-sm font-medium text-destructive bg-destructive/10 p-2 rounded-md border border-destructive/20"
@@ -332,7 +347,7 @@ function LoginForm() {
                     <div className="flex items-center justify-between">
                       <Label htmlFor="teacher-password">Password</Label>
                       <Link
-                        href="/forgot-password"
+                        href={forgotPasswordPath}
                         className="text-xs text-primary hover:underline"
                       >
                         Forgot password?
@@ -366,6 +381,7 @@ function LoginForm() {
                   </motion.div>
                   {error && (
                     <motion.p
+                      role="alert"
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
                       className="text-sm font-medium text-destructive bg-destructive/10 p-2 rounded-md border border-destructive/20"
