@@ -388,6 +388,8 @@ const SUPERSCRIPTS: Record<string, string> = {
 /** Turns the LaTeX and Unicode students type (through the math chips) into plain text. */
 export function normaliseMathText(input: string): string {
   let s = input;
+  // Strip invisible zero-width / BOM characters inserted by rich-text & math editors.
+  s = s.replace(/[\u200B-\u200D\uFEFF\u2060]/g, "");
   // The math editor saves a typed "$" as "\$" so it can't pair with math.
   s = s.replace(/\\\$/g, " ");
   // The math editor's μ and Ω buttons save math, so a unit arrives in pieces: "5 $\mu$C",
@@ -402,6 +404,7 @@ export function normaliseMathText(input: string): string {
       ? ` ${a.trim()}/${b.trim()} `
       : `(${a})/(${b})`,
   );
+  s = s.replace(/\\sqrt\s*\{([^{}]*)\}/g, "√($1)");
   s = s.replace(/\\(?:text|mathrm|mathit|operatorname|mbox)\s*\{([^{}]*)\}/g, " $1 ");
   s = s.replace(/\^\s*\{([^{}]*)\}/g, "^$1");
   s = s.replace(/\\(?:times|cdot)/g, "×");
@@ -557,9 +560,25 @@ function readFraction(text: string): { value: number; rest: string } | undefined
   return { value: Number(m[1]) / Number(m[2]), rest: text.slice(m[0].length) };
 }
 
+/** Reads simple square-root expressions like "√(136)", "36√(2)", "-2*√(3)/2" (what \sqrt becomes). */
+function readRadical(text: string): { value: number; rest: string } | undefined {
+  const m = text.match(
+    /^([+-])?\s*(?:(\d+(?:\.\d+)?)\s*(?:[*×·]\s*)?)?√\s*(?:\(\s*([+-]?\d+(?:\.\d+)?)\s*\)|(\d+(?:\.\d+)?))(?:\s*\/\s*\(?\s*(\d+(?:\.\d+)?)\s*\)?)?(?=\s|$|[A-Za-zΩµ°(])/,
+  );
+  if (!m) return undefined;
+  const sign = m[1] === "-" ? -1 : 1;
+  const coeff = m[2] !== undefined ? Number(m[2]) : 1;
+  const radicand = Number(m[3] ?? m[4]);
+  const denom = m[5] !== undefined ? Number(m[5]) : 1;
+  if (!Number.isFinite(radicand) || radicand < 0 || !Number.isFinite(denom) || denom === 0) {
+    return undefined;
+  }
+  return { value: (sign * coeff * Math.sqrt(radicand)) / denom, rest: text.slice(m[0].length) };
+}
+
 /**
  * Parses a single number with an optional unit: "12.5 m/s", "-3.0 m/s^2", "1.2e3 J", "1.2 × 10^3 J",
- * "4.5x10^-3 kg", "1,200 N", "v = 12.5 m/s", "≈ 3.1 s", "$1.2 \times 10^{3}$ J".
+ * "4.5x10^-3 kg", "1,200 N", "v = 12.5 m/s", "≈ 3.1 s", "$1.2 \times 10^{3}$ J", "$\sqrt{136}$ kg*m/s".
  * Only the final "=" segment is read, so shown work ("v = d/t = 100/8 = 12.5 m/s") still parses.
  * Returns undefined when no number can be read.
  */
@@ -574,6 +593,7 @@ export function parseQuantity(input: string, opts?: UnitOptions): ParsedQuantity
   let halfLastPlace: number;
   let rest: string;
 
+  const radical = readRadical(text);
   const fraction = readFraction(text);
   const sci = text.match(
     new RegExp(
@@ -581,7 +601,11 @@ export function parseQuantity(input: string, opts?: UnitOptions): ParsedQuantity
     ),
   );
   const plain = text.match(new RegExp(String.raw`^(${NUMBER})`));
-  if (fraction) {
+  if (radical) {
+    value = radical.value;
+    halfLastPlace = 0;
+    rest = radical.rest;
+  } else if (fraction) {
     value = fraction.value;
     halfLastPlace = 0;
     rest = fraction.rest;

@@ -10,6 +10,7 @@ import { mergeAnswerKey, splitAssignmentQuestions } from "@/lib/assignment-secur
 import { assertValidAnswerKeys } from "@/lib/answer-key-access";
 import { isApTopicId, normaliseApTags } from "@/data/ap";
 import { changedQuestionIds, regradeSubmission } from "@/lib/regrade";
+import { syncSubmissionLateness } from "@/lib/due-date-sync";
 import { pointsOf, type GradableQuestion } from "../../../../../functions/src/grading-core";
 
 /**
@@ -70,9 +71,11 @@ export const PATCH = withAuthorizedRequest(
           return NextResponse.json({ error: PAPER_CLASS_MESSAGE }, { status: 409 });
       }
       if (title !== undefined) update.title = title;
+      let dueDateChanged = false;
+      let nextDueDate: Date | null = null;
       if (dueDate !== undefined) {
-        const nextDue = dueDate == null ? null : new Date(dueDate);
-        update.dueDate = nextDue;
+        nextDueDate = dueDate == null ? null : new Date(dueDate);
+        update.dueDate = nextDueDate;
         // A moved due date earns a new day-before reminder (functions/src/student-emails.ts).
         const cur = current.dueDate;
         const currentMs =
@@ -81,7 +84,10 @@ export const PATCH = withAuthorizedRequest(
             : typeof cur?.toMillis === "function"
               ? cur.toMillis()
               : null;
-        if ((nextDue?.getTime() ?? null) !== currentMs) update.reminderSentAt = null;
+        if ((nextDueDate?.getTime() ?? null) !== currentMs) {
+          dueDateChanged = true;
+          update.reminderSentAt = null;
+        }
       }
       if (archived !== undefined) update.archivedAt = archived ? new Date() : null;
       if (apCourse !== undefined || apUnit !== undefined || apTopics !== undefined)
@@ -121,6 +127,9 @@ export const PATCH = withAuthorizedRequest(
       if (Object.keys(keyUpdate).length)
         batch.set(keyRef, { ...keyUpdate, teacherId: caller.uid }, { merge: true });
       await batch.commit();
+      if (dueDateChanged) {
+        await syncSubmissionLateness(id, nextDueDate);
+      }
 
       // Re-grade handed-in work. Removed questions also change totals, so every submission is checked.
       let submissions = 0;

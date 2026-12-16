@@ -554,6 +554,14 @@ export interface GradeOptions {
   defaultFeedback?: string;
 }
 
+/** True when an unreadable numeric answer should go to the AI grader rather than scoring 0. */
+function shouldFallbackNumericToAi(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed.split(/\s+/).length >= MIN_WORDS_FOR_AI_FALLBACK) return true;
+  // Unparsed LaTeX / math expressions (e.g. "$\pi/2$ rad") often have only 1-2 whitespace tokens.
+  return /\$|\\[a-zA-Z]+|√/.test(trimmed);
+}
+
 /** True when grading these answers might call the AI grader. Lets callers skip the budget check. */
 export function needsAi(questions: GradableQuestion[], answers: SubmittedAnswer[]): boolean {
   return answers.some((ans) => {
@@ -563,10 +571,7 @@ export function needsAi(questions: GradableQuestion[], answers: SubmittedAnswer[
     if (type === "text") return true;
     if (type === "short-answer") return !matchesReference(ans.answer, q.correctAnswer || "");
     if (type === "numeric")
-      return (
-        !parseQuantity(ans.answer) &&
-        ans.answer.trim().split(/\s+/).length >= MIN_WORDS_FOR_AI_FALLBACK
-      );
+      return !parseQuantity(ans.answer) && shouldFallbackNumericToAi(ans.answer);
     return false;
   });
 }
@@ -659,7 +664,7 @@ export async function gradeSubmissionAnswers(
       }
       const check = checkNumeric(text, question);
       if (check) return fromCheck(check, "numeric");
-      if (text.trim().split(/\s+/).length < MIN_WORDS_FOR_AI_FALLBACK) {
+      if (!shouldFallbackNumericToAi(text)) {
         return {
           ...base,
           score: 0,

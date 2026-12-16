@@ -246,8 +246,26 @@ describe("checkNumeric: units", () => {
     expect(frac("11.66 Ns", q("11.66 kg·m/s"))).toBe(1);
     expect(frac("11.662kgm/s", q("11.66 kg·m/s"))).toBe(1);
     expect(frac("24 kgm/s", q("24 kg·m/s"))).toBe(1);
+    expect(frac("24 mkg/s", q("24 kg·m/s"))).toBe(1);
     expect(frac("24 N-s", q("24 kg·m/s"))).toBe(1);
     expect(frac("50.91Ns", q("50.91 kg·m/s"))).toBe(1);
+  });
+  test("zero-width spaces from math editor do not break compound units", () => {
+    expect(frac("11.66 kg * \u200b$\\frac{m}{s}$\u200b", q("11.7 kg*m/s"))).toBe(1);
+    expect(frac("50.91\u00a0 kg *\u00a0$\\frac{m}{s}$\u200b", q("50.9 kg*m/s"))).toBe(1);
+  });
+  test("exact square-root expressions grade deterministically with units", () => {
+    expect(frac("$\\sqrt{136}$ kg·m/s", q("11.7 kg*m/s"))).toBe(1);
+    expect(frac("$\\sqrt{136}$ $\\frac{kgm}{s}$", q("11.7 kg*m/s"))).toBe(1);
+    expect(frac("$\\sqrt{136}$\u200bkgm/s\n", q("11.7 kg*m/s"))).toBe(1);
+    expect(frac("\u00a0$\\sqrt{2592}$\u200b kg m/s", q("50.9 kg*m/s"))).toBe(1);
+    expect(frac("$36\\sqrt{2}$ kg*m/s", q("50.9 kg*m/s"))).toBe(1);
+    expect(frac("-$\\sqrt{4}$ m/s", q("-2.0 m/s"))).toBe(1);
+  });
+  test("unparsed LaTeX math falls back to AI even under 3 words, while plain junk stays 0", () => {
+    const question = q("1.57 rad");
+    expect(needsAi([question], [{ questionId: question.id, answer: "$\\pi/2$ rad" }])).toBe(true);
+    expect(needsAi([question], [{ questionId: question.id, answer: "idk" }])).toBe(false);
   });
   test("near-typo unit with right number (Lincoln Swope '24 ks * m/s') routes to teacher review", async () => {
     const question = q("24 kg·m/s");

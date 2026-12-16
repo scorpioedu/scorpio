@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/firebase-admin";
 import { errorResponse } from "@/lib/api-errors";
 import { parseJsonBody } from "@/lib/api-schema";
 import { courseDueDatesBody } from "@/lib/schemas/api-bodies";
+import { syncSubmissionLateness } from "@/lib/due-date-sync";
 
 /**
  * POST /api/courses/{id}/due-dates { updates: [{ assignmentId, dueDate }] } -> { updated }
@@ -41,6 +42,11 @@ export const POST = withAuthorizedRequest(
         batch.update(refs[i], { dueDate: u.dueDate == null ? null : new Date(u.dueDate) }),
       );
       await batch.commit();
+      await Promise.all(
+        updates.map((u) =>
+          syncSubmissionLateness(u.assignmentId, u.dueDate == null ? null : new Date(u.dueDate)),
+        ),
+      );
       return NextResponse.json({ updated: updates.length });
     } catch (error) {
       return errorResponse(error, "courses/due-dates", requestId);

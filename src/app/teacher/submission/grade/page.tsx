@@ -276,13 +276,26 @@ export default function GradeSubmissionPage() {
 
     try {
       // Update answers with new grades/feedback
+      const questionPoints = new Map(
+        (assignment.questions ?? []).map((q) => [
+          q.id,
+          typeof q.points === "number" ? q.points : 10,
+        ]),
+      );
       const updatedAnswers = submission.answers.map((ans) => {
         // A held answer carries a "waiting for your teacher" flag; saving is the teacher's decision.
-        const answer: Answer & { reviewFlag?: string } = { ...ans };
+        const answer: Answer & { reviewFlag?: string; maxPoints?: number; method?: string } = {
+          ...ans,
+        };
         delete answer.reviewFlag;
         const draft = drafts[ans.questionId];
         return {
           ...answer,
+          maxPoints:
+            typeof answer.maxPoints === "number"
+              ? answer.maxPoints
+              : (questionPoints.get(ans.questionId) ?? 10),
+          method: answer.method ?? "manual",
           score: grades[ans.questionId] || 0,
           feedback: feedback[ans.questionId] || "",
           reasoning: aiReasoning[ans.questionId] || "",
