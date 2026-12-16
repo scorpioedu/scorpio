@@ -33,6 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { RaiseLogo } from "@/components/ui/raise-logo";
 import { saveState, StatefulButton, useSavedFlash } from "@/components/ui/stateful-button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -46,7 +47,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Search,
-  Hand,
   Download,
   Copy,
   Check,
@@ -891,7 +891,7 @@ export default function NotebookPage() {
             aria-pressed={showCopilot}
             onClick={() => setShowCopilot(!showCopilot)}
           >
-            <Hand className="size-3.5 text-primary" />
+            <RaiseLogo size={14} className="text-primary" />
             Raise help
           </Button>
         )}
@@ -1283,7 +1283,7 @@ export default function NotebookPage() {
           >
             <div className="flex items-center justify-between border-b border-border bg-muted/35 px-4 py-2.5">
               <div className="flex items-center gap-2">
-                <Hand className="size-4 text-primary" />
+                <RaiseLogo size={16} className="text-primary" />
                 <span className="text-sm font-semibold text-foreground">Raise help</span>
               </div>
               <div className="flex items-center gap-1.5">
@@ -1352,7 +1352,7 @@ export default function NotebookPage() {
                 {messages.length === 0 && (
                   <div className="space-y-4 py-6 text-center">
                     <div className="mx-auto flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                      <Hand className="size-5" />
+                      <RaiseLogo size={20} />
                     </div>
                     <div className="space-y-1 px-2">
                       <h3 className="text-sm font-semibold text-foreground">

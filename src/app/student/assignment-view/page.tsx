@@ -43,7 +43,7 @@ import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/a
 import { CalculatorIcon as AnimatedCalculator } from "@animateicons/react/lucide/calculator-icon";
 import { BookOpenIcon as AnimatedBookOpen } from "@animateicons/react/lucide/book-open-icon";
 import { ChartLineIcon as AnimatedChartLine } from "@animateicons/react/lucide/chart-line-icon";
-import { HandIcon as AnimatedHand } from "@animateicons/react/lucide/hand-icon";
+import { RaiseAnimatedIcon } from "@/components/ui/raise-logo";
 import { PlayIcon as AnimatedPlay } from "@animateicons/react/lucide/play-icon";
 import { SaveIcon as AnimatedSave } from "@animateicons/react/lucide/save-icon";
 import { SendIcon as AnimatedSend } from "@animateicons/react/lucide/send-icon";
@@ -1472,7 +1472,7 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
                       aria-label="Raise hand"
                       aria-pressed={aiHelperOpen}
                     >
-                      <ClickIcon icon={AnimatedHand} className="h-4 w-4" />
+                      <ClickIcon icon={RaiseAnimatedIcon} size={16} />
                       <span className="hidden md:inline">Raise hand</span>
                     </Button>
                   )}

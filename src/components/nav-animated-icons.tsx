@@ -7,11 +7,11 @@ import { BookOpenIcon } from "@animateicons/react/lucide/book-open-icon";
 import { Building2Icon } from "@animateicons/react/lucide/building-2-icon";
 import { ClipboardCheckIcon } from "@animateicons/react/lucide/clipboard-check-icon";
 import { ClipboardListIcon } from "@animateicons/react/lucide/clipboard-list-icon";
-import { HandIcon } from "@animateicons/react/lucide/hand-icon";
 import { HouseIcon } from "@animateicons/react/lucide/house-icon";
 import { LeafIcon } from "@animateicons/react/lucide/leaf-icon";
 import { RouteIcon } from "@animateicons/react/lucide/route-icon";
 import { UsersIcon } from "@animateicons/react/lucide/users-icon";
+import { RaiseAnimatedIcon } from "./ui/raise-logo";
 import type { NAV_ICONS } from "./nav-icons";
 
 /**
@@ -34,7 +34,7 @@ export const NAV_ANIMATED_ICONS = {
   classes: UsersIcon,
   study: BookOpenIcon,
   blend: BlendIcon,
-  raise: HandIcon,
+  raise: RaiseAnimatedIcon,
   department: Building2Icon,
   impact: LeafIcon,
 } satisfies Record<keyof typeof NAV_ICONS, AnimatedIcon>;

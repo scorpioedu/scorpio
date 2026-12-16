@@ -1,7 +1,8 @@
 "use client";
 
-import { Hand, NotebookPen, Waypoints, PackageOpen, Sparkles } from "lucide-react";
+import { NotebookPen, Waypoints, PackageOpen, Sparkles } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
+import { RaiseLogo } from "@/components/ui/raise-logo";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
 import { Maximize2Icon as AnimatedMaximize2 } from "@animateicons/react/lucide/maximize-2-icon";
 import { AnimatePresence, motion } from "framer-motion";
@@ -13,13 +14,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
+function RaiseIcon({ className }: { className?: string }) {
+  return <RaiseLogo size={16} className={className} />;
+}
+
 const items = [
   {
     id: 1,
     title: "Raise: Socratic Assistant",
     shortTitle: "Raise AI",
     badge: "Student Interface",
-    Icon: Hand,
+    Icon: RaiseIcon,
     imgSrc: "/ai-tutor.png",
     description:
       "A 4-layer scaffolding assistant that guides students through physics derivations without ever giving away direct answers.",

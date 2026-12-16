@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ChevronRight, Hand } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { RaiseLogo } from "@/components/ui/raise-logo";
 import { AnimatePresence, motion } from "framer-motion";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowUpIcon as AnimatedArrowUp } from "@animateicons/react/lucide/arrow-up-icon";
@@ -38,7 +39,7 @@ function RaiseAvatar({ className }: { className?: string }) {
         className,
       )}
     >
-      <Hand className="size-3.5" />
+      <RaiseLogo size={14} />
     </span>
   );
 }
@@ -136,7 +137,7 @@ export function RaiseHelpPanel({
     <div className="flex h-full min-h-0 flex-col bg-background">
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border/80 bg-muted/20 px-3">
         <div className="flex items-center gap-2 pl-1">
-          <Hand className="size-4 text-primary" aria-hidden />
+          <RaiseLogo size={16} className="text-primary" aria-hidden />
           <h3 className="text-sm font-semibold tracking-tight">Raise</h3>
           {focusedNumber !== null && (
             <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary tabular-nums">
@@ -174,7 +175,7 @@ export function RaiseHelpPanel({
           <div className="space-y-4 py-4">
             <div className="space-y-2 text-center">
               <div className="mx-auto flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Hand className="size-4" aria-hidden />
+                <RaiseLogo size={16} aria-hidden />
               </div>
               <div className="space-y-1 px-2">
                 <p className="text-sm font-semibold text-foreground">Ask for a hint</p>
