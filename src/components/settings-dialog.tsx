@@ -3,7 +3,7 @@
 import * as React from "react";
 import { ChevronRight, Download, Leaf, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useIconHover } from "@animateicons/react";
+import { useDelayedIconHover } from "@/hooks/use-delayed-icon-hover";
 import { SlidersHorizontalIcon } from "@animateicons/react/lucide/sliders-horizontal-icon";
 
 import { AppearancePreferences, ThemeModeControl } from "@/components/appearance-settings";
@@ -48,9 +48,7 @@ export function SettingsDialog({
   open: openProp,
   onOpenChange,
 }: { open?: boolean; onOpenChange?: (open: boolean) => void } = {}) {
-  const { ref: settingsIconRef, triggerProps: settingsIconTrigger } = useIconHover({
-    trigger: "click",
-  });
+  const { ref: settingsIconRef, triggerProps: settingsIconTrigger } = useDelayedIconHover();
   const { user, role, profile } = useAuth();
   const router = useRouter();
 

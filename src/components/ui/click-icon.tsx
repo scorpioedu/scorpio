@@ -10,6 +10,7 @@ import {
   type RefAttributes,
 } from "react";
 import type { IconHandle } from "@animateicons/react";
+import { ICON_HOVER_DELAY_MS } from "@/hooks/use-delayed-icon-hover";
 import { cn } from "@/lib/utils";
 
 type AnimatedIconProps = AriaAttributes & {
@@ -23,6 +24,8 @@ export interface ClickIconProps extends AnimatedIconProps {
   /** An icon from `@animateicons/react/lucide/<name>-icon`. */
   icon: ForwardRefExoticComponent<AnimatedIconProps & RefAttributes<IconHandle>>;
   strokeWidth?: number | string;
+  /** Hover delay in milliseconds before starting the animation. */
+  delay?: number;
 }
 
 // What counts as "the control this icon sits in". A click anywhere on it plays the icon.
@@ -31,18 +34,26 @@ const SIZED = /(^|[\s:])(size|w|h)-/;
 const COLORED = /(^|[\s:])text-/;
 
 /**
- * An animated icon that plays once each time the button or link around it is clicked, and stays
- * still otherwise (no hover animation). Takes the same `className` a Lucide icon would: sizes like
- * `size-4` apply to the icon, and inside a `Button` it defaults to the button's icon size.
+ * An animated icon that plays after hovering the button or link around it for a short delay, and
+ * lets any started animation finish if the pointer leaves. Takes the same `className` a Lucide
+ * icon would: sizes like `size-4` apply to the icon, and inside a `Button` it defaults to the
+ * button's icon size.
  *
- * Use it only inside something clickable; anywhere else a plain Lucide icon is lighter and looks
- * the same. It renders a `div`, so it cannot go inside a `<p>`.
+ * Use it only inside an interactive control; anywhere else a plain Lucide icon is lighter and
+ * looks the same. It renders a `div`, so it cannot go inside a `<p>`.
  *
  * The wrapper is `inline-flex`, and that beats a plain `hidden` or `block` in `className`. To hide
  * it, mark the display classes important (`hidden! dark:block!`); variants alone (`md:hidden`) win
  * without help.
  */
-export function ClickIcon({ icon: Icon, className, style, strokeWidth, ...props }: ClickIconProps) {
+export function ClickIcon({
+  icon: Icon,
+  className,
+  style,
+  strokeWidth,
+  delay = ICON_HOVER_DELAY_MS,
+  ...props
+}: ClickIconProps) {
   const id = useId();
   const handle = useRef<IconHandle>(null);
 
@@ -51,11 +62,33 @@ export function ClickIcon({ icon: Icon, className, style, strokeWidth, ...props 
       .querySelector(`[data-click-icon="${id}"]`)
       ?.closest<HTMLElement>(TRIGGERS);
     if (!trigger) return;
-    // A frame later, so a click that swaps the icon (copy → check) plays the new one.
-    const play = () => requestAnimationFrame(() => handle.current?.startAnimation());
-    trigger.addEventListener("click", play);
-    return () => trigger.removeEventListener("click", play);
-  }, [id]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let frame: number | undefined;
+    const onEnter = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = undefined;
+        // Reset to "normal" first so Framer Motion replays on subsequent hovers.
+        handle.current?.stopAnimation();
+        frame = requestAnimationFrame(() => {
+          frame = undefined;
+          handle.current?.startAnimation();
+        });
+      }, delay);
+    };
+    const onLeave = () => {
+      clearTimeout(timer);
+      timer = undefined;
+    };
+    trigger.addEventListener("mouseenter", onEnter);
+    trigger.addEventListener("mouseleave", onLeave);
+    return () => {
+      clearTimeout(timer);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      trigger.removeEventListener("mouseenter", onEnter);
+      trigger.removeEventListener("mouseleave", onLeave);
+    };
+  }, [id, delay]);
 
   const iconProps = {
     "aria-hidden": props["aria-label"] ? undefined : true,

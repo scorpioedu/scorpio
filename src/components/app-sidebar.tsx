@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { useIconHover } from "@animateicons/react";
+import { useDelayedIconHover } from "@/hooks/use-delayed-icon-hover";
 import { LeafIcon } from "@animateicons/react/lucide/leaf-icon";
 import { MenuIcon } from "@animateicons/react/lucide/menu-icon";
 import { PanelLeftCloseIcon } from "@animateicons/react/lucide/panel-left-close-icon";
@@ -155,22 +155,19 @@ function NavMenuButton({
   icon: AnimatedIcon;
   ref?: React.Ref<HTMLButtonElement | HTMLAnchorElement>;
 }) {
-  const { ref, triggerProps } = useIconHover({ trigger: "click" });
+  const { ref, triggerProps } = useDelayedIconHover();
   return (
     <AnimatedSidebarMenuButton
       {...props}
       icon={<Icon ref={ref} size={20} />}
-      onClick={(event) => {
-        onClick?.(event);
-        triggerProps.onClick?.(event);
-      }}
+      onClick={onClick}
       onMouseEnter={(event) => {
         onMouseEnter?.(event);
-        triggerProps.onMouseEnter?.(event);
+        triggerProps.onMouseEnter();
       }}
       onMouseLeave={(event) => {
         onMouseLeave?.(event);
-        triggerProps.onMouseLeave?.(event);
+        triggerProps.onMouseLeave();
       }}
     />
   );
@@ -178,7 +175,7 @@ function NavMenuButton({
 
 /** The collapse/expand button in the sidebar footer. */
 function CollapseTrigger({ isCollapsed }: { isCollapsed: boolean }) {
-  const { ref, triggerProps } = useIconHover({ trigger: "click" });
+  const { ref, triggerProps } = useDelayedIconHover();
   const Icon = isCollapsed ? PanelLeftOpenIcon : PanelLeftCloseIcon;
   return (
     <AnimatedSidebarTrigger
@@ -193,7 +190,7 @@ function CollapseTrigger({ isCollapsed }: { isCollapsed: boolean }) {
 
 /** The menu button in the mobile top bar. */
 function MobileMenuTrigger() {
-  const { ref, triggerProps } = useIconHover({ trigger: "click" });
+  const { ref, triggerProps } = useDelayedIconHover();
   return (
     <AnimatedSidebarTrigger
       {...triggerProps}
@@ -207,7 +204,7 @@ function MobileMenuTrigger() {
 
 /** The close button at the top of the mobile drawer. */
 function MobileCloseButton() {
-  const { ref, triggerProps } = useIconHover({ trigger: "click" });
+  const { ref, triggerProps } = useDelayedIconHover();
   return (
     <AnimatedSidebarClose
       {...triggerProps}

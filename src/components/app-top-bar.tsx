@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useIconHover } from "@animateicons/react";
+import { useDelayedIconHover } from "@/hooks/use-delayed-icon-hover";
 import { PanelLeftIcon } from "@animateicons/react/lucide/panel-left-icon";
 import { activeNavLabel, type NavSection } from "@/components/app-sidebar";
 import { useTopBarSlot } from "@/components/top-bar-slot";
@@ -27,7 +27,7 @@ export function AppTopBar({
   const pathname = usePathname();
   const slot = useTopBarSlot();
   const fallbackTitle = slot?.claimed ? null : activeNavLabel(navSections, pathname);
-  const { ref, triggerProps } = useIconHover({ trigger: "click" });
+  const { ref, triggerProps } = useDelayedIconHover();
 
   return (
     <header
@@ -41,10 +41,7 @@ export function AppTopBar({
       <button
         type="button"
         {...triggerProps}
-        onClick={(event) => {
-          triggerProps.onClick?.(event);
-          onToggle();
-        }}
+        onClick={onToggle}
         aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
         aria-expanded={!isCollapsed}
         title={`${isCollapsed ? "Expand" : "Collapse"} sidebar (⌘B)`}
