@@ -21,11 +21,11 @@ test("student Blend end-to-end flow: nav, tour, tiles, wiring, export, multi-boa
   const { page, errors, context } = await signInStudent(browser);
 
   await test.step("Blend appears in top-level student sidebar and legacy routes redirect", async () => {
-    const gotItBtn = page.getByRole("button", { name: "Got it" });
+    const welcomeDismissBtn = page.getByRole("button", { name: /^(Got it|Show me)$/i });
     try {
-      await gotItBtn.waitFor({ state: "visible", timeout: 5000 });
-      await gotItBtn.click();
-      await gotItBtn.waitFor({ state: "hidden" });
+      await welcomeDismissBtn.waitFor({ state: "visible", timeout: 5000 });
+      await welcomeDismissBtn.click();
+      await welcomeDismissBtn.waitFor({ state: "hidden" });
     } catch {
       // Welcome dialog did not appear
     }

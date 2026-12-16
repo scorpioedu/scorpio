@@ -38,6 +38,7 @@ async function signIn(
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`${role}: ${e.message}`));
   await page.goto("/login");
+  await expect(page.getByRole("button", { name: "Preparing..." })).toBeHidden();
   if (role === "teacher") await page.getByRole("tab", { name: "Teacher" }).click();
   await page.locator(`#${role}-email`).fill(who.email);
   await page.locator(`#${role}-password`).fill(who.password);
