@@ -1,0 +1,23 @@
+# Local build/dev artifacts
+.next
+.next-*
+.firebase
+.firenook
+.venv
+.claude
+.agents
+brag-output
+coverage
+playwright-report
+test-results
+
+# Separate backend build outputs / test / docs trees not needed by Next.js build
+functions/node_modules
+functions/lib
+e2e
+tests
+__tests__
+docs
+tools
+node_modules
+.git
