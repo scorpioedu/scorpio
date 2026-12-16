@@ -91,7 +91,7 @@ test("teacher assigns, student turns in, teacher sees the result", async ({ brow
     await expect(results.getByText("Demo Student").first()).toBeVisible();
     await expect(results.getByText("No submissions yet.")).toHaveCount(0);
     // Grading runs in a Cloud Function, which this test does not start, so the score stays pending.
-    await expect(results.getByRole("link", { name: "Grade" })).toBeVisible();
+    await expect(results.getByRole("link", { name: "Grade", exact: true })).toBeVisible();
   });
 
   expect([...teacher.errors, ...student.errors], "uncaught errors in the browser").toEqual([]);
