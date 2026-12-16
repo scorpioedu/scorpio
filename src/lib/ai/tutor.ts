@@ -6,9 +6,9 @@ import { repairReplyDiagram, DIAGRAM_REPAIR_TYPE } from "./diagram-repair";
 import { isClaudeProvider } from "./provider-claude";
 import { buildExplainPrompt, buildSolvePrompt, buildTeacherPrompt } from "./tutor-prompts";
 
-/** Raise may draw diagrams unless RAISE_DIAGRAMS is explicitly "off". */
+/** Raise may draw diagrams only when RAISE_DIAGRAMS is "on" (off by default). */
 export function diagramsOn(): boolean {
-  return process.env.RAISE_DIAGRAMS !== "off";
+  return process.env.RAISE_DIAGRAMS === "on";
 }
 
 /**
