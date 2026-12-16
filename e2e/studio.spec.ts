@@ -15,19 +15,30 @@ async function signInStudent(browser: Browser) {
   return { page, errors, context };
 }
 
-test("student Studio end-to-end flow: nav, tour, tiles, wiring, undo/redo, options, save & reload", async ({
+test("student Blend end-to-end flow: nav, tour, tiles, wiring, export, multi-board & persistence", async ({
   browser,
 }) => {
   const { page, errors, context } = await signInStudent(browser);
 
-  await test.step("Blend appears in top-level student sidebar and /student/canvas redirects", async () => {
+  await test.step("Blend appears in top-level student sidebar and legacy routes redirect", async () => {
+    const gotItBtn = page.getByRole("button", { name: "Got it" });
+    try {
+      await gotItBtn.waitFor({ state: "visible", timeout: 5000 });
+      await gotItBtn.click();
+      await gotItBtn.waitFor({ state: "hidden" });
+    } catch {
+      // Welcome dialog did not appear
+    }
+
     const blendLink = page.getByRole("link", { name: "Blend" }).first();
     await expect(blendLink).toBeVisible();
     await blendLink.click();
     await page.waitForURL(/\/student\/blend$/);
 
-    // Legacy /student/canvas redirects to /student/blend
+    // Legacy /student/canvas and /student/studio redirect to /student/blend
     await page.goto("/student/canvas");
+    await page.waitForURL(/\/student\/blend$/);
+    await page.goto("/student/studio");
     await page.waitForURL(/\/student\/blend$/);
   });
 
@@ -75,12 +86,28 @@ test("student Studio end-to-end flow: nav, tour, tiles, wiring, undo/redo, optio
     await page.getByRole("button", { name: /Ohm's Law \(Current\)/i }).click();
     await expect(page.getByText("Ohm's Law (Current)").first()).toBeVisible();
 
+    // Add a Slider tile, set its symbol to V and value to 24, and wire it into Ohm's Law input V
+    await page.getByRole("button", { name: "Add slider variable tile" }).click();
+    const symbolInput = page.getByRole("textbox", { name: "Variable symbol" }).last();
+    await symbolInput.fill("V");
+    const sliderNumInput = page.getByRole("spinbutton", { name: "Slider value" }).last();
+    await sliderNumInput.fill("24");
+    await page.getByRole("button", { name: "Wire output V" }).last().click();
+    await page.getByRole("button", { name: "Connect input V" }).last().click();
+    await expect(page.getByRole("button", { name: "Input V wired from V" }).last()).toBeVisible();
+
+    // Add a Note tile and write content
+    await page.getByRole("button", { name: "Add note tile" }).click();
+    const noteBody = page.locator('[aria-label="Derivation Note"]').last();
+    await noteBody.click();
+    await page.keyboard.type("E2E note: V = I * R");
+
     // Auto-format and Fit-to-View run cleanly
     await page.getByRole("button", { name: "Auto-format layout" }).click();
     await page.getByRole("button", { name: "Fit canvas to view" }).click();
   });
 
-  await test.step("Blend options switches toggle cleanly and Save persists across reload", async () => {
+  await test.step("Blend options, SVG export, and Save persist across reload", async () => {
     // In `next dev`, the Next.js dev-tools N badge floats in the top-right corner over the ⋮ button.
     await page.addStyleTag({ content: "nextjs-portal { pointer-events: none !important; }" });
     await page.getByRole("button", { name: "Blend options" }).click();
@@ -90,9 +117,14 @@ test("student Studio end-to-end flow: nav, tour, tiles, wiring, undo/redo, optio
     await expect(snapToggle).toHaveAttribute("aria-checked", "true");
     await snapToggle.click();
     await expect(snapToggle).toHaveAttribute("aria-checked", "false");
-    await page.keyboard.press("Escape");
 
-    // Rename & save blend, then reload and verify persistence
+    // Export diagram as SVG triggers a download cleanly
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: "Save diagram as SVG" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toMatch(/\.svg$/);
+
+    // Rename & save blend, then reload and verify persistence (including note content)
     const blendName = `E2E Blend ${Date.now()}`;
     const titleInput = page.getByRole("textbox", { name: "Blend title" });
     await titleInput.fill(blendName);
@@ -101,18 +133,31 @@ test("student Studio end-to-end flow: nav, tour, tiles, wiring, undo/redo, optio
 
     await page.reload();
     await expect(page.getByRole("textbox", { name: "Blend title" })).toHaveValue(blendName);
+    await expect(page.getByText("E2E note: V = I * R").last()).toBeVisible();
     // Tour should NOT reopen after reload
     await expect(page.getByRole("heading", { name: "Welcome to Blend" })).toBeHidden();
   });
 
-  await test.step("Templates prompt Replace vs New Blend", async () => {
+  await test.step("Templates create a new blend and Saved Blends manager can switch and delete", async () => {
     await page.getByRole("button", { name: "Load a physics template" }).click();
     await page.getByRole("menuitem", { name: /Incline Forces & Kinematics/i }).click();
     await expect(
       page.getByRole("heading", { name: /Load .*Incline Forces & Kinematics/i }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "Replace this blend" }).click();
+    await page.getByRole("button", { name: "New blend" }).click();
     await expect(page.getByText("Incline Free-Body Diagram").first()).toBeVisible();
+
+    // Save the second blend, then open Saved Blends manager and delete it
+    await page.getByRole("button", { name: "Save unsaved changes", exact: true }).click();
+    await expect(page.getByRole("button", { name: /^Saved/i })).toBeVisible();
+
+    await page.getByRole("button", { name: "Switch or manage saved blends" }).click();
+    await expect(page.getByText("Incline Forces & Kinematics").first()).toBeVisible();
+    await page
+      .getByRole("button", { name: "Delete saved blend Incline Forces & Kinematics" })
+      .first()
+      .click();
+    await page.keyboard.press("Escape");
   });
 
   expect(errors, "uncaught errors in the browser").toEqual([]);

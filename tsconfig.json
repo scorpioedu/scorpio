@@ -41,6 +41,7 @@
     "functions",
     ".firebase",
     "scripts",
-    ".next/dev"
+    ".next/dev",
+    "brag-output"
   ]
 }
