@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 
 /**
  * The auth pages' field lines on one canvas. The lines are drawn once (and again only on
- * resize), so each frame paints just the few soft pulses running along them. It pauses when
- * the tab is hidden or the panel is off screen; reduced motion gets the still lines.
+ * resize, theme switch, or active pointer deflection), so idle frames paint just the soft
+ * pulses running along them. Pauses when hidden or off screen; reduced motion gets still lines.
  */
 
 const VIEW_W = 540;
@@ -14,6 +14,10 @@ const COUNT = 44;
 const SAMPLES = 160;
 const FADE_IN_MS = 1400;
 const STAGGER_MS = 18;
+// Smooth Gaussian radial-ripple parameters (C^∞ everywhere, zero singularity at r = 0).
+const RIPPLE_SIGMA = 72;
+const RIPPLE_CUTOFF = 210;
+const RIPPLE_AMP = 0.22; // peak displacement ≈ 0.6065 * 72 * 0.22 ≈ 9.6px
 
 type Pt = [number, number];
 
@@ -102,8 +106,8 @@ export function FieldLines({ flip }: { flip: boolean }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const color = getComputedStyle(canvas).color;
-    const rgb = rgbOf(color);
+    let color = getComputedStyle(canvas).color;
+    let rgb = rgbOf(color);
     const base = document.createElement("canvas");
     const baseCtx = base.getContext("2d");
     if (!baseCtx) return;
@@ -115,6 +119,32 @@ export function FieldLines({ flip }: { flip: boolean }) {
     let frame = 0;
     let visible = true;
     const start = performance.now();
+    let prevNow = start;
+
+    // Pointer state for smooth ripple deflection (CSS pixels in canvas space).
+    const pointer = {
+      x: 0,
+      y: 0,
+      targetX: 0,
+      targetY: 0,
+      strength: 0,
+      targetStrength: 0,
+    };
+
+    const twoSigmaSq = 2 * RIPPLE_SIGMA * RIPPLE_SIGMA;
+    const cutoffSq = RIPPLE_CUTOFF * RIPPLE_CUTOFF;
+
+    const deflect = ([x, y]: Pt, now: number): Pt => {
+      if (pointer.strength <= 0.0005) return [x, y];
+      const dx = x - pointer.x;
+      const dy = y - pointer.y;
+      const rSq = dx * dx + dy * dy;
+      if (rSq >= cutoffSq) return [x, y];
+      const env = Math.exp(-rSq / twoSigmaSq);
+      const wave = 1 + 0.16 * Math.sin(Math.sqrt(rSq) * 0.038 - now * 0.0032);
+      const s = pointer.strength * RIPPLE_AMP * env * wave;
+      return [x + dx * s, y + dy * s];
+    };
 
     const drawLines = (target: CanvasRenderingContext2D, now: number) => {
       target.clearRect(0, 0, w, h);
@@ -129,7 +159,7 @@ export function FieldLines({ flip }: { flip: boolean }) {
         target.globalAlpha = line.alpha * (1 - (1 - appear) ** 3);
         target.beginPath();
         line.points.forEach((p, j) => {
-          const [x, y] = toScreen(p);
+          const [x, y] = deflect(toScreen(p), now);
           if (j === 0) target.moveTo(x, y);
           else target.lineTo(x, y);
         });
@@ -138,12 +168,15 @@ export function FieldLines({ flip }: { flip: boolean }) {
       target.globalAlpha = 1;
     };
 
-    const pointAt = (points: Pt[], at: number): Pt => {
+    const pointAt = (points: Pt[], at: number, now: number): Pt => {
       const f = Math.min(1, Math.max(0, at)) * (points.length - 1);
       const i = Math.floor(f);
       const a = points[i];
       const b = points[Math.min(i + 1, points.length - 1)];
-      return toScreen([a[0] + (b[0] - a[0]) * (f - i), a[1] + (b[1] - a[1]) * (f - i)]);
+      return deflect(
+        toScreen([a[0] + (b[0] - a[0]) * (f - i), a[1] + (b[1] - a[1]) * (f - i)]),
+        now,
+      );
     };
 
     const drawPulses = (now: number) => {
@@ -160,19 +193,27 @@ export function FieldLines({ flip }: { flip: boolean }) {
         const ends = Math.min(1, progress / 0.2, (1 - progress) / 0.25);
         if (ends <= 0) continue;
         const tail = centre - PULSE_LENGTH / 2;
-        const head = centre + PULSE_LENGTH / 2;
         // One continuous stroke per layer: no overlapping pieces, so no bright dots.
         const pts: Pt[] = [];
         for (let s = 0; s <= PULSE_POINTS; s++) {
-          pts.push(pointAt(pulse.points, tail + (s / PULSE_POINTS) * PULSE_LENGTH));
+          pts.push(pointAt(pulse.points, tail + (s / PULSE_POINTS) * PULSE_LENGTH, now));
         }
-        // A pulse is short and nearly straight, so a gradient from tail to head follows it.
-        const [tx, ty] = pointAt(pulse.points, tail);
-        const [hx, hy] = pointAt(pulse.points, head);
+        const [tx, ty] = pts[0];
+        const [hx, hy] = pts[pts.length - 1];
+        const mid = pts[Math.floor(pts.length / 2)];
+        const nearBoost =
+          pointer.strength > 0.005
+            ? Math.max(
+                0,
+                1 - Math.hypot(mid[0] - pointer.x, mid[1] - pointer.y) / (RIPPLE_SIGMA * 1.8),
+              ) *
+              0.24 *
+              pointer.strength
+            : 0;
         const layer = (alpha: number, width: number) => {
           const g = ctx.createLinearGradient(tx, ty, hx, hy);
           g.addColorStop(0, `rgba(${rgb}, 0)`);
-          g.addColorStop(0.6, `rgba(${rgb}, ${alpha * ends})`);
+          g.addColorStop(0.6, `rgba(${rgb}, ${Math.min(1, (alpha + nearBoost) * ends)})`);
           g.addColorStop(1, `rgba(${rgb}, 0)`);
           ctx.strokeStyle = g;
           ctx.lineWidth = width * scale;
@@ -189,10 +230,24 @@ export function FieldLines({ flip }: { flip: boolean }) {
     const tick = (now: number) => {
       frame = 0;
       if (!w || !h) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - prevNow) / 1000));
+      prevNow = now;
+
+      if (!still) {
+        const posLerp = 1 - Math.exp(-9 * dt);
+        const strLerp = 1 - Math.exp(-(pointer.targetStrength > pointer.strength ? 8 : 4.5) * dt);
+        pointer.x += (pointer.targetX - pointer.x) * posLerp;
+        pointer.y += (pointer.targetY - pointer.y) * posLerp;
+        const prevStrength = pointer.strength;
+        pointer.strength += (pointer.targetStrength - pointer.strength) * strLerp;
+        if (pointer.strength < 0.0005 && pointer.targetStrength === 0) pointer.strength = 0;
+        if (pointer.strength > 0.0005 || prevStrength > 0.0005) linesSettled = false;
+      }
+
       const fading = !still && now - start < FADE_IN_MS + COUNT * STAGGER_MS;
       if (fading || !linesSettled) {
         drawLines(baseCtx, now);
-        if (!fading) linesSettled = true;
+        if (!fading && pointer.strength === 0) linesSettled = true;
       }
       ctx.clearRect(0, 0, w, h);
       ctx.drawImage(base, 0, 0, w, h);
@@ -201,7 +256,10 @@ export function FieldLines({ flip }: { flip: boolean }) {
       if (visible && !document.hidden) frame = requestAnimationFrame(tick);
     };
     const resume = () => {
-      if (!frame && visible && !document.hidden) frame = requestAnimationFrame(tick);
+      if (!frame && visible && !document.hidden) {
+        prevNow = performance.now();
+        frame = requestAnimationFrame(tick);
+      }
     };
 
     const resize = () => {
@@ -216,7 +274,6 @@ export function FieldLines({ flip }: { flip: boolean }) {
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       baseCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // Same framing as the old SVG: preserveAspectRatio="xMidYMid slice", mirrored when flipped.
       const scale = Math.max(w / VIEW_W, h / VIEW_H);
       const ox = (w - VIEW_W * scale) / 2;
       const oy = (h - VIEW_H * scale) / 2;
@@ -224,10 +281,42 @@ export function FieldLines({ flip }: { flip: boolean }) {
       linesSettled = false;
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
-      // Draw right away so a resize never leaves a blank frame.
       tick(performance.now());
       resume();
     };
+
+    const panel = canvas.parentElement;
+    const onPointerMove = (e: PointerEvent) => {
+      if (still) return;
+      const rect = canvas.getBoundingClientRect();
+      pointer.targetX = e.clientX - rect.left;
+      pointer.targetY = e.clientY - rect.top;
+      if (pointer.strength === 0) {
+        pointer.x = pointer.targetX;
+        pointer.y = pointer.targetY;
+      }
+      pointer.targetStrength = 1;
+      resume();
+    };
+    const onPointerLeave = () => {
+      pointer.targetStrength = 0;
+    };
+    if (panel) {
+      panel.addEventListener("pointermove", onPointerMove, { passive: true });
+      panel.addEventListener("pointerleave", onPointerLeave, { passive: true });
+    }
+
+    const themeObserver = new MutationObserver(() => {
+      color = getComputedStyle(canvas).color;
+      rgb = rgbOf(color);
+      linesSettled = false;
+      if (still) tick(performance.now());
+      else resume();
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
 
     const sizeObserver = new ResizeObserver(resize);
     sizeObserver.observe(canvas);
@@ -240,6 +329,11 @@ export function FieldLines({ flip }: { flip: boolean }) {
 
     return () => {
       cancelAnimationFrame(frame);
+      if (panel) {
+        panel.removeEventListener("pointermove", onPointerMove);
+        panel.removeEventListener("pointerleave", onPointerLeave);
+      }
+      themeObserver.disconnect();
       sizeObserver.disconnect();
       viewObserver.disconnect();
       document.removeEventListener("visibilitychange", resume);

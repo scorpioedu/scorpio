@@ -4,15 +4,13 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { inviteAuthPath, studyNextPath } from "@/lib/onboarding-links";
 import { resetPassword } from "@/lib/firebase";
-import { AuthPageNav } from "@/components/landing/auth-page-nav";
+import { AuthSplit } from "@/components/landing/auth-split";
 import { Button } from "@/components/ui/button";
 import { WaveReveal } from "@/components/motion/wave-reveal";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { SpaceBackground } from "@/components/ui/space-background";
-import { Logo } from "@/components/ui/logo";
+import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
@@ -22,9 +20,29 @@ import { errorCode } from "@/lib/error-utils";
 
 export default function ForgotPasswordPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ForgotPasswordShell />}>
       <ForgotPasswordForm />
     </Suspense>
+  );
+}
+
+function ForgotPasswordShell() {
+  return (
+    <AuthSplit>
+      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+        Password reset
+      </p>
+      <h1 className="mt-2 font-inter text-3xl font-bold tracking-tight sm:text-4xl">
+        Reset password.
+      </h1>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Enter your email and we&apos;ll send you a link to set a new password.
+      </p>
+      <div className="mt-7 min-h-[180px] space-y-4" aria-busy="true">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+    </AuthSplit>
   );
 }
 
@@ -75,129 +93,107 @@ function ForgotPasswordForm() {
   };
 
   return (
-    <div className="min-h-dvh flex items-center justify-center px-4 pt-20 pb-8 relative">
-      <SpaceBackground />
-
-      <AuthPageNav backToLogin />
-
+    <AuthSplit>
       <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.4 }}
-        className="w-full max-w-md relative z-10"
+        initial={{ y: 10, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       >
-        <Card className="bg-card">
-          <CardHeader className="text-center pb-2">
-            <div className="flex justify-center mb-6">
-              <motion.div
-                initial={{ rotate: -10, opacity: 0 }}
-                animate={{ rotate: 0, opacity: 1 }}
-                transition={{ delay: 0.2, type: "spring" }}
-              >
-                <Logo size={56} className="text-primary" />
-              </motion.div>
-            </div>
-            <CardTitle className="text-2xl font-bold tracking-tight">Forgot Password?</CardTitle>
-            <CardDescription className="text-balance px-4 mt-2">
-              No problem! It happens to the best of us. Enter your email and we&apos;ll send you a
-              link to reset it.
-            </CardDescription>
-          </CardHeader>
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+          Password reset
+        </p>
+        <h1 className="mt-2 font-inter text-3xl font-bold tracking-tight sm:text-4xl">
+          Forgot password?
+        </h1>
+        <p className="mt-2 mb-6 text-sm text-muted-foreground">
+          Enter your email and we&apos;ll send you a link to set a new password.
+        </p>
 
-          <CardContent className="pt-6">
-            {/* Sending turns the form into "Check your email" on a wave from the button. */}
-            <WaveReveal
-              revealed={success}
-              className="-m-2 rounded-2xl"
-              revealedContent={
-                <div className="p-2">
-                  <div className="text-center py-6 space-y-6">
-                    <div className="flex justify-center flex-col items-center gap-4">
-                      <div className="h-16 w-16 bg-primary/10 rounded-full flex items-center justify-center border border-primary/20">
-                        <CheckCircle2 className="h-8 w-8 text-primary" />
-                      </div>
-                      <div className="space-y-2">
-                        <h3 className="text-xl font-semibold">Check your email</h3>
-                        <p className="text-sm text-muted-foreground px-4">
-                          We&apos;ve sent a password reset link to{" "}
-                          <span className="font-medium text-foreground">{email}</span>. Click the
-                          link in the email to set a new password.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="pt-4 space-y-3">
-                      <Button
-                        variant="outline"
-                        className="w-full h-11"
-                        onClick={() => setSuccess(false)}
-                      >
-                        Try a different email
-                      </Button>
-                      <Button
-                        asChild
-                        variant="ghost"
-                        className="w-full text-muted-foreground hover:text-foreground"
-                      >
-                        <Link href={loginPath} className="block">
-                          Return to sign in
-                        </Link>
-                      </Button>
-                    </div>
+        {/* Sending turns the form into "Check your email" on a wave from the button. */}
+        <WaveReveal
+          revealed={success}
+          className="-m-2 rounded-2xl"
+          revealedContent={
+            <div className="p-2">
+              <div className="space-y-5 rounded-xl border border-border bg-muted/20 p-5">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10">
+                    <CheckCircle2 className="h-5 w-5 text-primary" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-base font-semibold">Check your email</h2>
+                    <p className="text-sm text-muted-foreground">
+                      We&apos;ve sent a password reset link to{" "}
+                      <span className="font-medium text-foreground">{email}</span>.
+                    </p>
                   </div>
                 </div>
-              }
-            >
-              <div className="p-2">
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="email" className="text-sm font-medium ml-1">
-                      Email Address
-                    </Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      placeholder="name@example.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                      className="h-11"
-                      disabled={loading}
-                    />
-                  </div>
 
-                  {error && (
-                    <motion.div
-                      role="alert"
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: "auto" }}
-                      className="p-3 bg-destructive/10 border border-destructive/20 text-destructive text-xs font-medium rounded-lg flex items-center gap-2"
-                    >
-                      <div className="h-1.5 w-1.5 rounded-full bg-destructive animate-pulse" />
-                      {error}
-                    </motion.div>
-                  )}
-
-                  <StatefulButton
-                    type="submit"
-                    className="w-full h-11 bg-primary text-primary-foreground hover:bg-primary/90"
-                    disabled={loading}
-                    state={busyState(loading)}
-                    loadingText="Sending…"
-                    icon={<ClickIcon icon={AnimatedSend} className="size-4" />}
+                <div className="flex flex-col gap-2.5 sm:flex-row">
+                  <Button
+                    variant="outline"
+                    className="h-10 sm:flex-1"
+                    onClick={() => setSuccess(false)}
                   >
-                    Send Reset Link
-                  </StatefulButton>
-                </form>
+                    Try another email
+                  </Button>
+                  <Button asChild className="h-10 sm:flex-1">
+                    <Link href={loginPath}>Return to sign in</Link>
+                  </Button>
+                </div>
               </div>
-            </WaveReveal>
-          </CardContent>
-        </Card>
+            </div>
+          }
+        >
+          <div className="p-2">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="name@school.edu"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  className="h-10"
+                  disabled={loading}
+                />
+              </div>
 
-        <p className="text-center mt-8 text-xs text-muted-foreground/60 tracking-wider font-medium">
-          SCORPIO PLATFORM &copy; 2026
-        </p>
+              {error && (
+                <motion.p
+                  role="alert"
+                  initial={{ opacity: 0, scale: 0.98 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
+                >
+                  {error}
+                </motion.p>
+              )}
+
+              <StatefulButton
+                type="submit"
+                className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                disabled={loading}
+                state={busyState(loading)}
+                loadingText="Sending…"
+                icon={<ClickIcon icon={AnimatedSend} className="size-4" />}
+              >
+                Send Reset Link
+              </StatefulButton>
+            </form>
+          </div>
+        </WaveReveal>
+
+        <div className="mt-6 border-t border-border/60 pt-5 text-center text-sm text-muted-foreground">
+          Remembered your password?{" "}
+          <Link href={loginPath} className="font-medium text-primary hover:underline">
+            Back to sign in
+          </Link>
+        </div>
       </motion.div>
-    </div>
+    </AuthSplit>
   );
 }
