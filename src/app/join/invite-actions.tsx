@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { confettiOnArrival } from "@/lib/confetti";
 import Link from "next/link";
 import { doc, getDoc } from "firebase/firestore";
@@ -44,15 +45,35 @@ export function InviteActions({
     };
   }, [otherCourseId]);
 
-  if (loading) return <p role="status">Checking your account…</p>;
+  if (loading) {
+    return (
+      <div role="status" className="flex items-center gap-2.5 py-1 text-sm text-muted-foreground">
+        <span className="size-2 animate-pulse rounded-full bg-primary" aria-hidden="true" />
+        Checking your account…
+      </div>
+    );
+  }
 
   if (!user) {
     return (
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button asChild>
-          <Link href={inviteAuthPath("signup", kind, code)}>Create account and join</Link>
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Button
+          asChild
+          className="group h-12 flex-1 gap-2 rounded-full px-6 text-[15px] font-medium shadow-sm shadow-primary/20"
+        >
+          <Link href={inviteAuthPath("signup", kind, code)}>
+            Create account and join
+            <ArrowRight
+              aria-hidden="true"
+              className="size-4 transition-transform group-hover:translate-x-0.5"
+            />
+          </Link>
         </Button>
-        <Button asChild variant="outline">
+        <Button
+          asChild
+          variant="outline"
+          className="h-12 rounded-full px-6 text-[15px] font-medium"
+        >
           <Link href={inviteAuthPath("login", kind, code)}>Sign in and join</Link>
         </Button>
       </div>
@@ -62,12 +83,18 @@ export function InviteActions({
   if (!profile) {
     return (
       <div className="space-y-3">
-        <p className="text-sm">Finish setting up your account to use this invite.</p>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild>
+        <p className="text-sm text-muted-foreground">
+          Finish setting up your account to use this invite.
+        </p>
+        <div className="flex flex-wrap gap-3">
+          <Button asChild className="h-12 rounded-full px-6 text-[15px] font-medium">
             <Link href={inviteAuthPath("login", kind, code)}>Finish sign-up</Link>
           </Button>
-          <Button variant="outline" onClick={() => logout().catch(() => {})}>
+          <Button
+            variant="outline"
+            className="h-12 rounded-full px-6 text-[15px] font-medium"
+            onClick={() => logout().catch(() => {})}
+          >
             Sign out
           </Button>
         </div>
@@ -79,14 +106,22 @@ export function InviteActions({
     const currentDashboard = profile.role === "teacher" ? "/teacher" : "/student";
     return (
       <div className="space-y-3">
-        <p className="text-sm">
+        <p className="text-sm text-muted-foreground">
           Sign in with a {studentInvite ? "student" : "teacher"} account to use this invite.
         </p>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => logout().catch(() => {})}>
+        <div className="flex flex-wrap gap-3">
+          <Button
+            variant="outline"
+            className="h-12 rounded-full px-6 text-[15px] font-medium"
+            onClick={() => logout().catch(() => {})}
+          >
             Sign out &amp; switch account
           </Button>
-          <Button asChild variant="ghost">
+          <Button
+            asChild
+            variant="ghost"
+            className="h-12 rounded-full px-6 text-[15px] font-medium"
+          >
             <Link href={currentDashboard}>Go to dashboard</Link>
           </Button>
         </div>
@@ -120,8 +155,8 @@ export function InviteActions({
   if (currentCourseId && !otherCourseId) {
     return (
       <div className="space-y-3">
-        <p className="text-sm">You’re already enrolled in this class.</p>
-        <Button asChild>
+        <p className="text-sm text-muted-foreground">You’re already enrolled in this class.</p>
+        <Button asChild className="h-12 rounded-full px-6 text-[15px] font-medium">
           <Link href="/student">Go to dashboard</Link>
         </Button>
       </div>
@@ -134,8 +169,9 @@ export function InviteActions({
     const current = currentClass || "your current class";
     return (
       <div className="space-y-3">
-        <p className="text-sm">
-          You’re enrolled in <strong>{current}</strong>. A student can be in one class at a time.
+        <p className="text-sm text-muted-foreground">
+          You’re enrolled in <strong className="font-medium text-foreground">{current}</strong>. A
+          student can be in one class at a time.
         </p>
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -144,30 +180,46 @@ export function InviteActions({
         )}
         {confirmSwitch ? (
           <div
-            className="space-y-3 rounded-md border p-3"
+            className="space-y-3 rounded-xl border border-border/70 bg-muted/40 p-4"
             role="group"
             aria-label="Confirm switching classes"
           >
-            <p className="text-sm">
+            <p className="text-sm leading-relaxed text-muted-foreground">
               If you switch, you’ll stop seeing {current}’s assignments, including work you’ve
               already turned in. That teacher keeps your submitted work and grades, and you can
               rejoin later with their class code.
             </p>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => join("switch")} disabled={joining}>
+            <div className="flex flex-wrap gap-2.5">
+              <Button
+                className="h-11 rounded-full px-5"
+                onClick={() => join("switch")}
+                disabled={joining}
+              >
                 {joining ? "Switching…" : "Switch classes"}
               </Button>
-              <Button variant="outline" onClick={() => setConfirmSwitch(false)} disabled={joining}>
+              <Button
+                variant="outline"
+                className="h-11 rounded-full px-5"
+                onClick={() => setConfirmSwitch(false)}
+                disabled={joining}
+              >
                 Cancel
               </Button>
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setConfirmSwitch(true)}>
+          <div className="flex flex-wrap gap-3">
+            <Button
+              className="h-12 rounded-full px-6 text-[15px] font-medium"
+              onClick={() => setConfirmSwitch(true)}
+            >
               Leave {current} and join this class
             </Button>
-            <Button asChild variant="outline">
+            <Button
+              asChild
+              variant="outline"
+              className="h-12 rounded-full px-6 text-[15px] font-medium"
+            >
               <Link href="/student">Stay and go to dashboard</Link>
             </Button>
           </div>
@@ -183,8 +235,9 @@ export function InviteActions({
           {error}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-3">
         <StatefulButton
+          className="h-12 rounded-full px-6 text-[15px] font-medium shadow-sm shadow-primary/20"
           onClick={() => join()}
           disabled={joining}
           state={busyState(joining)}
@@ -192,7 +245,11 @@ export function InviteActions({
         >
           {studentInvite ? "Join class" : "Join Network"}
         </StatefulButton>
-        <Button asChild variant="outline">
+        <Button
+          asChild
+          variant="outline"
+          className="h-12 rounded-full px-6 text-[15px] font-medium"
+        >
           <Link href={destination}>
             {studentInvite ? "Go to dashboard" : "Manage your Network"}
           </Link>

@@ -1,98 +1,87 @@
 "use client";
 
-import { SpaceBackground } from "@/components/ui/space-background";
-import { motion } from "framer-motion";
-import { Button } from "@/components/ui/button";
-import { ClickIcon } from "@/components/ui/click-icon";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { HouseIcon as AnimatedHouse } from "@animateicons/react/lucide/house-icon";
-import Link from "next/link";
+import { FieldLines } from "@/components/landing/field-lines";
+import intro from "@/components/landing/hero-intro.module.css";
+import { ModeToggle } from "@/components/mode-toggle";
+import { Button } from "@/components/ui/button";
+import { ClickIcon } from "@/components/ui/click-icon";
 import { Logo } from "@/components/ui/logo";
-import { useRouter } from "next/navigation";
 
 export default function NotFound() {
   const router = useRouter();
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center overflow-hidden">
-      <SpaceBackground />
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-background">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-40 dark:opacity-50"
+      >
+        <FieldLines flip={false} />
+      </div>
 
-      <div className="relative z-10 container px-4 mx-auto text-center">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5 }}
-          className="space-y-8"
+      <header className="relative z-10 flex items-center justify-between px-6 py-5 lg:px-10 lg:py-6">
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 rounded-md text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          aria-label="Scorpio home"
         >
-          {/* Logo */}
-          <div className="flex justify-center mb-8">
-            <Link
-              href="/"
-              className="flex items-center space-x-2 hover:opacity-80 transition-opacity"
-            >
-              <Logo size={40} className="text-foreground" />
-              <span className="text-2xl font-extrabold tracking-tight">Scorpio</span>
-            </Link>
-          </div>
+          <Logo size={22} aria-hidden="true" />
+          <span className="font-inter text-[17px] font-black tracking-tight">Scorpio</span>
+        </Link>
+        <ModeToggle />
+      </header>
 
-          <div className="relative inline-block">
-            <h1 className="text-8xl md:text-9xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-b from-foreground to-muted-foreground/20">
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-10 pt-2 sm:px-8">
+        <div
+          style={{ "--d": 40 } as React.CSSProperties}
+          className={`${intro.step} w-full max-w-xl rounded-3xl border border-border/80 bg-card/95 p-8 shadow-lg shadow-black/[0.03] backdrop-blur-sm dark:shadow-black/25 sm:p-11`}
+        >
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium tracking-wide text-primary">
+              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+              Page not found
+            </span>
+            <span className="rounded-lg border border-border/70 bg-muted/70 px-3 py-1 font-mono text-xs font-semibold tracking-wider text-muted-foreground">
               404
-            </h1>
-            <motion.div
-              animate={{
-                y: [0, -10, 0],
-                rotate: [0, 5, 0],
-              }}
-              transition={{
-                duration: 4,
-                repeat: Infinity,
-                ease: "easeInOut",
-              }}
-              className="absolute -top-4 -right-8 text-primary shadow-primary/20 hidden md:block"
+            </span>
+          </div>
+
+          <h1 className="text-[clamp(1.75rem,3.4vw,2.35rem)] font-medium leading-[1.1] tracking-[-0.04em] text-foreground">
+            This page doesn&apos;t exist.
+          </h1>
+          <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
+            The link may be out of date, or the page may have moved.
+          </p>
+
+          <div className="mt-8 flex flex-col gap-3 border-t border-border/60 pt-7 sm:flex-row">
+            <Button
+              asChild
+              className="h-12 flex-1 gap-2 rounded-full px-6 text-[15px] font-medium shadow-sm shadow-primary/20"
             >
-              <div className="p-3 bg-primary/10 rounded-full backdrop-blur-xs border border-primary/20">
-                <div className="w-4 h-4 rounded-full bg-primary animate-ping" />
-              </div>
-            </motion.div>
-          </div>
-
-          <div className="space-y-4">
-            <h2 className="text-2xl md:text-3xl font-bold tracking-tight">Lost in Space</h2>
-            <p className="text-muted-foreground text-lg max-w-[500px] mx-auto leading-relaxed">
-              The page you are looking for has drifted beyond our gravitational pull. Let&apos;s
-              navigate you back to safe orbit.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-12">
-            <Button asChild size="lg" className="h-12 px-8 rounded-full">
               <Link href="/">
-                <ClickIcon icon={AnimatedHouse} className="w-4 h-4 transition-transform" />
-                Back Home
+                <ClickIcon icon={AnimatedHouse} className="size-4" />
+                Back home
               </Link>
             </Button>
             <Button
               variant="outline"
-              size="lg"
-              className="h-12 px-8 rounded-full"
+              className="h-12 gap-2 rounded-full px-6 text-[15px] font-medium"
               onClick={() => router.back()}
             >
-              <ClickIcon icon={AnimatedArrowLeft} className="w-4 h-4 transition-transform" />
-              Return Previous
+              <ClickIcon icon={AnimatedArrowLeft} className="size-4" />
+              Go back
             </Button>
           </div>
-        </motion.div>
-      </div>
+        </div>
+      </main>
 
-      {/* Background Decorative Elements */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[120px] opacity-20 animate-pulse" />
-        <div
-          className="absolute bottom-1/4 right-1/4 w-[500px] h-[500px] bg-blue-500/10 rounded-full blur-[120px] opacity-20 animate-pulse"
-          style={{ animationDelay: "2s" }}
-        />
-      </div>
+      <footer className="relative z-10 px-6 pb-6 text-center">
+        <p className="text-xs tracking-[-0.01em] text-muted-foreground/80">To reason is human.</p>
+      </footer>
     </div>
   );
 }
