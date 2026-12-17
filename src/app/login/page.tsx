@@ -249,9 +249,9 @@ function LoginForm() {
             }}
           >
             <div className="space-y-2">
-              <Label htmlFor="login-email">Email</Label>
+              <Label htmlFor={isTeacher ? "teacher-email" : "student-email"}>Email</Label>
               <Input
-                id="login-email"
+                id={isTeacher ? "teacher-email" : "student-email"}
                 type="email"
                 autoComplete="email"
                 placeholder={isTeacher ? "teacher@school.edu" : "student@school.edu"}
@@ -265,7 +265,9 @@ function LoginForm() {
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="login-password">Password</Label>
+                <Label htmlFor={isTeacher ? "teacher-password" : "student-password"}>
+                  Password
+                </Label>
                 <Link
                   href={forgotPasswordPath}
                   className="text-xs font-medium text-primary hover:underline"
@@ -275,7 +277,7 @@ function LoginForm() {
               </div>
               <div className="relative">
                 <Input
-                  id="login-password"
+                  id={isTeacher ? "teacher-password" : "student-password"}
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   value={password}
