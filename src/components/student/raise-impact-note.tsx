@@ -25,7 +25,7 @@ export function RaiseImpactNote({
       <PopoverTrigger
         aria-label="About Raise and its environmental impact"
         className={cn(
-          "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+          "inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
           className,
         )}
       >

@@ -76,7 +76,7 @@ export function RaiseImpactNotice({ context = "demo" }: { context?: Context }) {
     <Dialog open={open} onOpenChange={(next) => !next && dismiss()}>
       <DialogContent className="max-h-[90dvh] gap-0 overflow-y-auto rounded-2xl p-0 sm:max-w-md">
         <DialogHeader className="gap-0 p-6 pb-0 text-left sm:p-7 sm:pb-0">
-          <span className="mb-5 grid size-10 place-items-center rounded-full border border-border bg-muted/50 text-primary">
+          <span className="mb-5 grid size-10 place-items-center rounded-full border border-border bg-muted/50 text-foreground">
             <Leaf aria-hidden="true" className="size-4.5" />
           </span>
           <DialogTitle className="text-xl font-medium tracking-[-0.02em]">

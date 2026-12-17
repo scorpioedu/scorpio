@@ -8,10 +8,24 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import * as React from "react";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "framer-motion";
 import { useAuth } from "@/contexts/auth-context";
 import { JoinClassForm } from "@/components/student/join-class-form";
+import { ChatApp } from "@/components/agents/chat-app";
+import {
+  AnimatedSidebar,
+  AnimatedSidebarContent,
+  AnimatedSidebarGroup,
+  AnimatedSidebarGroupContent,
+  AnimatedSidebarGroupLabel,
+  AnimatedSidebarInset,
+  AnimatedSidebarMenu,
+  AnimatedSidebarMenuButton,
+  AnimatedSidebarMenuItem,
+  AnimatedSidebarRail,
+  AnimatedSidebarTrigger,
+  useAnimatedSidebar,
+} from "@/components/motion/animated-sidebar";
 import { ChatContainerContent, ChatContainerRoot } from "@/components/prompt-kit/chat-container";
 import {
   Message as PromptMessage,
@@ -19,13 +33,21 @@ import {
   MessageActions,
   MessageContent,
 } from "@/components/prompt-kit/message";
-import {
-  PromptInput,
-  PromptInputAction,
-  PromptInputActions,
-  PromptInputTextarea,
-} from "@/components/prompt-kit/prompt-input";
 import { ScrollButton } from "@/components/prompt-kit/scroll-button";
+import {
+  MESSAGE_POP_UP,
+  RAISE_RISE,
+  RAISE_RISE_REDUCED,
+  RaiseAvatar,
+  RaiseComposer,
+  RaiseContourBackdrop,
+  RaiseFollowUpPills,
+  RaiseModePill,
+  RaiseStarterPill,
+  RaiseThinking,
+  RaiseUserBubble,
+} from "@/components/raise/raise-primitives";
+import { EASE_OUT } from "@/lib/ease";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Input } from "@/components/ui/input";
@@ -46,7 +68,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
-import { RaiseLogo } from "@/components/ui/raise-logo";
 import { RaiseImpactNote } from "@/components/student/raise-impact-note";
 import { RaiseImpactNotice } from "@/components/raise/raise-impact-notice";
 import { hideOpenDiagramBlock } from "@/lib/diagram/blocks";
@@ -73,22 +94,18 @@ import {
   Edit2,
   LineChart,
   MessageSquare,
+  MessageSquarePlus,
   Move,
+  PanelLeft,
   Search,
   Trash2,
   Triangle,
 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
-import { ArrowUpIcon as AnimatedArrowUp } from "@animateicons/react/lucide/arrow-up-icon";
 import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
 import { EllipsisIcon as AnimatedEllipsis } from "@animateicons/react/lucide/ellipsis-icon";
-import { MicIcon as AnimatedMic } from "@animateicons/react/lucide/mic-icon";
-import { MicOffIcon as AnimatedMicOff } from "@animateicons/react/lucide/mic-off-icon";
-import { PanelLeftIcon as AnimatedPanelLeft } from "@animateicons/react/lucide/panel-left-icon";
 import { PencilIcon as AnimatedPencil } from "@animateicons/react/lucide/pencil-icon";
-import { PlusIcon as AnimatedPlus } from "@animateicons/react/lucide/plus-icon";
-import { SearchIcon as AnimatedSearch } from "@animateicons/react/lucide/search-icon";
 import { TrashIcon as AnimatedTrash } from "@animateicons/react/lucide/trash-icon";
 import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
 
@@ -250,6 +267,7 @@ const RAISE_VARIANTS = {
   student: {
     endpoint: "/api/student/tutor",
     home: "/student",
+    badge: "Physics tutor",
     modes: true,
     starters: STARTER_PROMPTS,
     followUps: FOLLOW_UPS,
@@ -262,6 +280,7 @@ const RAISE_VARIANTS = {
   teacher: {
     endpoint: "/api/teacher/raise",
     home: "/teacher",
+    badge: "Lesson prep",
     modes: false,
     starters: TEACHER_STARTERS,
     followUps: TEACHER_FOLLOW_UPS,
@@ -281,69 +300,47 @@ function titleFromQuestion(question: string): string {
   return `${cut.slice(0, cut.lastIndexOf(" ") > 20 ? cut.lastIndexOf(" ") : 42)}…`;
 }
 
-const EASE = [0.16, 1, 0.3, 1] as const;
-const RISE = {
-  hidden: { opacity: 0, y: 10 },
-  shown: { opacity: 1, y: 0, transition: { duration: 0.35, ease: EASE } },
-};
-
-/** Raise's mark, shown beside its messages. */
-function RaiseAvatar({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary",
-        className,
-      )}
-    >
-      <RaiseLogo size={14} />
-    </span>
-  );
-}
-
-/** "Thinking" with a highlight sweeping across the words while a reply is on its way. */
-function ThinkingLine() {
-  return (
-    <motion.div
-      role="status"
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.25, ease: EASE }}
-      className="flex items-center gap-3"
-    >
-      <motion.span
-        animate={{ scale: [1, 1.08, 1] }}
-        transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
-      >
-        <RaiseAvatar />
-      </motion.span>
-      <motion.span
-        className="bg-clip-text text-sm font-medium text-transparent"
-        style={{
-          backgroundImage:
-            "linear-gradient(90deg, var(--muted-foreground) 35%, var(--foreground) 50%, var(--muted-foreground) 65%)",
-          backgroundSize: "200% 100%",
-        }}
-        animate={{ backgroundPosition: ["100% 0%", "-100% 0%"] }}
-        transition={{ duration: 1.6, repeat: Infinity, ease: "linear" }}
-      >
-        Working through it…
-      </motion.span>
-    </motion.div>
-  );
-}
-
 const MODES = [
   { value: "concept" as const, label: "Concept", hint: "Explain an idea" },
   { value: "problem" as const, label: "Problem", hint: "Work through a problem with hints" },
-];
+] as const;
+
+/** Inside <ChatApp>, binds Cmd+K to open the sidebar + search box. */
+function RaiseSidebarBridge({
+  onSearchShortcut,
+  openRef,
+}: {
+  onSearchShortcut: () => void;
+  openRef: React.MutableRefObject<() => void>;
+}) {
+  const { setOpen, setOpenMobile, isMobile } = useAnimatedSidebar();
+  useEffect(() => {
+    openRef.current = () => {
+      if (isMobile) setOpenMobile(true);
+      else setOpen(true);
+    };
+  }, [isMobile, openRef, setOpen, setOpenMobile]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        openRef.current();
+        onSearchShortcut();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onSearchShortcut, openRef]);
+
+  return null;
+}
 
 export function RaiseChat({ variant }: { variant: RaiseVariant }) {
   const cfg = RAISE_VARIANTS[variant];
   const router = useRouter();
   const { user, profile } = useAuth();
+  const reducedMotion = useReducedMotion();
 
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -354,11 +351,8 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
   const [mode, setMode] = useState<"concept" | "problem">("concept");
   const [typingId, setTypingId] = useState<string | null>(null);
 
-  // Sidebar & Search state
-  // Chat history starts open on a wide screen and closed on a phone, until the student chooses.
-  const [sidebarChoice, setSidebarOpen] = useState<boolean | null>(null);
-  const isMobile = useIsMobile();
-  const sidebarOpen = sidebarChoice ?? !isMobile;
+  // Sidebar search state (open/close is managed by beUI's ChatApp / AnimatedSidebar)
+  const openSidebarRef = useRef<() => void>(() => {});
   const [sidebarSearch, setSidebarSearch] = useState("");
   const [showSearchInput, setShowSearchInput] = useState(false);
 
@@ -580,18 +574,12 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
     setPrompt(content);
   }, []);
 
-  // Keyboard shortcut: Cmd+N / Ctrl+N for new chat, Cmd+K for search
+  // Keyboard shortcut: Cmd+N / Ctrl+N for new chat (Cmd+B is built into AnimatedSidebar; Cmd+K is in RaiseSidebarBridge)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSidebarOpen(false);
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
         e.preventDefault();
         createNewSession();
-      }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setSidebarOpen(true);
-        setShowSearchInput(true);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -832,10 +820,10 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
         <Card className="w-full max-w-md shadow-none">
           <CardContent className="space-y-4 pt-8 pb-8">
             <div className="space-y-2">
-              <CardTitle className="text-xl font-bold">
+              <CardTitle className="text-xl font-semibold tracking-tight">
                 Raise opens once you’re in a class
               </CardTitle>
-              <CardDescription>
+              <CardDescription className="leading-relaxed">
                 Raise is the tutor that gives hints on your class’s work. Enter the class code from
                 your teacher and it will be ready here.
               </CardDescription>
@@ -855,9 +843,10 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
   const tutorUsage = usageIsCurrent ? usageProfile?.tutorUsageCurrent || 0 : 0;
   const tutorLimit = orgData?.aiTutorLimitPerStudent ?? 0;
   const firstName = profile?.displayName?.split(" ")[0];
+  const riseVariant = reducedMotion ? RAISE_RISE_REDUCED : RAISE_RISE;
 
   const usageMeter = (
-    <div className="mt-2 flex items-center justify-between gap-3 px-1 text-[11px] text-muted-foreground">
+    <div className="mt-2 flex items-center justify-between gap-3 px-2 text-[11px] text-muted-foreground">
       {variant === "teacher" ? (
         <span>Uses your department&apos;s AI budget</span>
       ) : tutorLimit > 0 ? (
@@ -880,7 +869,7 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
               )}
               initial={false}
               animate={{ width: `${Math.min(100, (tutorUsage / tutorLimit) * 100)}%` }}
-              transition={{ duration: 0.5, ease: EASE }}
+              transition={{ duration: 0.45, ease: EASE_OUT }}
             />
           </div>
           <span>
@@ -896,386 +885,322 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
           {tutorUsage === 1 ? "message" : "messages"} used this month
         </span>
       )}
-      <span className="hidden sm:inline">Enter to send · Shift + Enter for a new line</span>
+      <span className="hidden sm:inline opacity-75">
+        Enter to send · Shift + Enter for a new line
+      </span>
     </div>
   );
 
   const composer = (
-    <PromptInput
-      isLoading={isLoading}
+    <RaiseComposer
       value={prompt}
       onValueChange={setPrompt}
       onSubmit={() => handleSubmit()}
-      className="relative w-full rounded-2xl border border-border bg-card p-0 pt-1 shadow-sm transition-shadow focus-within:border-primary/40 focus-within:ring-4 focus-within:ring-primary/10"
-    >
-      <div className="flex flex-col">
-        <PromptInputTextarea
-          aria-label="Message Raise"
-          placeholder={
-            !cfg.modes || mode === "concept"
-              ? cfg.placeholder
-              : "Describe the problem and what you’ve tried…"
-          }
-          className="min-h-[48px] pt-3.5 pl-5 pr-4 text-[14px] leading-relaxed"
-        />
-
-        <PromptInputActions className="mt-2 flex w-full items-center justify-between gap-2 px-3 pb-3">
-          {/* Left Actions */}
-          <div className="flex items-center gap-1.5">
-            {cfg.modes && (
-              <div
-                role="group"
-                aria-label="Kind of help"
-                className="flex items-center rounded-full border border-border bg-muted/50 p-0.5"
-              >
-                {MODES.map((item) => (
-                  <button
-                    key={item.value}
-                    type="button"
-                    title={item.hint}
-                    onClick={() => setMode(item.value)}
-                    aria-pressed={mode === item.value}
-                    className={cn(
-                      "cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
-                      mode === item.value
-                        ? "bg-background text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Right Actions */}
-          <div className="flex items-center gap-1.5">
-            <PromptInputAction tooltip={isRecording ? "Stop listening" : "Voice input"}>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className={cn(
-                  "size-8 rounded-full text-muted-foreground transition-colors cursor-pointer",
-                  isRecording && "bg-destructive/10 text-destructive animate-pulse",
-                )}
-                aria-label={isRecording ? "Stop listening" : "Voice input"}
-                onClick={toggleVoiceRecording}
-              >
-                {isRecording ? (
-                  <ClickIcon icon={AnimatedMicOff} size={16} />
-                ) : (
-                  <ClickIcon icon={AnimatedMic} size={16} />
-                )}
-              </Button>
-            </PromptInputAction>
-
-            <Button
-              type="button"
-              size="icon"
-              aria-label="Send message"
-              disabled={!prompt.trim() || isLoading}
-              onClick={() => handleSubmit()}
-              className="size-8 rounded-full shadow-xs transition-transform active:scale-95 cursor-pointer"
-            >
-              {!isLoading ? (
-                <ClickIcon icon={AnimatedArrowUp} size={16} />
-              ) : (
-                <span className="size-2 rounded-2xs bg-background animate-spin" />
-              )}
-            </Button>
-          </div>
-        </PromptInputActions>
-      </div>
-    </PromptInput>
+      isLoading={isLoading}
+      placeholder={
+        !cfg.modes || mode === "concept"
+          ? cfg.placeholder
+          : "Describe the problem and what you’ve tried…"
+      }
+      leftSlot={
+        cfg.modes ? <RaiseModePill options={MODES} value={mode} onChange={setMode} /> : undefined
+      }
+      isRecording={isRecording}
+      onToggleVoice={toggleVoiceRecording}
+    />
   );
 
-  const rateLimitBanner = rateLimitError && (
-    <div className="mx-auto w-full max-w-3xl shrink-0 px-4 py-2">
-      <div className="flex items-center justify-between rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-        <span>{rateLimitError}</span>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6 text-xs text-destructive hover:bg-destructive/20"
-          onClick={() => setRateLimitError(null)}
+  const rateLimitBanner = (
+    <AnimatePresence>
+      {rateLimitError && (
+        <motion.div
+          key="rate-limit-banner"
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: EASE_OUT }}
+          className="mx-auto w-full max-w-3xl shrink-0 px-4 py-2"
         >
-          Dismiss
-        </Button>
-      </div>
-    </div>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2 text-xs text-destructive">
+            <span>{rateLimitError}</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-6 rounded-md px-2 text-xs text-destructive hover:bg-destructive/15 cursor-pointer"
+              onClick={() => setRateLimitError(null)}
+            >
+              Dismiss
+            </Button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 
   const showWelcome = messages.length === 0 && !isLoading;
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative flex min-h-0 flex-1 w-full overflow-hidden bg-background text-foreground">
+      <ChatApp
+        sidebarWidth="17rem"
+        className="flex min-h-0 flex-1 rounded-none border-0 bg-background text-foreground"
+      >
+        <RaiseSidebarBridge
+          openRef={openSidebarRef}
+          onSearchShortcut={() => setShowSearchInput(true)}
+        />
         <RaiseImpactNotice context={variant} />
+
         {/* ========================================================================= */}
-        {/* SIDEBAR: Chat History (Full Height Left Panel)                           */}
+        {/* SIDEBAR: beUI AnimatedSidebar (exact same chrome as AppSidebar)           */}
         {/* ========================================================================= */}
-        {sidebarOpen && (
-          <button
-            type="button"
-            aria-label="Dismiss chat history"
-            tabIndex={-1}
-            className="absolute inset-0 z-20 bg-black/40 md:hidden"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-        <aside
-          aria-label="Chat history"
-          inert={!sidebarOpen}
-          className={cn(
-            "absolute inset-y-0 left-0 z-30 flex h-full shrink-0 flex-col border-r border-border bg-card md:relative",
-            sidebarOpen ? "w-[min(19rem,85vw)]" : "hidden",
-          )}
+        <AnimatedSidebar
+          ariaLabel="Chat history"
+          collapsible="offcanvas"
+          className="min-h-0"
+          panelClassName="h-full bg-background"
         >
-          {/* Header */}
-          <div className="flex items-center justify-between px-3 pt-2 shrink-0 h-12">
-            <span className="pl-1.5 text-sm font-semibold tracking-tight text-foreground">
-              Chats
-            </span>
+          <AnimatedSidebarContent className="gap-4 overflow-hidden px-2 py-3">
+            {/* Top Actions: New chat & Search */}
+            <AnimatedSidebarGroup className="shrink-0 px-1 py-0">
+              <AnimatedSidebarGroupContent>
+                <AnimatedSidebarMenu className="gap-0.5">
+                  <AnimatedSidebarMenuItem>
+                    <AnimatedSidebarMenuButton
+                      icon={<MessageSquarePlus className="size-4 text-primary" />}
+                      onSelect={createNewSession}
+                      className="cursor-pointer font-medium"
+                    >
+                      New chat
+                    </AnimatedSidebarMenuButton>
+                  </AnimatedSidebarMenuItem>
+                  <AnimatedSidebarMenuItem>
+                    <AnimatedSidebarMenuButton
+                      icon={<Search className="size-4" />}
+                      isActive={showSearchInput}
+                      closeOnSelect={false}
+                      onSelect={() => setShowSearchInput((v) => !v)}
+                      className="cursor-pointer font-normal"
+                    >
+                      Search
+                    </AnimatedSidebarMenuButton>
+                  </AnimatedSidebarMenuItem>
+                </AnimatedSidebarMenu>
 
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                className={cn(
-                  "size-7 rounded-full text-muted-foreground hover:text-foreground transition-colors cursor-pointer",
-                  showSearchInput && "bg-muted text-foreground",
-                )}
-                onClick={() => setShowSearchInput(!showSearchInput)}
-                title="Search chats (⌘K)"
-              >
-                <ClickIcon icon={AnimatedSearch} className="size-3.5" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-7 rounded-full text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-                onClick={() => setSidebarOpen(false)}
-                aria-label="Close chat history"
-              >
-                <ClickIcon icon={AnimatedPanelLeft} className="size-4" />
-              </Button>
-            </div>
-          </div>
-
-          {/* New Chat & Search Toolbar */}
-          <div className="p-3 space-y-2 shrink-0">
-            <Button
-              variant="outline"
-              className="w-full justify-start h-9 font-medium text-xs cursor-pointer"
-              onClick={() => {
-                createNewSession();
-                if (isMobile) setSidebarOpen(false);
-              }}
-            >
-              <span className="flex items-center gap-2">
-                <ClickIcon icon={AnimatedPlus} className="size-3.5" />
-                <span>New chat</span>
-              </span>
-            </Button>
-
-            {showSearchInput && (
-              <div className="relative flex items-center animate-in fade-in slide-in-from-top-1 duration-150">
-                <Search className="absolute left-2.5 size-3.5 text-muted-foreground pointer-events-none" />
-                <Input
-                  placeholder="Search conversations..."
-                  value={sidebarSearch}
-                  onChange={(e) => setSidebarSearch(e.target.value)}
-                  className="h-8 pl-8 pr-7 text-xs rounded-lg border-border/60 bg-background focus-visible:ring-1 focus-visible:ring-primary/40"
-                  autoFocus
-                />
-                {sidebarSearch && (
-                  <button
-                    type="button"
-                    className="absolute right-2 text-muted-foreground hover:text-foreground cursor-pointer"
-                    onClick={() => setSidebarSearch("")}
-                  >
-                    <ClickIcon icon={AnimatedX} className="size-3" />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Scrollable Conversation List */}
-          <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-3">
-            {groupedSessions.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-                <MessageSquare className="size-8 text-muted-foreground/30 mb-2 stroke-[1.5]" />
-                <p className="text-xs font-medium text-muted-foreground">
-                  {sidebarSearch ? "No matching chats found" : "No conversation history"}
-                </p>
-                <p className="text-[11px] text-muted-foreground/60 mt-0.5">
-                  {sidebarSearch
-                    ? "Try a different search query"
-                    : "Your past discussions will appear here"}
-                </p>
-              </div>
-            ) : (
-              groupedSessions.map((group) => (
-                <div key={group.period} className="space-y-1">
-                  <div className="text-[11px] font-medium text-muted-foreground px-2.5 py-1">
-                    {group.period}
-                  </div>
-                  <div className="space-y-0.5">
-                    {group.conversations.map((conversation) => {
-                      const isActive = conversation.id === activeSessionId;
-                      const isEditing = editingTitleId === conversation.id;
-
-                      if (isEditing) {
-                        return (
-                          <div
-                            key={conversation.id}
-                            className="flex items-center gap-1 rounded-xl border border-border bg-muted p-1 px-1.5"
-                          >
-                            <Input
-                              value={editingTitleText}
-                              onChange={(e) => setEditingTitleText(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter")
-                                  handleRename(conversation.id, editingTitleText);
-                                if (e.key === "Escape") setEditingTitleId(null);
-                              }}
-                              className="h-7 text-xs px-2 bg-background border-none focus-visible:ring-0"
-                              autoFocus
-                              maxLength={50}
-                            />
-                            <Button
-                              aria-label="Save conversation title"
-                              size="icon"
-                              variant="ghost"
-                              className="size-6 text-emerald-500 hover:text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
-                              onClick={() => handleRename(conversation.id, editingTitleText)}
-                            >
-                              <ClickIcon icon={AnimatedCheck} className="size-3.5" />
-                            </Button>
-                            <Button
-                              aria-label="Cancel renaming"
-                              size="icon"
-                              variant="ghost"
-                              className="size-6 text-muted-foreground hover:bg-muted cursor-pointer"
-                              onClick={() => setEditingTitleId(null)}
-                            >
-                              <ClickIcon icon={AnimatedX} className="size-3.5" />
-                            </Button>
-                          </div>
-                        );
-                      }
-
-                      return (
-                        <div
-                          key={conversation.id}
-                          className={cn(
-                            "group relative flex items-center justify-between rounded-lg px-2.5 py-1 text-[13px] transition-colors cursor-pointer",
-                            isActive
-                              ? "bg-muted text-foreground border border-transparent"
-                              : "text-muted-foreground hover:text-foreground hover:bg-muted/60 border border-transparent",
-                          )}
-                        >
+                <AnimatePresence initial={false}>
+                  {showSearchInput && (
+                    <motion.div
+                      key="sidebar-search"
+                      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                      transition={{ duration: 0.18, ease: EASE_OUT }}
+                      className="overflow-hidden"
+                    >
+                      <div className="relative flex items-center pt-2 px-1">
+                        <Search className="absolute left-3.5 size-3.5 text-muted-foreground pointer-events-none" />
+                        <Input
+                          placeholder="Search chats…"
+                          value={sidebarSearch}
+                          onChange={(e) => setSidebarSearch(e.target.value)}
+                          className="h-8 pl-8 pr-7 text-xs rounded-lg border-border/80 bg-background shadow-none focus-visible:ring-1 focus-visible:ring-foreground/20"
+                          autoFocus
+                        />
+                        {sidebarSearch && (
                           <button
                             type="button"
-                            aria-current={isActive ? "true" : undefined}
-                            onClick={() => {
-                              switchSession(conversation);
-                              if (isMobile) setSidebarOpen(false);
-                            }}
-                            className="flex min-w-0 flex-1 items-center gap-2 rounded-sm py-1 pr-1 text-left focus-visible:outline-2 focus-visible:outline-ring"
+                            aria-label="Clear search"
+                            className="absolute right-3 text-muted-foreground hover:text-foreground cursor-pointer"
+                            onClick={() => setSidebarSearch("")}
                           >
-                            <span className="truncate font-normal">{conversation.title}</span>
+                            <ClickIcon icon={AnimatedX} className="size-3" />
                           </button>
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </AnimatedSidebarGroupContent>
+            </AnimatedSidebarGroup>
 
-                          {/* Dropdown Menu for Rename & Delete */}
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className={cn(
-                                  "size-6 rounded-full transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 hover:bg-muted/80 cursor-pointer",
-                                  isActive && "opacity-100",
-                                )}
-                                aria-label={`Options for ${conversation.title}`}
+            {/* Conversation History */}
+            <AnimatedSidebarGroup className="min-h-0 flex-1 px-1 py-0">
+              <AnimatedSidebarGroupContent className="relative min-h-0 flex-1 overflow-hidden">
+                <div className="h-full overflow-y-auto overscroll-contain pb-8 space-y-3 [overflow-anchor:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {groupedSessions.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                      <MessageSquare className="size-5 text-muted-foreground/35 mb-2 stroke-[1.5]" />
+                      <p className="text-xs font-medium text-muted-foreground">
+                        {sidebarSearch ? "No matching chats" : "No chats yet"}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground/65 mt-0.5">
+                        {sidebarSearch
+                          ? "Try a different search"
+                          : "Past conversations appear here"}
+                      </p>
+                    </div>
+                  ) : (
+                    groupedSessions.map((group) => (
+                      <div key={group.period} className="space-y-0.5">
+                        <AnimatedSidebarGroupLabel className="mb-0.5 h-7 px-2 text-xs font-medium normal-case tracking-normal text-muted-foreground/75">
+                          {group.period}
+                        </AnimatedSidebarGroupLabel>
+                        <AnimatedSidebarMenu className="gap-0.5">
+                          {group.conversations.map((conversation) => {
+                            const isActive = conversation.id === activeSessionId;
+                            const isEditing = editingTitleId === conversation.id;
+
+                            if (isEditing) {
+                              return (
+                                <AnimatedSidebarMenuItem key={conversation.id}>
+                                  <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 px-1.5">
+                                    <Input
+                                      value={editingTitleText}
+                                      onChange={(e) => setEditingTitleText(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter")
+                                          handleRename(conversation.id, editingTitleText);
+                                        if (e.key === "Escape") setEditingTitleId(null);
+                                      }}
+                                      className="h-7 text-xs px-1.5 bg-transparent border-none shadow-none focus-visible:ring-0"
+                                      autoFocus
+                                      maxLength={50}
+                                    />
+                                    <Button
+                                      aria-label="Save conversation title"
+                                      size="icon"
+                                      variant="ghost"
+                                      className="size-6 rounded-md text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
+                                      onClick={() =>
+                                        handleRename(conversation.id, editingTitleText)
+                                      }
+                                    >
+                                      <ClickIcon icon={AnimatedCheck} className="size-3.5" />
+                                    </Button>
+                                    <Button
+                                      aria-label="Cancel renaming"
+                                      size="icon"
+                                      variant="ghost"
+                                      className="size-6 rounded-md text-muted-foreground hover:bg-muted cursor-pointer"
+                                      onClick={() => setEditingTitleId(null)}
+                                    >
+                                      <ClickIcon icon={AnimatedX} className="size-3.5" />
+                                    </Button>
+                                  </div>
+                                </AnimatedSidebarMenuItem>
+                              );
+                            }
+
+                            return (
+                              <AnimatedSidebarMenuItem
+                                key={conversation.id}
+                                className="group/item relative"
                               >
-                                <ClickIcon icon={AnimatedEllipsis} className="size-3.5" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-36">
-                              <DropdownMenuItem
-                                className="gap-2 cursor-pointer text-xs"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setEditingTitleId(conversation.id);
-                                  setEditingTitleText(conversation.title);
-                                }}
-                              >
-                                <Edit2 className="size-3.5" /> Rename
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                className="gap-2 cursor-pointer text-xs text-destructive focus:text-destructive focus:bg-destructive/10"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setSessionToDelete(conversation);
-                                  setDeleteDialogOpen(true);
-                                }}
-                              >
-                                <Trash2 className="size-3.5" /> Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      );
-                    })}
-                  </div>
+                                <AnimatedSidebarMenuButton
+                                  isActive={isActive}
+                                  onSelect={() => switchSession(conversation)}
+                                  className={cn(
+                                    "cursor-pointer pr-8 font-normal",
+                                    isActive &&
+                                      "font-medium text-primary dark:text-accent-foreground [&>span:first-child]:bg-primary/12",
+                                  )}
+                                >
+                                  <span className="truncate">{conversation.title}</span>
+                                </AnimatedSidebarMenuButton>
+
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className={cn(
+                                        "absolute right-1.5 top-1/2 -translate-y-1/2 z-10 size-6 rounded-md transition-opacity md:opacity-0 md:group-hover/item:opacity-100 md:group-focus-within/item:opacity-100 hover:bg-foreground/[0.08] cursor-pointer",
+                                        isActive && "opacity-100",
+                                      )}
+                                      aria-label={`Options for ${conversation.title}`}
+                                    >
+                                      <ClickIcon icon={AnimatedEllipsis} className="size-3.5" />
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end" className="w-36">
+                                    <DropdownMenuItem
+                                      className="gap-2 cursor-pointer text-xs"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditingTitleId(conversation.id);
+                                        setEditingTitleText(conversation.title);
+                                      }}
+                                    >
+                                      <Edit2 className="size-3.5" /> Rename
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      className="gap-2 cursor-pointer text-xs text-destructive focus:text-destructive focus:bg-destructive/10"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setSessionToDelete(conversation);
+                                        setDeleteDialogOpen(true);
+                                      }}
+                                    >
+                                      <Trash2 className="size-3.5" /> Delete
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              </AnimatedSidebarMenuItem>
+                            );
+                          })}
+                        </AnimatedSidebarMenu>
+                      </div>
+                    ))
+                  )}
                 </div>
-              ))
-            )}
-          </div>
-        </aside>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-background to-transparent"
+                />
+              </AnimatedSidebarGroupContent>
+            </AnimatedSidebarGroup>
+          </AnimatedSidebarContent>
+          <AnimatedSidebarRail />
+        </AnimatedSidebar>
 
         {/* ========================================================================= */}
-        {/* MAIN CHAT CONTENT AREA (Rigid Flex Column)                                */}
+        {/* MAIN CHAT CONTENT AREA (beUI AnimatedSidebarInset)                        */}
         {/* ========================================================================= */}
-        <section
-          inert={sidebarOpen && isMobile}
+        <AnimatedSidebarInset
           aria-label="Raise conversation"
-          className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
         >
-          {/* Top Header */}
-          <header className="z-10 flex w-full shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 py-2 sm:px-4">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              {!sidebarOpen && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
-                  onClick={() => setSidebarOpen(true)}
-                  aria-label="Open chat history"
-                >
-                  <ClickIcon icon={AnimatedPanelLeft} className="size-4" />
-                </Button>
-              )}
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="truncate text-sm font-medium text-foreground">
+          {/* Minimal Header — matches beUI ChatApp */}
+          <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <AnimatedSidebarTrigger className="cursor-pointer text-muted-foreground hover:bg-muted hover:text-foreground">
+                <PanelLeft className="size-4" />
+              </AnimatedSidebarTrigger>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium text-foreground">
                   {activeSession?.title || "New chat"}
-                </span>
+                </p>
+                <p className="truncate text-[11px] text-muted-foreground">Raise · {cfg.badge}</p>
               </div>
             </div>
 
-            {/* Actions */}
-            <div className="flex items-center gap-1">
+            {/* Header Actions */}
+            <div className="flex items-center gap-1.5">
+              <span className="hidden sm:inline-flex items-center rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary">
+                {cfg.modes ? (mode === "concept" ? "Concept" : "Problem") : cfg.badge}
+              </span>
               {variant === "student" && <RaiseImpactNote linkToSustainability />}
 
               {activeSession && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" aria-label="Conversation options">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                      aria-label="Conversation options"
+                    >
                       <ClickIcon icon={AnimatedEllipsis} className="size-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -1283,7 +1208,7 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                     <DropdownMenuItem
                       className="gap-2 cursor-pointer text-xs"
                       onClick={() => {
-                        setSidebarOpen(true);
+                        openSidebarRef.current();
                         setEditingTitleId(activeSession.id);
                         setEditingTitleText(activeSession.title);
                       }}
@@ -1292,7 +1217,7 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                      className="gap-2 cursor-pointer text-xs text-destructive focus:text-destructive"
+                      className="gap-2 cursor-pointer text-xs text-destructive focus:text-destructive focus:bg-destructive/10"
                       onClick={() => {
                         setSessionToDelete(activeSession);
                         setDeleteDialogOpen(true);
@@ -1307,7 +1232,7 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-8 gap-1.5 text-muted-foreground hover:text-foreground"
+                className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                 aria-label="Back to dashboard"
                 onClick={() => router.push(cfg.home)}
               >
@@ -1317,87 +1242,85 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
             </div>
           </header>
 
-          {showWelcome ? (
-            <div className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 pt-[8vh] pb-8 sm:pt-[12vh]">
+          <AnimatePresence mode="wait" initial={false}>
+            {showWelcome ? (
               <motion.div
-                key={activeSessionId ?? "new"}
-                className="w-full max-w-2xl"
-                initial="hidden"
-                animate="shown"
-                variants={{ shown: { transition: { staggerChildren: 0.06 } } }}
+                key="welcome"
+                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? { opacity: 0 } : { opacity: 0 }}
+                transition={{ duration: 0.2, ease: EASE_OUT }}
+                className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-10"
               >
-                <motion.div variants={RISE} className="flex items-center gap-3">
-                  <RaiseAvatar className="size-10 rounded-xl [&_svg]:size-5" />
-                  <span className="text-sm font-medium text-muted-foreground">Raise</span>
-                </motion.div>
-                <motion.h2
-                  variants={RISE}
-                  className="mt-4 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
+                <RaiseContourBackdrop />
+                <motion.div
+                  key={activeSessionId ?? "new"}
+                  className="relative z-10 flex w-full max-w-2xl flex-col items-center"
+                  initial="hidden"
+                  animate="shown"
+                  variants={{
+                    shown: { transition: { staggerChildren: reducedMotion ? 0 : 0.04 } },
+                  }}
                 >
-                  {cfg.heading(firstName)}
-                </motion.h2>
-                <motion.p
-                  variants={RISE}
-                  className="mt-2 text-sm leading-relaxed text-muted-foreground"
-                >
-                  {cfg.intro}
-                </motion.p>
+                  <motion.div
+                    variants={riseVariant}
+                    className="flex items-center justify-center gap-3"
+                  >
+                    <RaiseAvatar size="lg" />
+                    <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                      {cfg.heading(firstName)}
+                    </h2>
+                  </motion.div>
 
-                <motion.div variants={RISE} className="mt-6">
-                  {composer}
-                  {usageMeter}
-                </motion.div>
-                {rateLimitBanner}
+                  <motion.p
+                    variants={riseVariant}
+                    className="mt-2.5 max-w-md text-center text-sm text-muted-foreground"
+                  >
+                    Do more in one minute.
+                  </motion.p>
 
-                <motion.p
-                  variants={RISE}
-                  className="mt-8 text-xs font-medium text-muted-foreground"
-                >
-                  Try one. Raise can draw these.
-                </motion.p>
-                <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {cfg.starters.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <motion.button
+                  <motion.div variants={riseVariant} className="mt-7 w-full">
+                    {composer}
+                  </motion.div>
+                  {rateLimitBanner}
+
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    {cfg.starters.map((item) => (
+                      <RaiseStarterPill
                         key={item.prompt}
-                        type="button"
-                        variants={RISE}
-                        whileHover={{ y: -2 }}
-                        whileTap={{ scale: 0.98 }}
+                        tag={item.tag}
+                        icon={item.icon}
+                        prompt={item.prompt}
                         onClick={() => {
                           setMode("concept");
                           setPrompt(item.prompt);
                           handleSubmit(item.prompt);
                         }}
-                        className="group flex cursor-pointer flex-col gap-2 rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/40"
-                      >
-                        <span className="flex items-center gap-2 text-xs font-medium text-foreground">
-                          <span className="flex size-6 items-center justify-center rounded-md bg-muted text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
-                            <Icon className="size-3.5" />
-                          </span>
-                          {item.tag}
-                        </span>
-                        <span className="text-[13px] leading-relaxed text-muted-foreground">
-                          {item.prompt}
-                        </span>
-                      </motion.button>
-                    );
-                  })}
-                </div>
+                      />
+                    ))}
+                  </div>
+
+                  <motion.div variants={riseVariant} className="mt-5 w-full opacity-75">
+                    {usageMeter}
+                  </motion.div>
+                </motion.div>
               </motion.div>
-            </div>
-          ) : (
-            <>
-              {/* Scrollable messages */}
-              <ChatContainerRoot
-                ref={chatContainerRef}
-                className="flex-1 min-h-0 overflow-y-auto relative w-full"
+            ) : (
+              <motion.div
+                key="conversation"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18, ease: EASE_OUT }}
+                className="flex min-h-0 flex-1 flex-col overflow-hidden"
               >
-                <ChatContainerContent className="mx-auto max-w-3xl space-y-6 px-4 py-8 md:px-6">
-                  {
-                    /* Message List */
-                    messages.map((message, index) => {
+                {/* Scrollable messages */}
+                <ChatContainerRoot
+                  ref={chatContainerRef}
+                  className="flex-1 min-h-0 overflow-y-auto relative w-full"
+                >
+                  <ChatContainerContent className="mx-auto max-w-3xl space-y-6 px-4 py-8 md:px-6">
+                    {messages.map((message, index) => {
                       const isAssistant = message.role === "assistant";
                       const isLastMessage = index === messages.length - 1;
                       const isTyping = isAssistant && isLastMessage && message.id === typingId;
@@ -1406,9 +1329,11 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                         <motion.div
                           // older saved messages may have no id
                           key={message.id || `m${index}`}
-                          initial={{ opacity: 0, y: 10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.3, ease: EASE }}
+                          initial={
+                            reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }
+                          }
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          transition={reducedMotion ? { duration: 0.14 } : MESSAGE_POP_UP}
                         >
                           <PromptMessage
                             className={cn(
@@ -1420,14 +1345,14 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                               /* Assistant Message */
                               <div className="group flex w-full flex-col gap-1.5">
                                 <div className="flex items-center gap-2">
-                                  <RaiseAvatar />
+                                  <RaiseAvatar size="sm" />
                                   <span className="text-sm font-semibold text-foreground">
                                     Raise
                                   </span>
                                 </div>
 
                                 <MessageContent
-                                  className="prose dark:prose-invert max-w-none bg-transparent p-0 pl-9 text-[15px] leading-relaxed"
+                                  className="prose dark:prose-invert max-w-none bg-transparent p-0 pl-6.5 text-[15px] leading-relaxed"
                                   markdown={!isTyping}
                                 >
                                   {isTyping ? (
@@ -1443,7 +1368,7 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                                 {/* Assistant Actions */}
                                 <MessageActions
                                   className={cn(
-                                    "pl-7.5 flex gap-1 pt-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100",
+                                    "pl-5.5 flex gap-0.5 pt-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100",
                                     isLastMessage && "opacity-100",
                                   )}
                                 >
@@ -1455,7 +1380,7 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                                       iconClassName="size-3.5"
                                       variant="ghost"
                                       size="icon"
-                                      className="size-7 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
+                                      className="size-7 rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
                                     />
                                   </MessageAction>
 
@@ -1464,7 +1389,7 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                                       aria-label="Delete message"
                                       variant="ghost"
                                       size="icon"
-                                      className="size-7 rounded-full text-muted-foreground hover:text-destructive cursor-pointer"
+                                      className="size-7 rounded-md text-muted-foreground hover:text-destructive cursor-pointer"
                                       onClick={() => handleDeleteMessage(message.id)}
                                     >
                                       <ClickIcon icon={AnimatedTrash} className="size-3.5" />
@@ -1475,18 +1400,16 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                             ) : (
                               /* User Message */
                               <div className="group flex flex-col items-end gap-1 max-w-[85%] sm:max-w-[75%]">
-                                <MessageContent className="rounded-2xl rounded-br-md border border-primary/15 bg-primary/10 text-foreground px-4 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap">
-                                  {message.content}
-                                </MessageContent>
+                                <RaiseUserBubble>{message.content}</RaiseUserBubble>
 
                                 {/* User Actions */}
-                                <MessageActions className="flex gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 pr-1">
+                                <MessageActions className="flex gap-0.5 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 pr-0.5">
                                   <MessageAction tooltip="Edit prompt">
                                     <Button
                                       aria-label="Edit message"
                                       variant="ghost"
                                       size="icon"
-                                      className="size-7 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
+                                      className="size-7 rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
                                       onClick={() => handleEditMessage(message.content)}
                                     >
                                       <ClickIcon icon={AnimatedPencil} className="size-3.5" />
@@ -1501,7 +1424,7 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                                       iconClassName="size-3.5"
                                       variant="ghost"
                                       size="icon"
-                                      className="size-7 rounded-full text-muted-foreground hover:text-foreground cursor-pointer"
+                                      className="size-7 rounded-md text-muted-foreground hover:text-foreground cursor-pointer"
                                     />
                                   </MessageAction>
 
@@ -1510,7 +1433,7 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                                       aria-label="Delete message"
                                       variant="ghost"
                                       size="icon"
-                                      className="size-7 rounded-full text-muted-foreground hover:text-destructive cursor-pointer"
+                                      className="size-7 rounded-md text-muted-foreground hover:text-destructive cursor-pointer"
                                       onClick={() => handleDeleteMessage(message.id)}
                                     >
                                       <ClickIcon icon={AnimatedTrash} className="size-3.5" />
@@ -1522,62 +1445,48 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
                           </PromptMessage>
                         </motion.div>
                       );
-                    })
-                  }
+                    })}
 
-                  <AnimatePresence>{isLoading && <ThinkingLine key="thinking" />}</AnimatePresence>
+                    <AnimatePresence>
+                      {isLoading && <RaiseThinking key="thinking" />}
+                    </AnimatePresence>
 
-                  {/* Quick replies once Raise has finished answering */}
-                  {!isLoading &&
-                    !typingId &&
-                    messages.length > 0 &&
-                    messages[messages.length - 1].role === "assistant" && (
-                      <motion.div
-                        initial="hidden"
-                        animate="shown"
-                        variants={{ shown: { transition: { staggerChildren: 0.05 } } }}
-                        className="flex flex-wrap gap-2 pl-9"
-                      >
-                        {cfg.followUps.map((text) => (
-                          <motion.button
-                            key={text}
-                            type="button"
-                            variants={RISE}
-                            whileTap={{ scale: 0.97 }}
-                            onClick={() => handleSubmit(text)}
-                            className="cursor-pointer rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-                          >
-                            {text}
-                          </motion.button>
-                        ))}
-                      </motion.div>
-                    )}
+                    {/* Quick replies once Raise has finished answering */}
+                    {!isLoading &&
+                      !typingId &&
+                      messages.length > 0 &&
+                      messages[messages.length - 1].role === "assistant" && (
+                        <RaiseFollowUpPills
+                          items={cfg.followUps}
+                          onSelect={(text) => handleSubmit(text)}
+                          className="pl-6.5"
+                        />
+                      )}
 
-                  <div ref={messagesEndRef} />
-                </ChatContainerContent>
+                    <div ref={messagesEndRef} />
+                  </ChatContainerContent>
 
-                {/* Floating Scroll to Bottom Button */}
-                <div className="sticky bottom-4 right-4 flex justify-end px-6 pointer-events-none">
-                  <div className="pointer-events-auto">
-                    <ScrollButton
-                      containerRef={chatContainerRef}
-                      className="shadow-lg border-border/60 bg-card/90"
-                    />
+                  {/* Floating Scroll to Bottom Button */}
+                  <div className="sticky bottom-4 right-4 flex justify-end px-6 pointer-events-none">
+                    <div className="pointer-events-auto">
+                      <ScrollButton containerRef={chatContainerRef} />
+                    </div>
+                  </div>
+                </ChatContainerRoot>
+
+                {rateLimitBanner}
+
+                {/* Clean Composer Dock (beUI ChatApp) */}
+                <div className="shrink-0 border-t border-border bg-background p-3">
+                  <div className="mx-auto max-w-3xl">
+                    {composer}
+                    {usageMeter}
                   </div>
                 </div>
-              </ChatContainerRoot>
-
-              {rateLimitBanner}
-
-              <div className="shrink-0 px-3 pb-3 md:px-4 md:pb-4">
-                <div className="mx-auto max-w-3xl">
-                  {composer}
-                  {usageMeter}
-                </div>
-              </div>
-            </>
-          )}
-        </section>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </AnimatedSidebarInset>
 
         {/* ========================================================================= */}
         {/* CONFIRM DELETE DIALOG                                                     */}
@@ -1586,18 +1495,24 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
           <DialogContent className="sm:max-w-[400px]">
             <DialogHeader>
               <DialogTitle className="text-base">Delete Conversation</DialogTitle>
-              <DialogDescription className="text-xs">
+              <DialogDescription className="text-xs leading-relaxed">
                 Are you sure you want to delete &quot;{sessionToDelete?.title}&quot;? This action
                 cannot be undone.
               </DialogDescription>
             </DialogHeader>
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button variant="outline" size="sm" onClick={() => setDeleteDialogOpen(false)}>
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="cursor-pointer"
+                onClick={() => setDeleteDialogOpen(false)}
+              >
                 Cancel
               </Button>
               <Button
                 variant="destructive"
                 size="sm"
+                className="cursor-pointer"
                 onClick={() => {
                   if (sessionToDelete) {
                     handleDeleteSession(sessionToDelete);
@@ -1611,7 +1526,7 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </div>
+      </ChatApp>
     </MotionConfig>
   );
 }
