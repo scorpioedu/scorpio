@@ -36,7 +36,7 @@ const faqs = [
     index: "03",
     question: "If I turn Raise on, can students get direct answers from it?",
     answer:
-      "Raise is designed to give hints, not answers. In our 125-response study, the version with all four checks gave no direct answers. That is a result on 25 test questions, not a guarantee for every question. Raise stays off for a class until its teacher turns it on.",
+      "Raise is constrained specifically to protect human reasoning — even when a teacher turns it on, it refuses to think for students and replies with hints instead of answers. In our 125-response study, the version with all four checks gave no direct answers. That is a result on 25 test questions, not a guarantee for every question, and Raise stays off for a class until its teacher turns it on.",
   },
   {
     index: "04",

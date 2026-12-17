@@ -8,15 +8,17 @@ export const dynamic = "force-dynamic";
 
 export default async function ClassInvitePage({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
+  const displayCode = code.trim().toUpperCase();
   const course = await findClassByCode(code);
 
   if (!course) {
     return (
       <InviteCard
+        eyebrow="Invite unavailable"
         title="Class unavailable"
         description="Ask your teacher for a current invite link or class code."
       >
-        <Button asChild>
+        <Button asChild className="h-12 rounded-full px-6 text-[15px] font-medium">
           <Link href="/student">Go to student dashboard</Link>
         </Button>
       </InviteCard>
@@ -26,10 +28,12 @@ export default async function ClassInvitePage({ params }: { params: Promise<{ co
   if (course.onPaper) {
     return (
       <InviteCard
+        eyebrow="Class invite"
+        code={displayCode}
         title={`${course.name} works on paper`}
         description="There is nothing to join online for this class. Ask your teacher if you think this is a mistake."
       >
-        <Button asChild>
+        <Button asChild className="h-12 rounded-full px-6 text-[15px] font-medium">
           <Link href="/student">Go to student dashboard</Link>
         </Button>
       </InviteCard>
@@ -37,10 +41,7 @@ export default async function ClassInvitePage({ params }: { params: Promise<{ co
   }
 
   return (
-    <InviteCard
-      title={`Join ${course.name}`}
-      description="Enroll in this class to access assignments and resources."
-    >
+    <InviteCard eyebrow="Class invite" code={displayCode} title={`Join ${course.name}`}>
       <InviteActions key={code} kind="class" code={code} courseId={course.courseId} />
     </InviteCard>
   );

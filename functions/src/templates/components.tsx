@@ -86,10 +86,13 @@ export function EmailShell({
             <Text style={{ margin: 0, fontSize: 12, lineHeight: "18px", color: colors.faint }}>
               {footer}
             </Text>
-            <Text style={{ margin: "10px 0 0", fontSize: 12, lineHeight: "18px", color: colors.faint }}>
+            <Text
+              style={{ margin: "10px 0 0", fontSize: 12, lineHeight: "18px", color: colors.faint }}
+            >
               <Link href={SITE} style={{ color: colors.faint, textDecoration: "underline" }}>
                 scorpioedu.org
               </Link>
+              {" · To reason is human."}
             </Text>
           </Section>
         </Container>
@@ -246,7 +249,15 @@ export function BigNumber({
       >
         {label}
       </Text>
-      <Text style={{ margin: "6px 0 0", fontSize: 34, lineHeight: "40px", fontWeight: 700, color: colors.text }}>
+      <Text
+        style={{
+          margin: "6px 0 0",
+          fontSize: 34,
+          lineHeight: "40px",
+          fontWeight: 700,
+          color: colors.text,
+        }}
+      >
         {value}
         {suffix ? (
           <span style={{ fontSize: 17, fontWeight: 500, color: colors.muted }}> {suffix}</span>
@@ -306,7 +317,9 @@ export function Divider() {
 /** Small print inside the card, under a divider: the fallback link or a note. */
 export function SmallPrint({ children }: { children: React.ReactNode }) {
   return (
-    <Text style={{ margin: 0, fontSize: 13, lineHeight: "20px", color: colors.muted }}>{children}</Text>
+    <Text style={{ margin: 0, fontSize: 13, lineHeight: "20px", color: colors.muted }}>
+      {children}
+    </Text>
   );
 }
 

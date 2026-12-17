@@ -128,7 +128,12 @@ export default function RequestAccessPage() {
           transition={{ duration: 0.5 }}
         >
           <CheckCircle2 className="mb-5 h-9 w-9 text-primary" />
-          <h1 className="text-4xl font-semibold tracking-tight">Request received.</h1>
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+            Teacher access
+          </p>
+          <h1 className="mt-2 font-inter text-3xl font-bold tracking-tight sm:text-4xl">
+            Request received.
+          </h1>
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
             Thank you, <span className="font-medium text-foreground">{name}</span>. We read every
             request ourselves and will email an access code to{" "}
@@ -156,30 +161,29 @@ export default function RequestAccessPage() {
   return (
     <AuthSplit wide>
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       >
-        <div className="mb-8">
-          <h1 className="text-4xl font-semibold tracking-tight">Request teacher access.</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Scorpio is free for teachers. Tell us who you are and we&apos;ll email you an access
-            code within 1–2 business days. Students don&apos;t need one: they join with their
-            teacher&apos;s class code.
+        <div className="mb-5">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+            Teacher access
+          </p>
+          <h1 className="mt-1.5 font-inter text-2xl font-bold tracking-tight sm:text-3xl">
+            Request teacher access.
+          </h1>
+          <p className="mt-1.5 text-sm leading-snug text-muted-foreground">
+            Free for teachers—we&apos;ll email your code within 1–2 business days. Students join
+            with a class code instead.
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="mb-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.3 }}
-              className="space-y-2.5"
-            >
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
               <Label
                 htmlFor="req-name"
-                className="flex items-center gap-2 text-sm font-medium text-muted-foreground"
+                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
               >
                 <User className="h-3.5 w-3.5" />
                 Full name
@@ -191,19 +195,14 @@ export default function RequestAccessPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
-                className="h-11"
+                className="h-9"
               />
-            </motion.div>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.35 }}
-              className="space-y-2.5"
-            >
+            <div className="space-y-1.5">
               <Label
                 htmlFor="req-email"
-                className="flex items-center gap-2 text-sm font-medium text-muted-foreground"
+                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
               >
                 <Mail className="h-3.5 w-3.5" />
                 School email
@@ -216,162 +215,158 @@ export default function RequestAccessPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="h-11"
+                className="h-9"
               />
-            </motion.div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="req-institution"
+                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                School
+              </Label>
+              <Input
+                id="req-institution"
+                autoComplete="organization"
+                placeholder="Your school's name"
+                value={institution}
+                onChange={(e) => setInstitution(e.target.value)}
+                required
+                className="h-9"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label
+                htmlFor="req-role"
+                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+              >
+                <Briefcase className="h-3.5 w-3.5" />
+                Role
+              </Label>
+              <Select value={role} onValueChange={setRole}>
+                <SelectTrigger id="req-role" className="h-9 w-full">
+                  <SelectValue placeholder="Select your role…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ROLES.map((r) => (
+                    <SelectItem key={r.value} value={r.value} className="cursor-pointer">
+                      {r.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="space-y-6"
-          >
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              <div className="space-y-2.5">
-                <Label
-                  htmlFor="req-institution"
-                  className="flex items-center gap-2 text-sm font-medium text-muted-foreground"
-                >
-                  <Building2 className="h-3.5 w-3.5" />
-                  School
-                </Label>
-                <Input
-                  id="req-institution"
-                  autoComplete="organization"
-                  placeholder="Your school's name"
-                  value={institution}
-                  onChange={(e) => setInstitution(e.target.value)}
-                  required
-                  className="h-11"
-                />
-              </div>
-
-              <div className="space-y-2.5">
-                <Label
-                  htmlFor="req-role"
-                  className="flex items-center gap-2 text-sm font-medium text-muted-foreground"
-                >
-                  <Briefcase className="h-3.5 w-3.5" />
-                  Role
-                </Label>
-                <Select value={role} onValueChange={setRole}>
-                  <SelectTrigger id="req-role" className="h-11 w-full">
-                    <SelectValue placeholder="Select your role…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ROLES.map((r) => (
-                      <SelectItem key={r.value} value={r.value} className="cursor-pointer">
-                        {r.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-medium text-muted-foreground">
+              Courses you teach{" "}
+              <span className="font-normal text-muted-foreground/70">(optional)</span>
+            </legend>
+            <div className="flex flex-wrap gap-1.5">
+              {COURSES.map((course) => {
+                const selected = courses.includes(course);
+                return (
+                  <button
+                    key={course}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => toggleCourse(course, !selected)}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                      selected
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground"
+                    }`}
+                  >
+                    {course}
+                  </button>
+                );
+              })}
             </div>
+          </fieldset>
 
-            <fieldset className="space-y-3">
-              <legend className="mb-3 text-sm font-medium text-muted-foreground">
-                Courses you teach{" "}
-                <span className="font-normal text-muted-foreground/70">(optional)</span>
-              </legend>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {COURSES.map((course) => {
-                  const id = `req-course-${course.replace(/\W+/g, "-").toLowerCase()}`;
-                  return (
-                    <div key={course} className="flex items-center gap-2.5">
-                      <Checkbox
-                        id={id}
-                        checked={courses.includes(course)}
-                        onCheckedChange={(v) => toggleCourse(course, v === true)}
-                      />
-                      <Label htmlFor={id} className="cursor-pointer text-sm font-normal">
-                        {course}
-                      </Label>
-                    </div>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            <div className="flex items-start gap-2.5 rounded-lg border border-border p-3.5">
-              <Checkbox
-                id="req-pilot"
-                checked={pilotInterest}
-                onCheckedChange={(v) => setPilotChoice(v === true)}
-                className="mt-0.5"
-              />
-              <Label
-                htmlFor="req-pilot"
-                className="cursor-pointer flex-col items-start gap-0.5 text-sm font-normal leading-snug"
-              >
-                I&apos;d like to run a pilot with my department
-                <span className="text-muted-foreground">
-                  We&apos;ll help you set up classes for one unit, then you decide.
-                </span>
-              </Label>
-            </div>
-
-            <div className="space-y-2.5">
-              <Label
-                htmlFor="req-message"
-                className="flex items-center gap-2 text-sm font-medium text-muted-foreground"
-              >
-                <MessageSquare className="h-3.5 w-3.5" />
-                Anything else?{" "}
-                <span className="font-normal text-muted-foreground/70">(optional)</span>
-              </Label>
-              <Textarea
-                id="req-message"
-                placeholder="How you'd like to use Scorpio with your classes"
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                className="min-h-[96px] resize-none"
-              />
-            </div>
-
-            {error && (
-              <motion.div
-                role="alert"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-xs font-semibold text-destructive"
-              >
-                {error}
-              </motion.div>
-            )}
-
-            <StatefulButton
-              type="submit"
-              className="h-12 w-full rounded-full text-base font-semibold"
-              disabled={loading}
-              state={busyState(loading)}
-              loadingText="Sending…"
+          <div className="flex items-start gap-2.5 rounded-lg border border-border px-3 py-2.5">
+            <Checkbox
+              id="req-pilot"
+              checked={pilotInterest}
+              onCheckedChange={(v) => setPilotChoice(v === true)}
+              className="mt-0.5"
+            />
+            <Label
+              htmlFor="req-pilot"
+              className="cursor-pointer flex-col items-start gap-0.5 text-xs font-medium leading-snug"
             >
-              Request access
-            </StatefulButton>
+              I&apos;d like to run a pilot with my department
+              <span className="font-normal text-muted-foreground">
+                We&apos;ll help you set up classes for one unit, then you decide.
+              </span>
+            </Label>
+          </div>
 
-            <div className="space-y-1.5 pt-2 text-center text-sm text-muted-foreground">
-              <p>
-                Already have an access code?{" "}
-                <Link
-                  href="/signup?role=teacher"
-                  className="font-semibold text-primary decoration-2 underline-offset-4 hover:underline"
-                >
-                  Create your account
-                </Link>
-              </p>
-              <p>
-                A student?{" "}
-                <Link
-                  href="/signup?role=student"
-                  className="font-semibold text-primary decoration-2 underline-offset-4 hover:underline"
-                >
-                  Join with a class code
-                </Link>
-              </p>
-            </div>
-          </motion.div>
+          <div className="space-y-1.5">
+            <Label
+              htmlFor="req-message"
+              className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Anything else?{" "}
+              <span className="font-normal text-muted-foreground/70">(optional)</span>
+            </Label>
+            <Textarea
+              id="req-message"
+              rows={2}
+              placeholder="How you'd like to use Scorpio with your classes"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              className="min-h-[60px] resize-none text-sm"
+            />
+          </div>
+
+          {error && (
+            <motion.div
+              role="alert"
+              initial={{ opacity: 0, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive"
+            >
+              {error}
+            </motion.div>
+          )}
+
+          <StatefulButton
+            type="submit"
+            className="h-10 w-full rounded-full text-sm font-semibold"
+            disabled={loading}
+            state={busyState(loading)}
+            loadingText="Sending…"
+          >
+            Request access
+          </StatefulButton>
+
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-border/60 pt-3 text-xs text-muted-foreground">
+            <span>
+              Have a code?{" "}
+              <Link
+                href="/signup?role=teacher"
+                className="font-medium text-primary hover:underline"
+              >
+                Create your account
+              </Link>
+            </span>
+            <span>·</span>
+            <span>
+              A student?{" "}
+              <Link
+                href="/signup?role=student"
+                className="font-medium text-primary hover:underline"
+              >
+                Join with a class code
+              </Link>
+            </span>
+          </div>
         </form>
       </motion.div>
     </AuthSplit>

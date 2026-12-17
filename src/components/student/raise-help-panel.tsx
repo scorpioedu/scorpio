@@ -150,7 +150,10 @@ export function RaiseHelpPanel({
                 <RaiseAvatar size="lg" />
                 <div className="space-y-1 px-2">
                   <p className="text-sm font-semibold text-foreground">Ask for a hint</p>
-                  <p className="text-xs text-muted-foreground">Do more in one minute.</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Raise is constrained specifically to protect human reasoning — it gives hints,
+                    and refuses to think for you.
+                  </p>
                 </div>
               </motion.div>
 

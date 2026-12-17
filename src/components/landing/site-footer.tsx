@@ -42,11 +42,11 @@ const columns: { title: string; links: { label: string; href: string }[] }[] = [
 export function SiteFooter({ reveal = false }: { reveal?: boolean }) {
   return (
     <footer className="border-t border-border">
-      <div
-        {...(reveal ? { "data-scroll-reveal": "" } : {})}
-        className="mx-auto max-w-6xl px-5 pb-10 pt-14 sm:px-8 sm:pt-16"
-      >
-        <div className="grid gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,3fr)]">
+      <div className="mx-auto max-w-6xl px-5 pb-12 pt-16 sm:px-8 sm:pb-16 sm:pt-24">
+        <div
+          {...(reveal ? { "data-scroll-reveal": "" } : {})}
+          className="grid gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,3fr)]"
+        >
           <div className="max-w-xs">
             <span className="flex items-center gap-2">
               <Logo size={22} aria-hidden="true" />
@@ -87,10 +87,18 @@ export function SiteFooter({ reveal = false }: { reveal?: boolean }) {
           </nav>
         </div>
 
-        <p className="mt-14 font-mono text-xs text-muted-foreground">
-          © {new Date().getFullYear()} Scorpio. Built by Rushil Mahadevu, a high school junior. Not
-          for profit.
-        </p>
+        <div
+          {...(reveal ? { "data-scroll-reveal": "" } : {})}
+          className="mt-20 border-t border-border/60 pt-10 sm:mt-28 sm:pt-14"
+        >
+          <p className="font-mono text-xs text-muted-foreground">
+            © {new Date().getFullYear()} Scorpio. Built by Rushil Mahadevu, a high school junior.
+            Not for profit.
+          </p>
+          <p className="mt-10 text-[clamp(2.2rem,9.1vw,7.1rem)] font-medium leading-[0.95] tracking-[-0.048em] text-foreground sm:mt-16">
+            To reason is human.
+          </p>
+        </div>
       </div>
     </footer>
   );

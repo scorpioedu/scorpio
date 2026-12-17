@@ -445,7 +445,7 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
             {
               title: "10. AI in Scorpio",
               description:
-                "AI is off for students unless you turn it on for a class in its settings. Numeric and multiple-choice answers are marked by plain code. When you use AI, it only drafts: problems, rubrics and grades for written answers, which students see after you check and save them. If you turn Raise on, it gives hints, not answers.",
+                "Reasoning belongs to the student and teacher. Our core uses no AI — numeric and multiple-choice answers are marked by plain code, and AI stays off for students unless you turn it on per class. When you use AI, it only drafts problems, rubrics and written grades for you to check first. Even when you turn Raise on, it is constrained specifically to protect human reasoning and refuses to think for students.",
               icon: ShieldCheck,
               isSpecial: true,
             },

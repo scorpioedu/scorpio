@@ -72,9 +72,9 @@ export function LoadingScreen() {
               ))}
             </div>
             <p
-              className={`${styles.caption} mt-4 text-[10px] font-black uppercase tracking-[0.4em] text-muted-foreground`}
+              className={`${styles.caption} mt-4 text-base font-medium tracking-[-0.015em] text-foreground/75`}
             >
-              Physics LMS
+              To reason is human.
             </p>
           </div>
         </div>

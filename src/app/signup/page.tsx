@@ -42,9 +42,14 @@ export default function SignupPage() {
 /** Shown until `useSearchParams` resolves: the real heading, with the form's room held. */
 function SignupShell() {
   return (
-    <AuthSplit side="left" wide>
-      <h1 className="font-semibold text-4xl tracking-tight">Join Scorpio.</h1>
-      <p className="mt-2 mb-8 text-sm text-muted-foreground">Create your account to get started.</p>
+    <AuthSplit wide visual="tree">
+      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+        Step 1 of 2 · Create account
+      </p>
+      <h1 className="mt-2 font-inter text-3xl font-bold tracking-tight sm:text-4xl">
+        Join Scorpio.
+      </h1>
+      <p className="mt-2 mb-7 text-sm text-muted-foreground">Create your account to get started.</p>
       <LineLoader className="min-h-[420px]" />
     </AuthSplit>
   );
@@ -73,6 +78,9 @@ function SignupForm() {
   // how to get one instead of showing a form nobody can finish.
   const [hasTeacherCode, setHasTeacherCode] = useState(
     !!teacherInvite || params.get("role") === "teacher",
+  );
+  const [activeRole, setActiveRole] = useState<"student" | "teacher">(
+    teacherInvite || params.get("role") === "teacher" ? "teacher" : "student",
   );
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -187,33 +195,42 @@ function SignupForm() {
 
   if (sent)
     return (
-      <AuthSplit side="left" wide>
+      <AuthSplit wide visual="tree" activeRole={activeRole} step={2}>
+        <p className="mb-3 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+          Step 2 of 2 · Verify email
+        </p>
         <VerifyEmailStep {...sent} onVerified={enter} onStartOver={() => setSent(null)} />
       </AuthSplit>
     );
 
   return (
-    <AuthSplit side="left" wide>
+    <AuthSplit wide visual="tree" activeRole={activeRole} step={1}>
       {teacherInvite && <InviteCelebration kind="network" code={teacherInvite} />}
       <motion.div
-        initial={{ y: 12, opacity: 0 }}
+        initial={{ y: 10, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.5 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
       >
-        <h1 className="font-semibold text-4xl tracking-tight">Join Scorpio.</h1>
-        <p className="mt-2 mb-8 text-sm text-muted-foreground">
+        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+          Step 1 of 2 · Create account
+        </p>
+        <h1 className="mt-2 font-inter text-3xl font-bold tracking-tight sm:text-4xl">
+          Join Scorpio.
+        </h1>
+        <p className="mt-2 mb-6 text-sm text-muted-foreground">
           Create your account to get started.
         </p>
         <div>
           <TooltipProvider>
             <Tabs
-              defaultValue={
-                teacherInvite || params.get("role") === "teacher" ? "teacher" : "student"
-              }
+              value={activeRole}
               className="w-full"
-              onValueChange={() => setError("")}
+              onValueChange={(value) => {
+                setActiveRole(value === "teacher" ? "teacher" : "student");
+                setError("");
+              }}
             >
-              <TabsList className="grid w-full grid-cols-2">
+              <TabsList className="grid h-10 w-full grid-cols-2">
                 <TabsTrigger value="student" className="flex items-center gap-2 cursor-pointer">
                   <ClickIcon icon={AnimatedGraduationCap} className="h-4 w-4" />
                   Student
@@ -224,11 +241,8 @@ function SignupForm() {
                 </TabsTrigger>
               </TabsList>
 
-              <TabsContent value="student" className="mt-4">
-                <motion.form
-                  initial={{ opacity: 0, x: -10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.3 }}
+              <TabsContent value="student" className="mt-5">
+                <form
                   className="space-y-4"
                   noValidate
                   onSubmit={(e) => {
@@ -236,35 +250,28 @@ function SignupForm() {
                     if (!loading) handleSignup("student");
                   }}
                 >
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.1 }}
-                    className="space-y-2"
-                  >
+                  <div className="space-y-2">
                     <Label htmlFor="student-name">Full Name</Label>
                     <Input
                       id="student-name"
+                      autoComplete="name"
                       onBlur={() => leave("name")}
                       aria-invalid={!!problem("name") || undefined}
                       aria-describedby={problem("name") ? "student-name-error" : undefined}
-                      placeholder="John Doe"
+                      placeholder="Alex Rivera"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       aria-label="Full Name"
+                      className="h-10"
                       required
                     />
                     <FieldError id="student-name-error" message={problem("name")} />
-                  </motion.div>
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.15 }}
-                    className="space-y-2"
-                  >
+                  </div>
+                  <div className="space-y-2">
                     <Label htmlFor="student-email">Email</Label>
                     <Input
                       id="student-email"
+                      autoComplete="email"
                       onBlur={() => leave("email")}
                       aria-invalid={!!problem("email") || undefined}
                       aria-describedby={problem("email") ? "student-email-error" : undefined}
@@ -273,20 +280,17 @@ function SignupForm() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       aria-label="Email"
+                      className="h-10"
                       required
                     />
                     <FieldError id="student-email-error" message={problem("email")} />
-                  </motion.div>
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.2 }}
-                    className="space-y-2"
-                  >
+                  </div>
+                  <div className="space-y-2">
                     <Label htmlFor="student-password">Password</Label>
                     <div className="relative">
                       <Input
                         id="student-password"
+                        autoComplete="new-password"
                         onBlur={() => leave("password")}
                         aria-invalid={!!problem("password") || undefined}
                         aria-describedby={
@@ -295,7 +299,7 @@ function SignupForm() {
                         type={showPassword ? "text" : "password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        className="pr-10"
+                        className="h-10 pr-10"
                         aria-label="Password"
                         required
                       />
@@ -316,13 +320,8 @@ function SignupForm() {
                     </div>
                     <FieldError id="student-password-error" message={problem("password")} />
                     <PasswordStrength password={password} />
-                  </motion.div>
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.25 }}
-                    className="space-y-2"
-                  >
+                  </div>
+                  <div className="space-y-2">
                     <div className="flex items-center gap-2">
                       <Label htmlFor="student-code">Class Code (Optional)</Label>
                       <Tooltip>
@@ -345,26 +344,23 @@ function SignupForm() {
                       value={classCode}
                       onChange={(e) => setClassCode(e.target.value)}
                       aria-label="Class Code"
+                      className="h-10 font-mono placeholder:font-sans"
                     />
-                  </motion.div>
+                  </div>
                   {error && (
                     <motion.p
                       role="alert"
-                      initial={{ opacity: 0, scale: 0.95 }}
+                      initial={{ opacity: 0, scale: 0.98 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      className="text-sm font-medium text-destructive bg-destructive/10 p-2 rounded-md border border-destructive/20"
+                      className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
                     >
                       {error}
                     </motion.p>
                   )}
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.3 }}
-                  >
+                  <div>
                     <StatefulButton
                       type="submit"
-                      className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                      className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
                       disabled={loading}
                       state={busyState(loading)}
                       loadingText="Creating account…"
@@ -381,42 +377,34 @@ function SignupForm() {
                       </Link>{" "}
                       instead. A student account can&apos;t be changed to a teacher one later.
                     </p>
-                  </motion.div>
-                </motion.form>
+                  </div>
+                </form>
               </TabsContent>
 
-              <TabsContent value="teacher" className="mt-4">
+              <TabsContent value="teacher" className="mt-5">
                 {!hasTeacherCode ? (
-                  <motion.div
-                    initial={{ opacity: 0, x: 10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3 }}
-                    className="rounded-xl border border-border p-5"
-                  >
+                  <div className="rounded-xl border border-border bg-muted/20 p-5">
                     <h2 className="text-base font-semibold">Teachers need an access code</h2>
                     <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                       Scorpio is free for teachers. Request access and we&apos;ll email you a code
                       within 1–2 business days.
                     </p>
                     <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
-                      <Button asChild className="sm:flex-1">
+                      <Button asChild className="h-10 sm:flex-1">
                         <Link href="/request-access">Request access</Link>
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
-                        className="sm:flex-1"
+                        className="h-10 sm:flex-1"
                         onClick={() => setHasTeacherCode(true)}
                       >
                         I have a code
                       </Button>
                     </div>
-                  </motion.div>
+                  </div>
                 ) : (
-                  <motion.form
-                    initial={{ opacity: 0, x: 10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3 }}
+                  <form
                     className="space-y-4"
                     noValidate
                     onSubmit={(e) => {
@@ -424,15 +412,11 @@ function SignupForm() {
                       if (!loading) handleSignup("teacher");
                     }}
                   >
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.1 }}
-                      className="space-y-2"
-                    >
+                    <div className="space-y-2">
                       <Label htmlFor="teacher-name">Full Name</Label>
                       <Input
                         id="teacher-name"
+                        autoComplete="name"
                         onBlur={() => leave("name")}
                         aria-invalid={!!problem("name") || undefined}
                         aria-describedby={problem("name") ? "teacher-name-error" : undefined}
@@ -440,19 +424,16 @@ function SignupForm() {
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         aria-label="Full Name"
+                        className="h-10"
                         required
                       />
                       <FieldError id="teacher-name-error" message={problem("name")} />
-                    </motion.div>
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.15 }}
-                      className="space-y-2"
-                    >
+                    </div>
+                    <div className="space-y-2">
                       <Label htmlFor="teacher-email">Email</Label>
                       <Input
                         id="teacher-email"
+                        autoComplete="email"
                         onBlur={() => leave("email")}
                         aria-invalid={!!problem("email") || undefined}
                         aria-describedby={problem("email") ? "teacher-email-error" : undefined}
@@ -461,20 +442,17 @@ function SignupForm() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         aria-label="Email"
+                        className="h-10"
                         required
                       />
                       <FieldError id="teacher-email-error" message={problem("email")} />
-                    </motion.div>
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.2 }}
-                      className="space-y-2"
-                    >
+                    </div>
+                    <div className="space-y-2">
                       <Label htmlFor="teacher-password">Password</Label>
                       <div className="relative">
                         <Input
                           id="teacher-password"
+                          autoComplete="new-password"
                           onBlur={() => leave("password")}
                           aria-invalid={!!problem("password") || undefined}
                           aria-describedby={
@@ -483,7 +461,7 @@ function SignupForm() {
                           type={showPassword ? "text" : "password"}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          className="pr-10"
+                          className="h-10 pr-10"
                           aria-label="Password"
                           required
                         />
@@ -504,13 +482,8 @@ function SignupForm() {
                       </div>
                       <FieldError id="teacher-password-error" message={problem("password")} />
                       <PasswordStrength password={password} />
-                    </motion.div>
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.25 }}
-                      className="space-y-2"
-                    >
+                    </div>
+                    <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
                           <Label htmlFor="teacher-code">Access Code</Label>
@@ -531,7 +504,7 @@ function SignupForm() {
                         </div>
                         <Link
                           href="/request-access"
-                          className="text-[11px] text-primary hover:underline font-medium shrink-0"
+                          className="text-[11px] font-medium text-primary hover:underline shrink-0"
                         >
                           Request a code →
                         </Link>
@@ -543,7 +516,7 @@ function SignupForm() {
                           placeholder="Required for teacher accounts"
                           value={accessCode}
                           onChange={(e) => setAccessCode(e.target.value)}
-                          className="pr-10"
+                          className="h-10 pr-10 font-mono placeholder:font-sans"
                           aria-label="Teacher Access Code"
                           required
                         />
@@ -566,47 +539,41 @@ function SignupForm() {
                         Don&apos;t have a code?{" "}
                         <Link
                           href="/request-access"
-                          className="text-primary hover:underline font-medium"
+                          className="font-medium text-primary hover:underline"
                         >
                           Request teacher access
                         </Link>{" "}
                         and we&apos;ll email one within 1–2 business days.
                       </p>
-                    </motion.div>
+                    </div>
                     {error && (
                       <motion.p
                         role="alert"
-                        initial={{ opacity: 0, scale: 0.95 }}
+                        initial={{ opacity: 0, scale: 0.98 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        className="text-sm font-medium text-destructive bg-destructive/10 p-2 rounded-md border border-destructive/20"
+                        className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
                       >
                         {error}
                       </motion.p>
                     )}
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.3 }}
+                    <StatefulButton
+                      type="submit"
+                      className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                      disabled={loading}
+                      state={busyState(loading)}
+                      loadingText="Creating account…"
                     >
-                      <StatefulButton
-                        type="submit"
-                        className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                        disabled={loading}
-                        state={busyState(loading)}
-                        loadingText="Creating account…"
-                      >
-                        Sign up as Teacher
-                      </StatefulButton>
-                    </motion.div>
-                  </motion.form>
+                      Sign up as Teacher
+                    </StatefulButton>
+                  </form>
                 )}
               </TabsContent>
             </Tabs>
           </TooltipProvider>
 
-          <div className="mt-4 text-center text-sm">
+          <div className="mt-6 border-t border-border/60 pt-5 text-center text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link href={signInPath} className="text-primary hover:underline">
+            <Link href={signInPath} className="font-medium text-primary hover:underline">
               Sign in
             </Link>
           </div>

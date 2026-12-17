@@ -350,7 +350,7 @@ export function SettingsDialog({
                   <p className="font-inter text-lg font-black leading-tight tracking-tight">
                     Scorpio
                   </p>
-                  <p className="text-sm text-muted-foreground">Physics for every classroom.</p>
+                  <p className="text-sm text-muted-foreground">To reason is human.</p>
                 </div>
               </div>
 
@@ -369,8 +369,8 @@ export function SettingsDialog({
                 <h3 className="text-sm font-medium">AI is optional</h3>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   {studentRole
-                    ? "Everything works without AI. Raise, the AI helper, is off unless your teacher turns it on for your class. When it is on, it gives hints and questions that lead you to the answer, never the answer itself."
-                    : "Everything works without AI. Raise, the AI helper, is off for students unless you turn it on for a class. It gives hints and questions that lead back to first principles, never the answer itself, and our paper sets out the method."}
+                    ? "Reasoning belongs to the student and teacher. Our core uses no AI, and Raise stays off unless your teacher turns it on. Even when it is on, Raise is constrained specifically to protect human reasoning — it gives hints and questions, and refuses to think for you."
+                    : "Reasoning belongs to the student and teacher. Our core uses no AI, and Raise stays off for students unless you turn it on for a class. Even when it is on, Raise is constrained specifically to protect human reasoning — it refuses to think for students, leading back to first principles instead, and our paper sets out the method."}
                 </p>
                 {studentRole && studentAi !== null && (
                   <p className="flex items-center gap-2 rounded-lg border border-border/50 px-3 py-2 text-sm">

@@ -47,9 +47,9 @@ export function FreeForever() {
           <div className="flex flex-col items-start">
             <h3 className="text-lg font-medium">AI on your terms</h3>
             <p className={blurb}>
-              Off for students unless you turn it on, and a person checks every course problem. AI
-              grades are drafts you check first. Use AI and you pay what it costs us, with{" "}
-              {freeMonthly} free every month.
+              To reason is human. AI stays off for students unless you turn it on, and a person
+              checks every course problem. AI grades are drafts you check first. Use AI and you pay
+              what it costs us, with {freeMonthly} free every month.
             </p>
             <CircleLink href="/pricing" className="mt-6">
               How AI credit works

@@ -14,7 +14,7 @@ const capabilities = [
   {
     term: "Optional AI",
     description:
-      "AI is off for students unless their teacher turns it on for the class. When it is on, Raise gives hints instead of answers. Teachers can also use AI to draft problems and grades, and a student sees a drafted grade only after the teacher has checked it.",
+      "Reasoning belongs to the student and teacher. Our core uses no AI, and Raise stays off for students unless their teacher turns it on. Even when on, Raise is constrained specifically to protect human reasoning — it refuses to think for students, giving hints instead of answers. Teachers can also use AI to draft problems and grades, which a student sees only after the teacher has checked them.",
   },
   {
     term: "Mathematical precision",
@@ -52,6 +52,7 @@ export default function AboutClient() {
   return (
     <article className="w-full pb-20">
       <DocHeader
+        eyebrow="To reason is human."
         title="About Scorpio"
         summary="Scorpio is AP Physics homework and study, built so students do the thinking: problems checked by a person, answers marked as they work, and AI only where a teacher chooses it."
       />
@@ -75,12 +76,13 @@ export default function AboutClient() {
       </DocSection>
 
       <DocSection title="Why Scorpio">
+        <p className="text-base font-medium tracking-tight text-foreground">To reason is human.</p>
         <p>
           Most AI tools today are answer engines: they provide the result but skip the derivation.
-          Scorpio is built on the philosophy that true learning happens in the struggle. So the core
-          of Scorpio uses no AI at all: lessons, practice and marking are written and checked by
-          people and run on plain code. Many students do not want AI in their schoolwork, and they
-          should not have to use it.
+          Reasoning belongs to the student and teacher, so our core uses no AI at all: lessons,
+          practice and marking are written and checked by people and run on plain code. Even when a
+          teacher turns Raise on, it is constrained specifically to protect human reasoning and
+          refuses to think for you.
         </p>
         <DocList
           items={[
