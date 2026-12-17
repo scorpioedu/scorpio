@@ -12,7 +12,6 @@ import { useAuth } from "@/contexts/auth-context";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { WorkspaceHeader } from "@/components/ui/workspace";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "@/lib/toast";
@@ -423,13 +422,13 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
                   {
                     title: "5. Raise (optional)",
                     description:
-                      "Raise is there if you want an idea talked through. Nothing in your coursework requires it.",
+                      "Our core uses no AI, so nothing in your coursework requires Raise. Raise is constrained specifically to protect human reasoning — it is there if you want an idea talked through.",
                     icon: NAV_ICONS.raise,
                   },
                   {
                     title: "6. If you use Raise",
                     description:
-                      "Say what you've tried or share a partial derivation, and Raise will give a hint toward the next step rather than the answer. Each message uses energy and water, so ask when it actually helps.",
+                      "Even when your teacher turns Raise on, it refuses to think for you. Share what you've tried or a partial derivation for a hint toward the next step. Each message uses energy and water, so ask when it actually helps.",
                     icon: ShieldCheck,
                   },
                 ]

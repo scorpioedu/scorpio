@@ -110,7 +110,7 @@ export default function SchoolsPage() {
             {
               term: "Hints, not answers",
               description:
-                "Raise, the AI helper, is built to reply with hints and questions and to refuse to hand over the answer.",
+                "Raise is constrained specifically to protect human reasoning. Even when a teacher turns it on, it refuses to think for students — replying with hints and questions instead of handing over the answer.",
             },
             {
               term: "A person checks grades",

@@ -178,7 +178,7 @@ export function LandingHero() {
             {/* Sage Ridge was the first school, on an early version built before the AP courses.
                 Never call it an AP Physics 1 pilot or name a course for it. */}
             <div className="mt-8 border-t border-border pt-6 sm:mt-0 sm:border-t-0 sm:pt-0 xl:mt-8 xl:border-t xl:pt-6">
-              <p className="text-sm text-muted-foreground">Not for profit</p>
+              <p className="text-sm text-muted-foreground">To reason is human · Not for profit</p>
               <p className="mt-2 text-pretty text-[15px] leading-relaxed">
                 Built by a high school junior, and used in physics classes at these schools.
               </p>

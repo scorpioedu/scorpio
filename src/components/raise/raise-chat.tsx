@@ -274,7 +274,7 @@ const RAISE_VARIANTS = {
     heading: (name?: string) =>
       name ? `Hi ${name}, what are you stuck on?` : "What are you stuck on?",
     intro:
-      "Ask about an idea or a problem. Raise explains, draws diagrams and gives hints, not answers. It is optional.",
+      "Raise is constrained specifically to protect human reasoning — it explains, draws diagrams, and gives hints, but refuses to think for you.",
     placeholder: "Ask about a physics concept…",
   },
   teacher: {
@@ -287,7 +287,7 @@ const RAISE_VARIANTS = {
     heading: (name?: string) =>
       name ? `Hi ${name}, what are you preparing?` : "What are you preparing?",
     intro:
-      "Practice sets with answer keys, worked solutions, rubrics and diagrams. Unlike the student version, Raise gives you the whole answer.",
+      "Reasoning belongs to the student and teacher. Draft practice sets, answer keys, rubrics, and diagrams here — students still see Raise constrained to hints only.",
     placeholder: "Ask for a practice set, a worked solution, a diagram…",
   },
 };
@@ -1274,9 +1274,9 @@ export function RaiseChat({ variant }: { variant: RaiseVariant }) {
 
                   <motion.p
                     variants={riseVariant}
-                    className="mt-2.5 max-w-md text-center text-sm text-muted-foreground"
+                    className="mt-2.5 max-w-lg text-center text-sm leading-relaxed text-muted-foreground"
                   >
-                    Do more in one minute.
+                    {cfg.intro}
                   </motion.p>
 
                   <motion.div variants={riseVariant} className="mt-7 w-full">

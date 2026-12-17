@@ -34,8 +34,9 @@ export function RaiseImpactNote({
       <PopoverContent align={align} className="w-72 space-y-2 text-xs leading-relaxed">
         <p className="text-sm font-medium text-foreground">Raise is optional</p>
         <p className="text-muted-foreground">
-          You can do all of your coursework without it. Raise gives hints and explanations, not
-          answers.
+          Reasoning belongs to the student and teacher. Our core uses no AI, and Raise is
+          constrained specifically to protect human reasoning — even when turned on, it refuses to
+          think for you.
         </p>
         <p className="text-muted-foreground">
           Each message runs on an AI model, which uses energy and water.{" "}

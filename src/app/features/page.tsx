@@ -66,7 +66,7 @@ const ai = [
   },
   {
     title: "Raise, hints not answers",
-    body: "An optional hint assistant you turn on per class. In our study of 25 test questions it gave no direct answers.",
+    body: "Raise is constrained specifically to protect human reasoning — off unless you turn it on per class, and even when on it refuses to think for students. In our study of 25 test questions it gave no direct answers.",
   },
 ];
 

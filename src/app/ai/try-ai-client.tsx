@@ -398,7 +398,9 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
                   </span>
                 </h1>
                 <p className="text-[15px] text-muted-foreground leading-[1.7] mb-9 max-w-[560px]">
-                  Do more in one minute.{" "}
+                  <span className="font-medium text-foreground">To reason is human.</span> Raise is
+                  constrained specifically to protect human reasoning — even when a teacher turns it
+                  on, it refuses to think for you.{" "}
                   <span className="text-foreground font-medium">
                     {questionsLeft} of {LIMIT} demo questions left.
                   </span>

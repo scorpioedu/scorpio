@@ -411,8 +411,9 @@ export function ClassSettingsDialog({
                 <div className="space-y-0.5">
                   <Label htmlFor="class-student-ai">Let students in this class use Raise</Label>
                   <p id="class-student-ai-help" className="text-xs text-muted-foreground">
-                    Off unless you turn it on. When on, students can ask Raise, an AI assistant, for
-                    hints and explanations. Study, lessons and marking never use AI.
+                    Off unless you turn it on. Raise is constrained specifically to protect human
+                    reasoning — even when on, it refuses to think for students and only offers hints
+                    and explanations. Study, lessons and marking never use AI.
                   </p>
                 </div>
                 <Switch
