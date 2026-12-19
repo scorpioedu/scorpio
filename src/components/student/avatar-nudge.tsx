@@ -49,7 +49,7 @@ export function AvatarNudge() {
           />
           <div className="min-w-0 space-y-0.5">
             <p className="text-sm font-medium text-foreground">Pick your profile picture</p>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="text-pretty text-xs text-muted-foreground">
               Your teacher will see it next to your name.
             </p>
           </div>

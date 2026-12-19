@@ -108,6 +108,8 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
   );
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const supportInputRef = useRef<HTMLTextAreaElement>(null);
+  const triggerButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     return () => {
@@ -189,10 +191,19 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
   }
 
   useEffect(() => {
-    if (isOpen && activeTab === "nav") {
-      setTimeout(() => inputRef.current?.focus(), 100);
-    }
+    if (!isOpen) return;
+    const timer = setTimeout(() => {
+      if (activeTab === "nav") inputRef.current?.focus();
+      else supportInputRef.current?.focus();
+    }, 100);
+    return () => clearTimeout(timer);
   }, [isOpen, activeTab]);
+
+  const closePanel = () => {
+    setIsExpanded(false);
+    setIsOpen(false);
+    requestAnimationFrame(() => triggerButtonRef.current?.focus({ preventScroll: true }));
+  };
 
   useEffect(() => {
     if (activeTab === "nav") {
@@ -377,7 +388,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
         if (isExpanded) {
           setIsExpanded(false);
         } else {
-          setIsOpen(false);
+          closePanel();
         }
       }
     };
@@ -388,16 +399,17 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
   return (
     <>
       <motion.button
+        ref={triggerButtonRef}
         type="button"
         whileTap={reduce ? undefined : { scale: 0.95 }}
         transition={reduce ? { duration: 0.1 } : SPRING_SWAP}
         onClick={() => {
           if (!isOpen) {
             setActiveTab(supportOnly ? "support" : "nav");
+            setIsOpen(true);
           } else {
-            setIsExpanded(false);
+            closePanel();
           }
-          setIsOpen(!isOpen);
         }}
         title="Support & Help"
         className={cn(
@@ -405,8 +417,10 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
           // that sit at the right edge of lists. The aria-label still names it.
           "fixed bottom-5 right-4 sm:right-6 flex items-center justify-center gap-1.5 size-9 sm:size-auto sm:h-9 sm:px-3.5 rounded-full cursor-pointer shadow-lg select-none",
           "border border-border/80 bg-card/90 text-foreground backdrop-blur-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          isOpen ? "z-50" : "z-30",
+          isOpen && isExpanded ? "pointer-events-none opacity-0 z-30" : isOpen ? "z-50" : "z-30",
         )}
+        aria-hidden={isOpen && isExpanded}
+        tabIndex={isOpen && isExpanded ? -1 : undefined}
         aria-label={isOpen ? "Close support" : "Support & Help"}
         aria-expanded={isOpen}
       >
@@ -484,7 +498,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                 if (isExpanded) {
                   setIsExpanded(false);
                 } else {
-                  setIsOpen(false);
+                  closePanel();
                 }
               }}
               aria-hidden="true"
@@ -494,23 +508,29 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
             <motion.div
               key="support-panel"
               role="dialog"
+              aria-modal="true"
               aria-label="Support & Help"
               initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.97, y: 8 }}
               transition={reduce ? { duration: 0.1 } : SPRING_PANEL}
               className={cn(
-                "z-50 flex flex-col bg-background border border-border rounded-2xl shadow-2xl overflow-hidden origin-bottom-right transition-[inset,max-width] duration-200 ease-out dark:ring-1 dark:ring-white/10",
+                "z-50 flex flex-col bg-background border border-border rounded-2xl shadow-2xl overflow-hidden origin-bottom-right dark:ring-1 dark:ring-white/10",
                 isExpanded
                   ? "fixed inset-3 sm:inset-6 md:inset-8 w-auto h-auto max-w-4xl mx-auto my-auto"
-                  : "fixed bottom-[66px] sm:bottom-[68px] right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-[480px] h-[560px] max-h-[calc(100vh-6.5rem)]",
+                  : "fixed bottom-[66px] sm:bottom-[68px] right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-[480px] h-[560px] max-h-[calc(100dvh-6.5rem)]",
               )}
             >
               {/* Header */}
               <div className="flex items-center justify-between px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-border/70 bg-muted/30 shrink-0">
-                {/* Tab Switcher: Nav Help first, then Feedback & support */}
-                <div className="flex items-center gap-1 bg-muted p-1 rounded-full">
-                  {!supportOnly && (
+                {/* Tab Switcher for teachers; plain header for student support-only mode */}
+                {supportOnly ? (
+                  <div className="flex items-center gap-2 px-1 text-xs font-bold text-foreground">
+                    <ClickIcon icon={AnimatedLifeBuoy} className="h-3.5 w-3.5 text-primary" />
+                    <span>Feedback &amp; support</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1 bg-muted p-1 rounded-full">
                     <button
                       type="button"
                       onClick={() => setActiveTab("nav")}
@@ -524,21 +544,21 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                       <ClickIcon icon={AnimatedCompass} className="h-3.5 w-3.5" />
                       <span>Nav Help</span>
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("support")}
-                    className={cn(
-                      "px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5",
-                      activeTab === "support"
-                        ? "bg-background text-foreground shadow-xs"
-                        : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    <ClickIcon icon={AnimatedLifeBuoy} className="h-3.5 w-3.5" />
-                    <span>Feedback &amp; support</span>
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("support")}
+                      className={cn(
+                        "px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5",
+                        activeTab === "support"
+                          ? "bg-background text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      <ClickIcon icon={AnimatedLifeBuoy} className="h-3.5 w-3.5" />
+                      <span>Feedback &amp; support</span>
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex items-center gap-1">
                   <button
@@ -556,10 +576,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsExpanded(false);
-                      setIsOpen(false);
-                    }}
+                    onClick={closePanel}
                     className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                     aria-label="Close dialog"
                   >
@@ -778,6 +795,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                             Description
                           </label>
                           <textarea
+                            ref={supportInputRef}
                             id={`${supportFieldId}-description`}
                             required
                             value={description}
@@ -796,7 +814,10 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                               accept="image/*"
                               multiple
                               className="hidden"
-                              onChange={(e) => handleImageUpload(e.target.files)}
+                              onChange={(e) => {
+                                handleImageUpload(e.target.files);
+                                e.target.value = "";
+                              }}
                             />
                             <button
                               type="button"
@@ -826,6 +847,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                                   <Image src={src} alt="screenshot" fill className="object-cover" />
                                   <button
                                     type="button"
+                                    aria-label={`Remove screenshot ${i + 1}`}
                                     onClick={() => removeScreenshot(i)}
                                     className="absolute top-1 right-1 p-1 rounded-md bg-black/70 text-white hover:bg-black transition-colors cursor-pointer"
                                   >

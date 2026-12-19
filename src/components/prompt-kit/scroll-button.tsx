@@ -31,7 +31,13 @@ export const ScrollButton = React.forwardRef<HTMLButtonElement, ScrollButtonProp
 
       checkScroll();
       el.addEventListener("scroll", checkScroll, { passive: true });
-      return () => el.removeEventListener("scroll", checkScroll);
+      const observer =
+        typeof ResizeObserver !== "undefined" ? new ResizeObserver(checkScroll) : null;
+      observer?.observe(el);
+      return () => {
+        el.removeEventListener("scroll", checkScroll);
+        observer?.disconnect();
+      };
     }, [containerRef]);
 
     const scrollToBottom = (e: React.MouseEvent<HTMLButtonElement>) => {

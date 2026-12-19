@@ -70,7 +70,10 @@ export default function NotFound() {
             <Button
               variant="outline"
               className="h-12 gap-2 rounded-full px-6 text-[15px] font-medium"
-              onClick={() => router.back()}
+              onClick={() => {
+                if (window.history.length > 1) router.back();
+                else router.push("/");
+              }}
             >
               <ClickIcon icon={AnimatedArrowLeft} className="size-4" />
               Go back

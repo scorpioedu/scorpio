@@ -97,7 +97,7 @@ export function DepartmentBanner({ className }: { className?: string }) {
   }
 
   return (
-    <div className="sticky top-2.5 z-30 flex w-full justify-center px-4 pointer-events-none mb-1">
+    <div className="sticky top-2.5 md:top-[4.5rem] z-30 flex w-full justify-center px-4 pointer-events-none mb-1">
       <AnimatePresence>
         <motion.div
           initial={{ opacity: 0, y: -10, scale: 0.96 }}

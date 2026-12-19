@@ -8,6 +8,19 @@ import { useTopBarSlot } from "@/components/top-bar-slot";
 import { CLEAR_CHROME } from "@/components/chrome-look";
 import { cn } from "@/lib/utils";
 
+const EXTRA_ROUTE_TITLES: Array<{ prefix: string; title: string }> = [
+  { prefix: "/teacher/sustainability", title: "Green Impact" },
+  { prefix: "/student/sustainability", title: "Green Impact" },
+];
+
+function extraRouteTitle(path: string | null): string | null {
+  if (!path) return null;
+  const match = EXTRA_ROUTE_TITLES.find(
+    (entry) => path === entry.prefix || path.startsWith(`${entry.prefix}/`),
+  );
+  return match?.title ?? null;
+}
+
 /**
  * The bar across the top of a teacher or student page on desktop, styled as part of the sidebar (same
  * surface, see CLEAR_CHROME; same border; same height as the sidebar's logo row). The page scrolls
@@ -26,7 +39,9 @@ export function AppTopBar({
 }) {
   const pathname = usePathname();
   const slot = useTopBarSlot();
-  const fallbackTitle = slot?.claimed ? null : activeNavLabel(navSections, pathname);
+  const fallbackTitle = slot?.claimed
+    ? null
+    : (activeNavLabel(navSections, pathname) ?? extraRouteTitle(pathname));
   const { ref, triggerProps } = useDelayedIconHover();
 
   return (

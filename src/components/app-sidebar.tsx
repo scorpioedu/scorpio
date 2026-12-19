@@ -413,15 +413,17 @@ export function AppSidebar({
           <CompassLogo className="size-6 text-foreground" />
         </div>
         <div className="flex items-center gap-1">
-          <NotificationsInbox
-            notifications={notifications}
-            loading={loading}
-            onOpen={refresh}
-            onToggleRead={setRead}
-            onMarkAllRead={markAllRead}
-            align="end"
-            disableNavigation={!!sample}
-          />
+          {!sample && (
+            <NotificationsInbox
+              notifications={notifications}
+              loading={loading}
+              onOpen={refresh}
+              onToggleRead={setRead}
+              onMarkAllRead={markAllRead}
+              side="bottom"
+              align="end"
+            />
+          )}
           <MobileMenuTrigger />
         </div>
       </div>
@@ -442,8 +444,46 @@ export function AppSidebar({
         {/* Minimal, clean top header without slop; height locked to AppTopBar (60px) */}
         <AnimatedSidebarHeader className="relative flex h-15 shrink-0 flex-row items-center justify-between gap-2 px-[22px] py-0">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex size-8 shrink-0 items-center justify-center text-foreground">
-              <CompassLogo className="size-6 text-foreground" />
+            {/* Expanded: crisp CompassLogo; Collapsed: crossfades smoothly in place into the Notification Bell */}
+            <div className="relative size-8 shrink-0 text-foreground">
+              <motion.div
+                initial={false}
+                animate={{
+                  opacity: isCollapsed && !sample ? 0 : 1,
+                  scale: isCollapsed && !sample ? 0.72 : 1,
+                }}
+                transition={{ duration: reduce ? 0.1 : 0.18, ease: EASE_OUT }}
+                aria-hidden={isCollapsed && !sample}
+                className={cn(
+                  "absolute inset-0 flex items-center justify-center",
+                  isCollapsed && !sample && "pointer-events-none",
+                )}
+              >
+                <CompassLogo className="size-6 text-foreground" />
+              </motion.div>
+              <AnimatePresence initial={false}>
+                {isCollapsed && !sample && (
+                  <motion.div
+                    key="collapsed-bell"
+                    initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.72 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.72 }}
+                    transition={{ duration: reduce ? 0.1 : 0.18, ease: EASE_OUT }}
+                    className="absolute inset-0 flex items-center justify-center"
+                  >
+                    <NotificationsInbox
+                      notifications={notifications}
+                      loading={loading}
+                      onOpen={refresh}
+                      onToggleRead={setRead}
+                      onMarkAllRead={markAllRead}
+                      side="right"
+                      align="start"
+                      showTooltip
+                    />
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
             {tag && (
               <motion.span
@@ -472,7 +512,7 @@ export function AppSidebar({
           </div>
           <div className="pointer-events-none absolute inset-y-0 right-4 hidden items-center md:flex">
             <AnimatePresence initial={false}>
-              {!isCollapsed && (
+              {!isCollapsed && !sample && (
                 <motion.div
                   key="sidebar-bell"
                   variants={{
@@ -505,8 +545,8 @@ export function AppSidebar({
                     onOpen={refresh}
                     onToggleRead={setRead}
                     onMarkAllRead={markAllRead}
+                    side="bottom"
                     align="start"
-                    disableNavigation={!!sample}
                   />
                 </motion.div>
               )}

@@ -553,7 +553,11 @@
 .reveal-surface[data-side="top"][data-align="start"] { --reveal-from: inset(92% 92% 0 0 round 16px); }
 .reveal-surface[data-side="top"][data-align="end"] { --reveal-from: inset(92% 0 0 92% round 16px); }
 .reveal-surface[data-side="right"] { --reveal-from: inset(46% 92% 46% 0 round 16px); }
+.reveal-surface[data-side="right"][data-align="start"] { --reveal-from: inset(0 92% 92% 0 round 16px); }
+.reveal-surface[data-side="right"][data-align="end"] { --reveal-from: inset(92% 92% 0 0 round 16px); }
 .reveal-surface[data-side="left"] { --reveal-from: inset(46% 0 46% 92% round 16px); }
+.reveal-surface[data-side="left"][data-align="start"] { --reveal-from: inset(0 0 92% 92% round 16px); }
+.reveal-surface[data-side="left"][data-align="end"] { --reveal-from: inset(92% 0 0 92% round 16px); }
 .reveal-surface[data-state="open"] {
   animation: reveal-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }

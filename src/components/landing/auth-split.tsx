@@ -33,10 +33,8 @@ export function AuthSplit({
       <aside
         className={`relative hidden lg:flex flex-col justify-between overflow-hidden border-border/60 bg-muted/20 p-10 ${right ? "border-l lg:order-2" : "border-r"}`}
       >
-        <p
-          aria-label="To reason is human."
-          className="pointer-events-none relative z-10 ml-auto max-w-sm text-right text-[clamp(1.85rem,2.7vw,2.5rem)] font-medium leading-[1.08] tracking-[-0.04em] text-foreground"
-        >
+        <p className="pointer-events-none relative z-10 ml-auto max-w-sm text-right text-[clamp(1.85rem,2.7vw,2.5rem)] font-medium leading-[1.08] tracking-[-0.04em] text-foreground">
+          <span className="sr-only">To reason is human.</span>
           {SLOGAN_WORDS.map((word, i) => (
             <Fragment key={word}>
               {i > 0 && " "}

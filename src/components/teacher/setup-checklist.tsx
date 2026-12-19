@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
 export interface SetupProgress {
@@ -62,6 +64,7 @@ export function SetupChecklist({
 }) {
   const { done, next, completed } = setupSteps(progress);
   const allDone = next === null;
+  const reduce = useReducedMotion() ?? false;
 
   const steps: Array<{
     key: SetupStepKey;
@@ -165,7 +168,10 @@ export function SetupChecklist({
             what to reteach.
           </CardDescription>
         ) : (
-          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Setup steps">
+          <ol
+            className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
+            aria-label="Setup steps"
+          >
             {steps.map((step, i) => {
               const isDone = done[step.key];
               const isNext = step.key === next;
@@ -204,31 +210,44 @@ export function SetupChecklist({
         )}
       </CardHeader>
       <CardContent>
-        {allDone ? (
-          <div className="flex flex-wrap gap-2">
-            <Button asChild size="sm">
-              <Link href="/teacher/grades">Open Gradebook</Link>
-            </Button>
-            <Button size="sm" variant="outline" onClick={onDismiss}>
-              Hide this
-            </Button>
-          </div>
-        ) : (
-          steps
-            .filter((step) => step.key === next)
-            .map((step) => (
-              <div
-                key={step.key}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <p className="text-sm font-medium text-foreground">Next: {step.title}</p>
-                  <p className="break-words text-sm text-muted-foreground">{step.detail}</p>
-                </div>
-                {step.actions && <div className="flex flex-wrap gap-2">{step.actions}</div>}
-              </div>
-            ))
-        )}
+        <AnimatePresence mode="wait" initial={false}>
+          {allDone ? (
+            <motion.div
+              key="setup-done"
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={{ duration: reduce ? 0.1 : 0.18, ease: EASE_OUT }}
+              className="flex flex-wrap gap-2"
+            >
+              <Button asChild size="sm">
+                <Link href="/teacher/grades">Open Gradebook</Link>
+              </Button>
+              <Button size="sm" variant="outline" onClick={onDismiss}>
+                Hide this
+              </Button>
+            </motion.div>
+          ) : (
+            steps
+              .filter((step) => step.key === next)
+              .map((step) => (
+                <motion.div
+                  key={step.key}
+                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                  transition={{ duration: reduce ? 0.1 : 0.18, ease: EASE_OUT }}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="text-sm font-medium text-foreground">Next: {step.title}</p>
+                    <p className="break-words text-sm text-muted-foreground">{step.detail}</p>
+                  </div>
+                  {step.actions && <div className="flex flex-wrap gap-2">{step.actions}</div>}
+                </motion.div>
+              ))
+          )}
+        </AnimatePresence>
       </CardContent>
     </Card>
   );
