@@ -48,6 +48,7 @@ async function account(email, password, displayName, profile) {
 }
 
 (async () => {
+  const lowBalance = process.argv.includes("--low-balance");
   const currentMonth = new Date().toISOString().slice(0, 7);
   await db
     .collection("organizations")
@@ -58,10 +59,10 @@ async function account(email, password, displayName, profile) {
         planId: "department-monthly",
         subscriptionStatus: "active",
         aiBudgetLimit: 100,
-        aiUsageCurrent: 82,
+        aiUsageCurrent: lowBalance ? 82 : 0,
         aiUsageMonth: currentMonth,
         aiFreeMonth: currentMonth,
-        aiFreeUsedCents: 82,
+        aiFreeUsedCents: lowBalance ? 82 : 0,
         aiUsageReserved: 0,
         createdAt: new Date("2026-12-01T12:00:00Z"),
       },

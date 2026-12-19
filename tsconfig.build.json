@@ -6,6 +6,7 @@
     ".firebase",
     "scripts",
     ".next/dev",
+    "brag-output",
     "__tests__",
     "tests",
     "tools",

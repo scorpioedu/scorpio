@@ -1,5 +1,5 @@
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
-const { doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs } = require('firebase/firestore');
 const fs = require('node:fs');
 const {ref,uploadBytes,getBytes}=require('firebase/storage');
 let env;
@@ -20,7 +20,9 @@ beforeAll(async () => {
    'notebooks/na':{studentId:'sa'}, 'tutor_sessions/sa':{studentId:'sa'},
    'portfolios/sa':{studentId:'sa',teacherId:'ta',organizationId:'a'},
    'study_progress/sa':{studentId:'sa',problems:{},review:{},misconceptions:{},days:[],shareToken:'tok'},
-   'study_shares/tok':{studentId:'sa',name:'S'}
+   'study_shares/tok':{studentId:'sa',name:'S'},
+   'users/sa/notifications/n1':{kind:'assignment_created',title:'New assignment',readAt:null},
+   'users/ta/notifications/n1':{kind:'submission_ready',title:'1 waiting for review',readAt:null}
   };
   await Promise.all(Object.entries(docs).map(([path,data])=>setDoc(doc(db,path),data)));
  });
@@ -107,4 +109,19 @@ test('storage accepts own work, rejects other students and unrelated teachers',a
  await assertSucceeds(getBytes(ref(env.authenticatedContext('ta').storage(),'submissions/sa/work.txt')));
  await assertFails(getBytes(ref(env.authenticatedContext('tb').storage(),'submissions/sa/work.txt')));
  await assertFails(uploadBytes(ref(env.authenticatedContext('sb').storage(),'submissions/sa/fake.txt'),new TextEncoder().encode('fake'),{contentType:'text/plain'}));
+});
+
+test('notifications: owner reads and updates readAt only; no client create, delete, or cross-user access',async()=>{
+ await assertSucceeds(getDoc(doc(db('sa'),'users/sa/notifications/n1')));
+ await assertSucceeds(updateDoc(doc(db('sa'),'users/sa/notifications/n1'),{readAt:123456}));
+ await assertSucceeds(updateDoc(doc(db('sa'),'users/sa/notifications/n1'),{readAt:null}));
+ await assertFails(updateDoc(doc(db('sa'),'users/sa/notifications/n1'),{readAt:'invalid'}));
+ await assertFails(updateDoc(doc(db('sa'),'users/sa/notifications/n1'),{title:'Forged',readAt:123}));
+ await assertFails(setDoc(doc(db('sa'),'users/sa/notifications/forged'),{kind:'billing',title:'Free money',readAt:null}));
+ await assertFails(deleteDoc(doc(db('sa'),'users/sa/notifications/n1')));
+ for (const other of ['sb','ta','tb']) {
+  await assertFails(getDoc(doc(db(other),'users/sa/notifications/n1')));
+  await assertFails(updateDoc(doc(db(other),'users/sa/notifications/n1'),{readAt:123}));
+ }
+ await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'users/sa/notifications/n1')));
 });
