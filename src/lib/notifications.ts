@@ -7,7 +7,14 @@ export type NotificationKind =
   | "support_reply"
   | "department"
   | "billing"
-  | "weekly_digest";
+  | "weekly_digest"
+  | "whats_new";
+
+export interface NotificationBodyItem {
+  text: string;
+  href?: string;
+  linkLabel?: string;
+}
 
 export interface AppNotification {
   id: string;
@@ -15,6 +22,7 @@ export interface AppNotification {
   title: string;
   detail?: string;
   body?: string;
+  items?: NotificationBodyItem[];
   quote?: string;
   href?: string;
   createdAt: number;

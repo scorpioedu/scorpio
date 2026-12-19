@@ -1,5 +1,7 @@
+import type { AppNotification } from "@/lib/notifications";
+
 /**
- * The teacher changelog ("What's new" card on teacher pages, src/components/teacher/whats-new.tsx).
+ * The teacher changelog ("What's new" entries delivered via NotificationsInbox).
  *
  * To announce a change, add an entry at the TOP. Teachers see every entry newer than the one they
  * last dismissed (`preferences.whatsNewSeen`), except entries dated before their account existed.
@@ -116,4 +118,51 @@ export function unseenWhatsNew(
   if (created === null) return candidates;
   // An entry dated the same day as the account still shows: the account may predate the change.
   return candidates.filter((e) => Date.parse(`${e.date}T23:59:59Z`) >= created);
+}
+
+export const WHATS_NEW_ID_PREFIX = "whats_new:";
+
+/** Convert changelog entries dated on/after account creation into virtual `AppNotification` rows. */
+export function whatsNewNotifications(
+  seenId: string | null | undefined,
+  accountCreatedAt: unknown,
+  entries: WhatsNewEntry[] = WHATS_NEW,
+): AppNotification[] {
+  const created = toMillis(accountCreatedAt);
+  const eligible =
+    created === null
+      ? entries
+      : entries.filter((e) => Date.parse(`${e.date}T23:59:59Z`) >= created);
+  const unseenIds = new Set(unseenWhatsNew(seenId, accountCreatedAt, entries).map((e) => e.id));
+
+  return eligible.map((entry) => {
+    const timestamp = Date.parse(`${entry.date}T12:00:00Z`);
+    return {
+      id: `${WHATS_NEW_ID_PREFIX}${entry.id}`,
+      kind: "whats_new",
+      title: `What's new: ${entry.title}`,
+      detail: entry.items[0]?.text,
+      items: entry.items,
+      createdAt: Number.isFinite(timestamp) ? timestamp : 0,
+      readAt: unseenIds.has(entry.id) ? null : Number.isFinite(timestamp) ? timestamp : 1,
+    };
+  });
+}
+
+/** Compute the next `preferences.whatsNewSeen` watermark when toggling one `whats_new:` row. */
+export function nextWhatsNewSeen(
+  currentSeenId: string | null | undefined,
+  entryId: string,
+  read: boolean,
+  entries: WhatsNewEntry[] = WHATS_NEW,
+): string | undefined {
+  const idx = entries.findIndex((e) => e.id === entryId);
+  if (idx < 0) return currentSeenId ?? undefined;
+  if (read) {
+    const currentIdx = currentSeenId ? entries.findIndex((e) => e.id === currentSeenId) : -1;
+    if (currentIdx === -1 || idx < currentIdx) return entryId;
+    return currentSeenId ?? undefined;
+  }
+  const older = entries[idx + 1];
+  return older ? older.id : "";
 }

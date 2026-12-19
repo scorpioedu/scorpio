@@ -35,25 +35,38 @@ async function account(email, password, displayName, profile) {
     .collection("users")
     .doc(user.uid)
     .set(
-      { email, displayName, name: displayName, createdAt: new Date(), ...profile },
+      {
+        createdAt: new Date("2026-12-01T12:00:00Z"),
+        email,
+        displayName,
+        name: displayName,
+        ...profile,
+      },
       { merge: true },
     );
   return user.uid;
 }
 
 (async () => {
-  await db.collection("organizations").doc("demo-org").set(
-    {
-      name: "Demo High School",
-      planId: "department-monthly",
-      subscriptionStatus: "active",
-      aiBudgetLimit: 100,
-      aiUsageCurrent: 0,
-      aiUsageReserved: 0,
-      createdAt: new Date(),
-    },
-    { merge: true },
-  );
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  await db
+    .collection("organizations")
+    .doc("demo-org")
+    .set(
+      {
+        name: "Demo High School",
+        planId: "department-monthly",
+        subscriptionStatus: "active",
+        aiBudgetLimit: 100,
+        aiUsageCurrent: 82,
+        aiUsageMonth: currentMonth,
+        aiFreeMonth: currentMonth,
+        aiFreeUsedCents: 82,
+        aiUsageReserved: 0,
+        createdAt: new Date("2026-12-01T12:00:00Z"),
+      },
+      { merge: true },
+    );
   await db.collection("organizations").doc("other-org").set(
     {
       name: "Other School",
@@ -238,8 +251,9 @@ async function account(email, password, displayName, profile) {
     {
       id: "demo-notif-1",
       kind: "submission_ready",
-      title: "12 waiting for review",
-      detail: "Kinematics & Free Fall Practice · AP Physics 1",
+      title: "12 submissions waiting for review across Kinematics & Free Fall Practice",
+      detail:
+        "AP Physics 1 · Auto-graded numeric & multiple-choice scores are ready for final review",
       href: "/teacher/assignment-view?id=demo-kinematics-raise&tab=results",
       createdAt: new Date(now - 14 * 60 * 1000),
       readAt: null,
@@ -247,20 +261,30 @@ async function account(email, password, displayName, profile) {
     {
       id: "demo-notif-2",
       kind: "support_reply",
-      title: "Reply from Scorpio",
-      detail: "We fixed the equation formatting in your Physics 1 export.",
+      title: "Reply from Scorpio on your worksheet export ticket",
+      detail: "We fixed tall fraction clipping in PDF exports and added an Open action here.",
       quote: "My LaTeX fractions were clipped in the worksheet PDF export.",
-      body: "Hi Demo — we updated the worksheet PDF layout so tall fractions wrap cleanly without clipping. Try exporting again and let us know if anything still looks off.",
+      body: "Hi Demo — we updated the worksheet PDF layout so tall fractions wrap cleanly without clipping. Open your assignments to export again and let us know if anything still looks off.",
+      href: "/teacher/assignments",
       createdAt: new Date(now - 45 * 60 * 1000),
       readAt: null,
     },
     {
       id: "demo-notif-3",
       kind: "weekly_digest",
-      title: "Weekly class summary",
-      detail: "AP Physics 1 · 12 turned in, 1 common mistake",
+      title: "Weekly class summary for AP Physics 1",
+      detail: "12 turned in · 1 common misconception flagged in Free Fall graphs",
       href: "/teacher/grades",
       createdAt: new Date(now - 3 * 60 * 60 * 1000),
+      readAt: null,
+    },
+    {
+      id: "demo-notif-7",
+      kind: "assignment_created",
+      title: "Green Impact metrics updated for your department",
+      detail: "Review estimated energy, water, and paper savings for AP Physics 1",
+      href: "/teacher/sustainability",
+      createdAt: new Date(now - 6 * 60 * 60 * 1000),
       readAt: null,
     },
     {
@@ -300,8 +324,8 @@ async function account(email, password, displayName, profile) {
     {
       id: "demo-notif-1",
       kind: "submission_graded",
-      title: "Results ready: Kinematics Quiz",
-      detail: "18/20 (90%) · Feedback available",
+      title: "Results ready: Kinematics & Free Fall Quiz (90%)",
+      detail: "18/20 · Teacher feedback and step-by-step explanations are available",
       href: "/student/assignment-view?id=demo-kinematics-raise&from=grades",
       createdAt: new Date(now - 20 * 60 * 1000),
       readAt: null,
@@ -318,10 +342,11 @@ async function account(email, password, displayName, profile) {
     {
       id: "demo-notif-3",
       kind: "support_reply",
-      title: "Reply from Scorpio",
-      detail: "Open Study in the sidebar and click Formula vault.",
+      title: "Reply from Scorpio on your Formula vault question",
+      detail: "Open Study in the sidebar and select Formula vault to view class equations.",
       quote: "Where do I find the kinematics formulas?",
       body: "Hi Demo — open Study in the sidebar and select Formula vault to see all constant-acceleration equations enabled for AP Physics 1.",
+      href: "/student/vault",
       createdAt: new Date(now - 5 * 60 * 60 * 1000),
       readAt: null,
     },
@@ -338,6 +363,31 @@ async function account(email, password, displayName, profile) {
   for (const item of studentNotifications) {
     const { id, ...data } = item;
     batch.set(db.collection("users").doc(student).collection("notifications").doc(id), data);
+  }
+
+  const adminNotifications = [
+    {
+      id: "demo-admin-notif-1",
+      kind: "department",
+      title: "New teacher access request from Lincoln High School",
+      detail: "Jordan Rivera requested AP Physics 1 access",
+      href: "/admin/access",
+      createdAt: new Date(now - 35 * 60 * 1000),
+      readAt: null,
+    },
+    {
+      id: "demo-admin-notif-2",
+      kind: "support_reply",
+      title: "2 open support tickets awaiting review",
+      detail: "View inbox tickets and reply directly from the admin console",
+      href: "/admin/feedback",
+      createdAt: new Date(now - 3 * 60 * 60 * 1000),
+      readAt: null,
+    },
+  ];
+  for (const item of adminNotifications) {
+    const { id, ...data } = item;
+    batch.set(db.collection("users").doc(adminUid).collection("notifications").doc(id), data);
   }
 
   await batch.commit();

@@ -15,8 +15,15 @@ import {
   type Timestamp,
 } from "firebase/firestore";
 import { useAuth } from "@/contexts/auth-context";
-import { db } from "@/lib/firebase";
+import { db, updateUserProfile } from "@/lib/firebase";
 import type { AppNotification, NotificationKind } from "@/lib/notifications";
+import { toast } from "@/lib/toast";
+import {
+  nextWhatsNewSeen,
+  WHATS_NEW,
+  WHATS_NEW_ID_PREFIX,
+  whatsNewNotifications,
+} from "@/lib/whats-new";
 
 const REFRESH_THROTTLE_MS = 2 * 60 * 1000;
 const MAX_NOTIFICATIONS = 25;
@@ -35,19 +42,41 @@ function toMillis(value: unknown): number | null {
  * changes, and explicit inbox opens (no always-on listener).
  */
 export function useNotifications({ enabled = true }: { enabled?: boolean } = {}) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const uid = enabled ? (user?.uid ?? null) : null;
   const pathname = usePathname();
+  const isTeacher = profile?.role === "teacher";
 
   const [store, setStore] = useState<{ uid: string | null; items: AppNotification[] }>({
     uid: null,
     items: [],
   });
+  const [whatsNewSeenOverride, setWhatsNewSeenOverride] = useState<string | null | undefined>(
+    undefined,
+  );
   const [loading, setLoading] = useState(false);
   const lastFetchAt = useRef<{ uid: string | null; at: number }>({ uid: null, at: 0 });
   const inFlight = useRef(false);
 
-  const notifications = useMemo(() => (uid && store.uid === uid ? store.items : []), [uid, store]);
+  const effectiveWhatsNewSeen =
+    whatsNewSeenOverride !== undefined ? whatsNewSeenOverride : profile?.preferences?.whatsNewSeen;
+
+  const firestoreNotifications = useMemo(
+    () => (uid && store.uid === uid ? store.items : []),
+    [uid, store],
+  );
+
+  const whatsNewItems = useMemo(
+    () =>
+      uid && isTeacher ? whatsNewNotifications(effectiveWhatsNewSeen, profile?.createdAt) : [],
+    [uid, isTeacher, effectiveWhatsNewSeen, profile?.createdAt],
+  );
+
+  const notifications = useMemo(() => {
+    if (!uid) return [];
+    if (whatsNewItems.length === 0) return firestoreNotifications;
+    return [...firestoreNotifications, ...whatsNewItems].sort((a, b) => b.createdAt - a.createdAt);
+  }, [uid, firestoreNotifications, whatsNewItems]);
 
   const refresh = useCallback(
     async (force = false) => {
@@ -113,6 +142,25 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
   const setRead = useCallback(
     async (id: string, read: boolean) => {
       if (!uid) return;
+      if (id.startsWith(WHATS_NEW_ID_PREFIX)) {
+        const entryId = id.slice(WHATS_NEW_ID_PREFIX.length);
+        const prevSeen = effectiveWhatsNewSeen;
+        const nextSeen = nextWhatsNewSeen(prevSeen, entryId, read);
+        setWhatsNewSeenOverride(nextSeen ?? "");
+        try {
+          await updateUserProfile(uid, {
+            preferences: { ...profile?.preferences, whatsNewSeen: nextSeen ?? "" },
+          });
+        } catch (error) {
+          console.error("Error updating What's new state:", error);
+          setWhatsNewSeenOverride(prevSeen ?? null);
+          toast.error("Could not update notification. Please try again.");
+        }
+        return;
+      }
+
+      const previous = firestoreNotifications.find((item) => item.id === id);
+      const prevReadAt = previous?.readAt ?? null;
       const nextReadAt = read ? Date.now() : null;
       setStore((prev) => ({
         uid,
@@ -126,33 +174,75 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
         });
       } catch (error) {
         console.error("Error updating notification read state:", error);
+        setStore((prev) => ({
+          uid,
+          items: (prev.uid === uid ? prev.items : []).map((item) =>
+            item.id === id ? { ...item, readAt: prevReadAt } : item,
+          ),
+        }));
+        toast.error("Could not update notification. Please try again.");
       }
     },
-    [uid],
+    [uid, effectiveWhatsNewSeen, profile, firestoreNotifications],
   );
 
   const markAllRead = useCallback(async () => {
     if (!uid) return;
-    const unreadIds = notifications.filter((item) => !item.readAt).map((item) => item.id);
-    if (unreadIds.length === 0) return;
+    const unreadFirestoreIds = firestoreNotifications
+      .filter((item) => !item.readAt)
+      .map((item) => item.id);
+    const hasUnreadWhatsNew = whatsNewItems.some((item) => !item.readAt);
+    if (unreadFirestoreIds.length === 0 && !hasUnreadWhatsNew) return;
 
+    const unreadSet = new Set(unreadFirestoreIds);
     const now = Date.now();
-    setStore((prev) => ({
-      uid,
-      items: (prev.uid === uid ? prev.items : []).map((item) =>
-        item.readAt ? item : { ...item, readAt: now },
-      ),
-    }));
+    const prevSeen = effectiveWhatsNewSeen;
+
+    if (unreadFirestoreIds.length > 0) {
+      setStore((prev) => ({
+        uid,
+        items: (prev.uid === uid ? prev.items : []).map((item) =>
+          item.readAt ? item : { ...item, readAt: now },
+        ),
+      }));
+    }
+    if (hasUnreadWhatsNew && WHATS_NEW[0]) {
+      setWhatsNewSeenOverride(WHATS_NEW[0].id);
+    }
+
     try {
-      const batch = writeBatch(db);
-      for (const id of unreadIds) {
-        batch.update(doc(db, "users", uid, "notifications", id), { readAt: serverTimestamp() });
+      const tasks: Promise<unknown>[] = [];
+      if (unreadFirestoreIds.length > 0) {
+        const batch = writeBatch(db);
+        for (const id of unreadFirestoreIds) {
+          batch.update(doc(db, "users", uid, "notifications", id), { readAt: serverTimestamp() });
+        }
+        tasks.push(batch.commit());
       }
-      await batch.commit();
+      if (hasUnreadWhatsNew && WHATS_NEW[0]) {
+        tasks.push(
+          updateUserProfile(uid, {
+            preferences: { ...profile?.preferences, whatsNewSeen: WHATS_NEW[0].id },
+          }),
+        );
+      }
+      await Promise.all(tasks);
     } catch (error) {
       console.error("Error marking all notifications read:", error);
+      if (unreadFirestoreIds.length > 0) {
+        setStore((prev) => ({
+          uid,
+          items: (prev.uid === uid ? prev.items : []).map((item) =>
+            unreadSet.has(item.id) ? { ...item, readAt: null } : item,
+          ),
+        }));
+      }
+      if (hasUnreadWhatsNew) {
+        setWhatsNewSeenOverride(prevSeen ?? null);
+      }
+      toast.error("Could not mark notifications as read. Please try again.");
     }
-  }, [uid, notifications]);
+  }, [uid, firestoreNotifications, whatsNewItems, effectiveWhatsNewSeen, profile]);
 
   return {
     notifications,

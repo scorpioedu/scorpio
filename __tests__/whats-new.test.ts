@@ -1,4 +1,11 @@
-import { unseenWhatsNew, WHATS_NEW, type WhatsNewEntry } from "../src/lib/whats-new";
+import {
+  nextWhatsNewSeen,
+  unseenWhatsNew,
+  WHATS_NEW,
+  WHATS_NEW_ID_PREFIX,
+  whatsNewNotifications,
+  type WhatsNewEntry,
+} from "../src/lib/whats-new";
 
 const entries: WhatsNewEntry[] = [
   { id: "c", date: "2026-12-10", title: "C", items: [] },
@@ -9,7 +16,11 @@ const ids = (list: WhatsNewEntry[]) => list.map((e) => e.id);
 
 describe("unseenWhatsNew", () => {
   test("an existing teacher who dismissed nothing sees every entry, newest first", () => {
-    expect(ids(unseenWhatsNew(undefined, new Date("2026-01-01T00:00:00Z"), entries))).toEqual(["c", "b", "a"]);
+    expect(ids(unseenWhatsNew(undefined, new Date("2026-01-01T00:00:00Z"), entries))).toEqual([
+      "c",
+      "b",
+      "a",
+    ]);
   });
 
   test("only entries newer than the dismissed one show", () => {
@@ -18,15 +29,24 @@ describe("unseenWhatsNew", () => {
   });
 
   test("an unknown dismissed id counts as nothing seen", () => {
-    expect(ids(unseenWhatsNew("gone", new Date("2026-01-01T00:00:00Z"), entries))).toEqual(["c", "b", "a"]);
+    expect(ids(unseenWhatsNew("gone", new Date("2026-01-01T00:00:00Z"), entries))).toEqual([
+      "c",
+      "b",
+      "a",
+    ]);
   });
 
   test("entries that shipped before the account existed are skipped", () => {
-    expect(ids(unseenWhatsNew(undefined, new Date("2026-11-24T08:00:00Z"), entries))).toEqual(["c"]);
+    expect(ids(unseenWhatsNew(undefined, new Date("2026-11-24T08:00:00Z"), entries))).toEqual([
+      "c",
+    ]);
   });
 
   test("an account created on the day an entry shipped still sees it", () => {
-    expect(ids(unseenWhatsNew(undefined, new Date("2026-11-23T20:00:00Z"), entries))).toEqual(["c", "b"]);
+    expect(ids(unseenWhatsNew(undefined, new Date("2026-11-23T20:00:00Z"), entries))).toEqual([
+      "c",
+      "b",
+    ]);
   });
 
   test("accepts Firestore-like timestamps and a missing creation date", () => {
@@ -42,5 +62,33 @@ describe("WHATS_NEW", () => {
     const dates = WHATS_NEW.map((e) => e.date);
     expect([...dates].sort().reverse()).toEqual(dates);
     for (const e of WHATS_NEW) expect(e.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe("whatsNewNotifications", () => {
+  test("converts eligible entries into read and unread AppNotifications", () => {
+    const list = whatsNewNotifications("b", new Date("2026-01-01T00:00:00Z"), entries);
+    expect(list.map((n) => n.id)).toEqual([
+      `${WHATS_NEW_ID_PREFIX}c`,
+      `${WHATS_NEW_ID_PREFIX}b`,
+      `${WHATS_NEW_ID_PREFIX}a`,
+    ]);
+    expect(list[0].readAt).toBeNull();
+    expect(list[1].readAt).not.toBeNull();
+    expect(list[2].readAt).not.toBeNull();
+  });
+
+  test("skips entries older than account creation", () => {
+    const list = whatsNewNotifications(undefined, new Date("2026-11-24T08:00:00Z"), entries);
+    expect(list.map((n) => n.id)).toEqual([`${WHATS_NEW_ID_PREFIX}c`]);
+  });
+});
+
+describe("nextWhatsNewSeen", () => {
+  test("advances or rewinds the watermark when toggling read state", () => {
+    expect(nextWhatsNewSeen(undefined, "b", true, entries)).toBe("b");
+    expect(nextWhatsNewSeen("b", "c", true, entries)).toBe("c");
+    expect(nextWhatsNewSeen("c", "c", false, entries)).toBe("b");
+    expect(nextWhatsNewSeen("a", "a", false, entries)).toBe("");
   });
 });

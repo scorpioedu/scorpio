@@ -9,7 +9,6 @@ import { useSidebarState } from "@/hooks/use-sidebar-state";
 import { PageTransition } from "@/components/page-transition";
 import { DepartmentBanner } from "@/components/department-banner";
 import { PilotWelcome } from "@/components/pilot-welcome";
-import { WhatsNew } from "@/components/teacher/whats-new";
 import { SelectedClassProvider } from "@/contexts/selected-class-context";
 import { TopBarSlotProvider } from "@/components/top-bar-slot";
 import { usePathname } from "next/navigation";
@@ -56,9 +55,9 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
                 {children}
               </main>
             ) : (
-              <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background/50">
+              <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background/50">
                 {/* The page scrolls here, under the sticky top bar. */}
-                <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className="relative min-h-0 flex-1 overflow-y-auto overflow-x-clip overscroll-contain">
                   {!onboarding && (
                     <AppTopBar
                       navSections={teacherNavSections}
@@ -67,9 +66,8 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
                     />
                   )}
                   {!onboarding && <DepartmentBanner />}
-                  <div className="w-full px-4 pb-24 sm:px-6 md:px-8 md:pt-6">
+                  <div className="w-full px-4 pb-24 pt-2 sm:px-6 md:px-8 md:pt-6">
                     <div className="max-w-7xl mx-auto">
-                      {!onboarding && <WhatsNew />}
                       <PageTransition>{children}</PageTransition>
                     </div>
                   </div>
