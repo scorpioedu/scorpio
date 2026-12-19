@@ -1,5 +1,4 @@
 import {
-  nextWhatsNewSeen,
   unseenWhatsNew,
   WHATS_NEW,
   WHATS_NEW_ID_PREFIX,
@@ -82,13 +81,23 @@ describe("whatsNewNotifications", () => {
     const list = whatsNewNotifications(undefined, new Date("2026-11-24T08:00:00Z"), entries);
     expect(list.map((n) => n.id)).toEqual([`${WHATS_NEW_ID_PREFIX}c`]);
   });
-});
 
-describe("nextWhatsNewSeen", () => {
-  test("advances or rewinds the watermark when toggling read state", () => {
-    expect(nextWhatsNewSeen(undefined, "b", true, entries)).toBe("b");
-    expect(nextWhatsNewSeen("b", "c", true, entries)).toBe("c");
-    expect(nextWhatsNewSeen("c", "c", false, entries)).toBe("b");
-    expect(nextWhatsNewSeen("a", "a", false, entries)).toBe("");
+  test("unreading the earliest or middle entry only unreads that single entry", () => {
+    const list = whatsNewNotifications("c", new Date("2026-01-01T00:00:00Z"), entries, {
+      a: false,
+    });
+    expect(list.map((n) => n.readAt === null)).toEqual([false, false, true]);
+
+    const mid = whatsNewNotifications("c", new Date("2026-01-01T00:00:00Z"), entries, {
+      b: false,
+    });
+    expect(mid.map((n) => n.readAt === null)).toEqual([false, true, false]);
+  });
+
+  test("marking only the newest entry read leaves older entries unread", () => {
+    const list = whatsNewNotifications(undefined, new Date("2026-01-01T00:00:00Z"), entries, {
+      c: true,
+    });
+    expect(list.map((n) => n.readAt === null)).toEqual([false, true, true]);
   });
 });

@@ -104,20 +104,26 @@ function toMillis(value: unknown): number | null {
 
 /**
  * Entries this teacher has not dismissed yet, newest first. `seenId` is the newest entry they
- * dismissed; an unknown id (say, an entry removed later) counts as nothing seen. Entries that
- * shipped before the account was created are skipped: a new teacher has nothing to catch up on.
+ * dismissed; an unknown id (say, an entry removed later) counts as nothing seen. `states` carries
+ * per-entry read (`true`) or unread (`false`) overrides that take precedence over `seenId`. Entries
+ * that shipped before the account was created are skipped: a new teacher has nothing to catch up on.
  */
 export function unseenWhatsNew(
   seenId: string | null | undefined,
   accountCreatedAt: unknown,
   entries: WhatsNewEntry[] = WHATS_NEW,
+  states?: Record<string, boolean>,
 ): WhatsNewEntry[] {
   const seenIndex = seenId ? entries.findIndex((e) => e.id === seenId) : -1;
-  const candidates = seenIndex >= 0 ? entries.slice(0, seenIndex) : entries;
   const created = toMillis(accountCreatedAt);
-  if (created === null) return candidates;
-  // An entry dated the same day as the account still shows: the account may predate the change.
-  return candidates.filter((e) => Date.parse(`${e.date}T23:59:59Z`) >= created);
+  return entries.filter((entry, index) => {
+    // An entry dated the same day as the account still shows: the account may predate the change.
+    if (created !== null && Date.parse(`${entry.date}T23:59:59Z`) < created) return false;
+    if (states && Object.prototype.hasOwnProperty.call(states, entry.id)) {
+      return states[entry.id] !== true;
+    }
+    return seenIndex < 0 || index < seenIndex;
+  });
 }
 
 export const WHATS_NEW_ID_PREFIX = "whats_new:";
@@ -127,13 +133,16 @@ export function whatsNewNotifications(
   seenId: string | null | undefined,
   accountCreatedAt: unknown,
   entries: WhatsNewEntry[] = WHATS_NEW,
+  states?: Record<string, boolean>,
 ): AppNotification[] {
   const created = toMillis(accountCreatedAt);
   const eligible =
     created === null
       ? entries
       : entries.filter((e) => Date.parse(`${e.date}T23:59:59Z`) >= created);
-  const unseenIds = new Set(unseenWhatsNew(seenId, accountCreatedAt, entries).map((e) => e.id));
+  const unseenIds = new Set(
+    unseenWhatsNew(seenId, accountCreatedAt, entries, states).map((e) => e.id),
+  );
 
   return eligible.map((entry) => {
     const timestamp = Date.parse(`${entry.date}T12:00:00Z`);
@@ -147,22 +156,4 @@ export function whatsNewNotifications(
       readAt: unseenIds.has(entry.id) ? null : Number.isFinite(timestamp) ? timestamp : 1,
     };
   });
-}
-
-/** Compute the next `preferences.whatsNewSeen` watermark when toggling one `whats_new:` row. */
-export function nextWhatsNewSeen(
-  currentSeenId: string | null | undefined,
-  entryId: string,
-  read: boolean,
-  entries: WhatsNewEntry[] = WHATS_NEW,
-): string | undefined {
-  const idx = entries.findIndex((e) => e.id === entryId);
-  if (idx < 0) return currentSeenId ?? undefined;
-  if (read) {
-    const currentIdx = currentSeenId ? entries.findIndex((e) => e.id === currentSeenId) : -1;
-    if (currentIdx === -1 || idx < currentIdx) return entryId;
-    return currentSeenId ?? undefined;
-  }
-  const older = entries[idx + 1];
-  return older ? older.id : "";
 }

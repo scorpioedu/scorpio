@@ -18,12 +18,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { db, updateUserProfile } from "@/lib/firebase";
 import type { AppNotification, NotificationKind } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
-import {
-  nextWhatsNewSeen,
-  WHATS_NEW,
-  WHATS_NEW_ID_PREFIX,
-  whatsNewNotifications,
-} from "@/lib/whats-new";
+import { WHATS_NEW, WHATS_NEW_ID_PREFIX, whatsNewNotifications } from "@/lib/whats-new";
 
 const REFRESH_THROTTLE_MS = 2 * 60 * 1000;
 const MAX_NOTIFICATIONS = 25;
@@ -51,18 +46,27 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
     uid: null,
     items: [],
   });
-  const [whatsNewSeenOverride, setWhatsNewSeenOverride] = useState<{
+  const [whatsNewOverride, setWhatsNewOverride] = useState<{
     uid: string;
-    seen: string | null | undefined;
+    seen?: string;
+    states?: Record<string, boolean>;
   } | null>(null);
   const [loading, setLoading] = useState(false);
   const lastFetchAt = useRef<{ uid: string | null; at: number }>({ uid: null, at: 0 });
   const inFlight = useRef(false);
 
   const effectiveWhatsNewSeen =
-    uid && whatsNewSeenOverride?.uid === uid
-      ? whatsNewSeenOverride.seen
+    uid && whatsNewOverride?.uid === uid && whatsNewOverride.seen !== undefined
+      ? whatsNewOverride.seen
       : profile?.preferences?.whatsNewSeen;
+
+  const effectiveWhatsNewStates = useMemo(
+    () =>
+      uid && whatsNewOverride?.uid === uid && whatsNewOverride.states !== undefined
+        ? whatsNewOverride.states
+        : profile?.preferences?.whatsNewStates,
+    [uid, whatsNewOverride, profile],
+  );
 
   const firestoreNotifications = useMemo(
     () => (uid && store.uid === uid ? store.items : []),
@@ -71,8 +75,15 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
 
   const whatsNewItems = useMemo(
     () =>
-      uid && isTeacher ? whatsNewNotifications(effectiveWhatsNewSeen, profile?.createdAt) : [],
-    [uid, isTeacher, effectiveWhatsNewSeen, profile?.createdAt],
+      uid && isTeacher
+        ? whatsNewNotifications(
+            effectiveWhatsNewSeen,
+            profile?.createdAt,
+            WHATS_NEW,
+            effectiveWhatsNewStates,
+          )
+        : [],
+    [uid, isTeacher, effectiveWhatsNewSeen, effectiveWhatsNewStates, profile?.createdAt],
   );
 
   const notifications = useMemo(() => {
@@ -147,16 +158,24 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
       if (!uid) return;
       if (id.startsWith(WHATS_NEW_ID_PREFIX)) {
         const entryId = id.slice(WHATS_NEW_ID_PREFIX.length);
-        const prevSeen = effectiveWhatsNewSeen;
-        const nextSeen = nextWhatsNewSeen(prevSeen, entryId, read);
-        setWhatsNewSeenOverride({ uid, seen: nextSeen ?? "" });
+        const prevStates = effectiveWhatsNewStates;
+        const nextStates = { ...prevStates, [entryId]: read };
+        setWhatsNewOverride((prev) => ({
+          uid,
+          seen: prev?.uid === uid ? prev.seen : undefined,
+          states: nextStates,
+        }));
         try {
           await updateUserProfile(uid, {
-            preferences: { ...profile?.preferences, whatsNewSeen: nextSeen ?? "" },
+            preferences: { ...profile?.preferences, whatsNewStates: nextStates },
           });
         } catch (error) {
           console.error("Error updating What's new state:", error);
-          setWhatsNewSeenOverride({ uid, seen: prevSeen ?? null });
+          setWhatsNewOverride((prev) => ({
+            uid,
+            seen: prev?.uid === uid ? prev.seen : undefined,
+            states: prevStates ?? {},
+          }));
           toast.error("Could not update notification. Please try again.");
         }
         return;
@@ -186,7 +205,7 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
         toast.error("Could not update notification. Please try again.");
       }
     },
-    [uid, effectiveWhatsNewSeen, profile, firestoreNotifications],
+    [uid, effectiveWhatsNewStates, profile, firestoreNotifications],
   );
 
   const markAllRead = useCallback(async () => {
@@ -200,6 +219,7 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
     const unreadSet = new Set(unreadFirestoreIds);
     const now = Date.now();
     const prevSeen = effectiveWhatsNewSeen;
+    const prevStates = effectiveWhatsNewStates;
 
     if (unreadFirestoreIds.length > 0) {
       setStore((prev) => ({
@@ -209,8 +229,20 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
         ),
       }));
     }
-    if (hasUnreadWhatsNew && WHATS_NEW[0]) {
-      setWhatsNewSeenOverride({ uid, seen: WHATS_NEW[0].id });
+    const nextSeen = WHATS_NEW[0]?.id ?? prevSeen;
+    // `updateUserProfile` uses `setDoc(..., { merge: true })`, so clear prior `false` keys explicitly.
+    const nextStates = Object.fromEntries(Object.keys(prevStates ?? {}).map((key) => [key, true]));
+
+    if (unreadFirestoreIds.length > 0) {
+      setStore((prev) => ({
+        uid,
+        items: (prev.uid === uid ? prev.items : []).map((item) =>
+          item.readAt ? item : { ...item, readAt: now },
+        ),
+      }));
+    }
+    if (hasUnreadWhatsNew && nextSeen) {
+      setWhatsNewOverride({ uid, seen: nextSeen, states: nextStates });
     }
 
     try {
@@ -222,10 +254,14 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
         }
         tasks.push(batch.commit());
       }
-      if (hasUnreadWhatsNew && WHATS_NEW[0]) {
+      if (hasUnreadWhatsNew && nextSeen) {
         tasks.push(
           updateUserProfile(uid, {
-            preferences: { ...profile?.preferences, whatsNewSeen: WHATS_NEW[0].id },
+            preferences: {
+              ...profile?.preferences,
+              whatsNewSeen: nextSeen,
+              whatsNewStates: nextStates,
+            },
           }),
         );
       }
@@ -241,11 +277,18 @@ export function useNotifications({ enabled = true }: { enabled?: boolean } = {})
         }));
       }
       if (hasUnreadWhatsNew) {
-        setWhatsNewSeenOverride({ uid, seen: prevSeen ?? null });
+        setWhatsNewOverride({ uid, seen: prevSeen, states: prevStates ?? {} });
       }
       toast.error("Could not mark notifications as read. Please try again.");
     }
-  }, [uid, firestoreNotifications, whatsNewItems, effectiveWhatsNewSeen, profile]);
+  }, [
+    uid,
+    firestoreNotifications,
+    whatsNewItems,
+    effectiveWhatsNewSeen,
+    effectiveWhatsNewStates,
+    profile,
+  ]);
 
   return {
     notifications,
