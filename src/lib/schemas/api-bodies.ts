@@ -396,15 +396,6 @@ export const supportTicketUpdateBody = z
     message: "Provide a status, a note or a reply",
   });
 
-/** POST /api/support/replies { ticketId } : the reporter has read the reply. */
-export const supportReplySeenBody = z.object({
-  ticketId: z
-    .string()
-    .min(1)
-    .max(100)
-    .regex(/^[A-Za-z0-9_-]+$/),
-});
-
 // ─── AI and chat routes ────────────────────────────────────────────────────
 // These feed text to the model, so every string has a ceiling. The 500 KB body cap still applies.
 // Missing/blank required fields keep each route's "Missing required fields" text.

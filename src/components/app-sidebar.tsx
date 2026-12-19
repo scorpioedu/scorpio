@@ -3,9 +3,12 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
+import { EASE_OUT } from "@/lib/ease";
+import { NotificationsInbox } from "@/components/notifications-inbox";
+import { useNotifications } from "@/hooks/use-notifications";
 import { useDelayedIconHover } from "@/hooks/use-delayed-icon-hover";
-import { LeafIcon } from "@animateicons/react/lucide/leaf-icon";
 import { MenuIcon } from "@animateicons/react/lucide/menu-icon";
 import { PanelLeftCloseIcon } from "@animateicons/react/lucide/panel-left-close-icon";
 import { PanelLeftOpenIcon } from "@animateicons/react/lucide/panel-left-open-icon";
@@ -14,7 +17,6 @@ import type { AnimatedIcon } from "@/components/nav-animated-icons";
 import { CompassLogo } from "@/components/ui/compass-logo";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/auth-context";
 import { UserAvatar } from "@/components/user-avatar";
 import {
@@ -39,14 +41,6 @@ import {
   useAnimatedSidebar,
   useRailTooltip,
 } from "@/components/motion/animated-sidebar";
-
-const SustainabilityContent = dynamic(() => import("@/components/sustainability-content"), {
-  loading: () => (
-    <p role="status" className="text-muted-foreground">
-      Loading sustainability…
-    </p>
-  ),
-});
 
 const SettingsDialog = dynamic(() =>
   import("@/components/settings-dialog").then((module) => module.SettingsDialog),
@@ -74,7 +68,7 @@ interface NavChild {
   match?: string[];
 }
 
-type NavItem = NavLink | { dialog: "sustainability"; label: string };
+type NavItem = NavLink;
 
 export interface NavSection {
   /** Omit for an unlabeled group. */
@@ -86,12 +80,11 @@ export interface NavSection {
 
 /**
  * The clear look (see components/chrome-look.ts): a thin, lightly blurred see-through panel, and a
- * current page marked by a faint tint with a hairline edge instead of a solid grey pill.
+ * current page marked by a soft ring-free tint instead of an outlined box.
  */
 const CLEAR_PANEL = cn(
   "h-dvh border-border/30 bg-background/40 backdrop-blur-md",
-  "[&_[data-slot=sidebar-active]]:bg-foreground/[0.06] [&_[data-slot=sidebar-active]]:ring-1",
-  "[&_[data-slot=sidebar-active]]:ring-inset [&_[data-slot=sidebar-active]]:ring-foreground/[0.08]",
+  "[&_[data-slot=sidebar-active]]:bg-foreground/[0.055]",
 );
 
 const ROOT_ROUTES = new Set(["/teacher", "/student", "/admin"]);
@@ -115,7 +108,7 @@ function isNavLinkActive(item: NavLink | NavChild, path: string | null): boolean
 export function activeNavLabel(sections: NavSection[], path: string | null): string | null {
   for (const section of sections) {
     for (const item of section.items) {
-      if ("dialog" in item || !isNavLinkActive(item, path)) continue;
+      if (!isNavLinkActive(item, path)) continue;
       const child = item.children?.find((c) => isNavLinkActive(c, path));
       return child?.label ?? item.label;
     }
@@ -215,44 +208,6 @@ function MobileCloseButton() {
   );
 }
 
-function SustainabilityDialogItem({ label }: { label: string }) {
-  const [open, setOpen] = useState(false);
-  const context = useAnimatedSidebar();
-
-  const handleOpen = () => {
-    if (context.isMobile) {
-      context.setOpenMobile(false);
-    }
-    setOpen(true);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <AnimatedSidebarMenuItem>
-        <DialogTrigger asChild>
-          <NavMenuButton icon={LeafIcon} onSelect={handleOpen} closeOnSelect={false}>
-            {label}
-          </NavMenuButton>
-        </DialogTrigger>
-      </AnimatedSidebarMenuItem>
-      <DialogContent
-        aria-describedby={undefined}
-        className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
-      >
-        <DialogTitle className="border-b px-5 py-4 pr-12 text-lg font-bold">{label}</DialogTitle>
-        <div
-          role="region"
-          aria-label="Sustainability information"
-          tabIndex={0}
-          className="min-h-0 space-y-12 overflow-y-auto overscroll-contain px-4 py-6 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-8"
-        >
-          <SustainabilityContent />
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 /**
  * The profile row in the sidebar footer, which opens Settings. Folded to the icon rail it is just
  * the avatar, named in a tooltip. The Settings code loads the first time it is opened.
@@ -280,7 +235,16 @@ function ProfileSettingsButton({
 }) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const tip = useRailTooltip(isCollapsed);
+  const { isMobile } = useAnimatedSidebar();
+  const collapsed = isCollapsed && !isMobile;
+  const reduce = useReducedMotion() ?? false;
+  const tip = useRailTooltip(collapsed);
+  const labelTransition = reduce
+    ? { duration: 0.12 }
+    : collapsed
+      ? { duration: 0.12, ease: EASE_OUT }
+      : { duration: 0.2, delay: 0.08, ease: EASE_OUT };
+
   return (
     <>
       <Tooltip {...tip}>
@@ -293,7 +257,7 @@ function ProfileSettingsButton({
               setLoaded(true);
               setOpen(true);
             }}
-            className="group/profile flex w-full cursor-pointer items-center gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-data-[state=collapsed]/sidebar:justify-center"
+            className="group/profile flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-xl px-[7px] py-1.5 text-left transition-colors hover:bg-foreground/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <UserAvatar
               avatar={avatar}
@@ -304,18 +268,35 @@ function ProfileSettingsButton({
               photoURL={photoURL}
               className="rounded-xl border border-primary/20 font-bold"
             />
-            <span className="min-w-0 flex-1 group-data-[state=collapsed]/sidebar:hidden">
+            <motion.span
+              initial={false}
+              animate={{
+                opacity: collapsed ? 0 : 1,
+                x: collapsed ? -4 : 0,
+              }}
+              transition={labelTransition}
+              aria-hidden={collapsed}
+              className={cn("min-w-0 flex-1", collapsed && "pointer-events-none")}
+            >
               <span className="block truncate text-sm font-semibold leading-tight text-foreground">
                 {name}
               </span>
               {email && (
                 <span className="block truncate text-xs text-muted-foreground">{email}</span>
               )}
-            </span>
-            <ChevronRight
+            </motion.span>
+            <motion.span
+              initial={false}
+              animate={{
+                opacity: collapsed ? 0 : 1,
+                x: collapsed ? -4 : 0,
+              }}
+              transition={labelTransition}
               aria-hidden="true"
-              className="size-4 shrink-0 text-muted-foreground transition-transform group-hover/profile:translate-x-0.5 group-data-[state=collapsed]/sidebar:hidden"
-            />
+              className={cn("shrink-0", collapsed && "pointer-events-none")}
+            >
+              <ChevronRight className="size-4 text-muted-foreground transition-transform group-hover/profile:translate-x-0.5" />
+            </motion.span>
           </button>
         </TooltipTrigger>
         <TooltipContent side="right" sideOffset={10}>
@@ -407,6 +388,10 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname();
   const currentPath = sample ? sample.activeHref : pathname;
+  const reduce = useReducedMotion() ?? false;
+  const { notifications, loading, refresh, setRead, markAllRead } = useNotifications({
+    enabled: !sample,
+  });
   // Groups the user folded open or shut. Until they do, a group is open while one of its pages
   // is showing, so it unfolds by itself when you land on it.
   const [toggledGroups, setToggledGroups] = useState<Record<string, boolean>>({});
@@ -426,9 +411,19 @@ export function AppSidebar({
       <div className="md:hidden flex h-14 w-full items-center justify-between px-4 border-b border-border/40 bg-background/80 backdrop-blur-md sticky top-0 z-30 shrink-0">
         <div className="flex items-center gap-2.5">
           <CompassLogo className="size-6 text-foreground" />
-          <span className="font-inter font-black text-lg tracking-tight">Scorpio</span>
         </div>
-        <MobileMenuTrigger />
+        <div className="flex items-center gap-1">
+          <NotificationsInbox
+            notifications={notifications}
+            loading={loading}
+            onOpen={refresh}
+            onToggleRead={setRead}
+            onMarkAllRead={markAllRead}
+            align="end"
+            disableNavigation={!!sample}
+          />
+          <MobileMenuTrigger />
+        </div>
       </div>
 
       {/* Main Animated Sidebar */}
@@ -444,23 +439,80 @@ export function AppSidebar({
               : "h-dvh border-border/40 bg-card/60 backdrop-blur-xl"
         }
       >
-        {/* Minimal, clean top header without slop */}
-        <AnimatedSidebarHeader className="p-4 pb-3">
-          <div className="flex items-center gap-2 overflow-hidden px-0.5">
+        {/* Minimal, clean top header without slop; height locked to AppTopBar (60px) */}
+        <AnimatedSidebarHeader className="relative flex h-15 shrink-0 flex-row items-center justify-between gap-2 px-[22px] py-0">
+          <div className="flex min-w-0 items-center gap-2">
             <div className="flex size-8 shrink-0 items-center justify-center text-foreground">
               <CompassLogo className="size-6 text-foreground" />
             </div>
-            <span className="shrink-0 text-lg font-black tracking-tight font-inter text-foreground group-data-[state=collapsed]/sidebar:hidden">
-              Scorpio
-            </span>
             {tag && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary dark:text-accent-foreground group-data-[state=collapsed]/sidebar:hidden">
+              <motion.span
+                initial={false}
+                animate={{
+                  opacity: isCollapsed ? 0 : 1,
+                  x: isCollapsed ? -4 : 0,
+                }}
+                transition={
+                  reduce
+                    ? { duration: 0.12 }
+                    : isCollapsed
+                      ? { duration: 0.12, ease: EASE_OUT }
+                      : { duration: 0.2, delay: 0.08, ease: EASE_OUT }
+                }
+                aria-hidden={isCollapsed}
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary dark:text-accent-foreground",
+                  isCollapsed && "pointer-events-none",
+                )}
+              >
                 {RoleIcon && <RoleIcon className="size-3 shrink-0" aria-hidden="true" />}
                 {tag}
-              </span>
+              </motion.span>
             )}
-            <MobileCloseButton />
           </div>
+          <div className="pointer-events-none absolute inset-y-0 right-4 hidden items-center md:flex">
+            <AnimatePresence initial={false}>
+              {!isCollapsed && (
+                <motion.div
+                  key="sidebar-bell"
+                  variants={{
+                    hidden: reduce ? { opacity: 0 } : { opacity: 0, scale: 0.85, x: 4 },
+                    visible: reduce
+                      ? { opacity: 1, transition: { duration: 0.12 } }
+                      : {
+                          opacity: 1,
+                          scale: 1,
+                          x: 0,
+                          transition: { duration: 0.18, delay: 0.08, ease: EASE_OUT },
+                        },
+                    exit: reduce
+                      ? { opacity: 0, transition: { duration: 0.1 } }
+                      : {
+                          opacity: 0,
+                          scale: 0.85,
+                          x: 4,
+                          transition: { duration: 0.1, ease: EASE_OUT },
+                        },
+                  }}
+                  initial="hidden"
+                  animate="visible"
+                  exit="exit"
+                  className="pointer-events-auto"
+                >
+                  <NotificationsInbox
+                    notifications={notifications}
+                    loading={loading}
+                    onOpen={refresh}
+                    onToggleRead={setRead}
+                    onMarkAllRead={markAllRead}
+                    align="start"
+                    disableNavigation={!!sample}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+          <MobileCloseButton />
         </AnimatedSidebarHeader>
 
         <AnimatedSidebarContent className="px-2.5 py-2">
@@ -475,10 +527,6 @@ export function AppSidebar({
               <AnimatedSidebarGroupContent>
                 <AnimatedSidebarMenu pillClassName={clear ? "bg-foreground/[0.04]" : undefined}>
                   {section.items.map((item) => {
-                    if ("dialog" in item) {
-                      return <SustainabilityDialogItem key={item.dialog} label={item.label} />;
-                    }
-
                     const isActive = isNavLinkActive(item, currentPath);
 
                     if (item.children?.length) {
@@ -506,7 +554,7 @@ export function AppSidebar({
                                     "text-sm",
                                     clear &&
                                       (isNavLinkActive(child, currentPath)
-                                        ? "bg-foreground/[0.06]"
+                                        ? "bg-foreground/[0.05] font-medium text-foreground"
                                         : "hover:bg-foreground/[0.04]"),
                                   )}
                                 >

@@ -3,8 +3,10 @@ import { NextRequest } from "next/server";
 const verifyIdToken = jest.fn();
 const updates: Array<Record<string, unknown>> = [];
 const sets: Array<Record<string, unknown>> = [];
+const notifWrites: Array<{ uid: string; id: string; data: Record<string, unknown> }> = [];
 let tickets: Array<{ id: string; data: Record<string, unknown> }> = [];
 let failSet = false;
+let failNotif = false;
 
 let whereUid: string | null = null;
 const ticketsCol = {
@@ -48,14 +50,23 @@ jest.mock("../src/lib/firebase-admin", () => ({
         ? ticketsCol
         : {
             add: async () => ({ id: "x" }),
-            doc: () => ({ get: async () => ({ data: () => ({ role: "teacher" }) }) }),
+            doc: (uid: string) => ({
+              get: async () => ({ data: () => ({ role: "teacher" }) }),
+              collection: (sub: string) => ({
+                doc: (id: string) => ({
+                  set: async (data: Record<string, unknown>) => {
+                    if (failNotif) throw new Error("notif unavailable");
+                    if (sub === "notifications") notifWrites.push({ uid, id, data });
+                  },
+                }),
+              }),
+            }),
           },
   },
 }));
 
 import { GET, PATCH } from "../src/app/api/admin/support/route";
 import { POST as report } from "../src/app/api/support/report/route";
-import { GET as myReplies, POST as replySeen } from "../src/app/api/support/replies/route";
 import { summariseTickets, serialiseTicket } from "../src/lib/support/tickets";
 import { buildFeedbackPayload, feedbackAreaForPath } from "../src/lib/support/feedback";
 
@@ -76,7 +87,9 @@ const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString(
 beforeEach(() => {
   updates.length = 0;
   sets.length = 0;
+  notifWrites.length = 0;
   failSet = false;
+  failNotif = false;
   verifyIdToken.mockReset();
   tickets = [
     {
@@ -195,17 +208,8 @@ describe("replies to the person who sent a ticket", () => {
     tickets[0].data.userId = "s1";
     tickets[1].data.userId = "s2";
   };
-  const asStudent = (uid: string) => verifyIdToken.mockResolvedValue({ uid });
-  const listMine = () =>
-    new NextRequest("https://scorpio.test/api/support/replies", { method: "GET", headers: H });
-  const seen = (ticketId: string) =>
-    new NextRequest("https://scorpio.test/api/support/replies", {
-      method: "POST",
-      headers: H,
-      body: JSON.stringify({ ticketId }),
-    });
 
-  test("an admin reply is stored, marks the ticket done and waits unread", async () => {
+  test("an admin reply is stored, marks the ticket done, and writes a bell notification", async () => {
     withSender();
     asAdmin();
     const res = await PATCH(patch({ id: "SC-A", reply: "  Thanks, we told your teacher.  " }));
@@ -220,6 +224,32 @@ describe("replies to the person who sent a ticket", () => {
     expect(updates[0].repliedAt).toBe(updates[0].updatedAt);
     const { ticket } = await res.json();
     expect(ticket).toMatchObject({ reply: "Thanks, we told your teacher.", canReply: true });
+    expect(notifWrites).toEqual([
+      {
+        uid: "s1",
+        id: "support_reply_SC-A",
+        data: {
+          kind: "support_reply",
+          title: "Reply from Scorpio",
+          detail: "Thanks, we told your teacher.",
+          body: "Thanks, we told your teacher.",
+          quote: "new",
+          createdAt: expect.any(Date),
+          readAt: null,
+        },
+      },
+    ]);
+  });
+
+  test("a notification write failure does not fail the admin reply", async () => {
+    withSender();
+    asAdmin();
+    failNotif = true;
+    const errSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const res = await PATCH(patch({ id: "SC-A", reply: "We fixed it." }));
+    expect(res.status).toBe(200);
+    expect(updates).toHaveLength(1);
+    errSpy.mockRestore();
   });
 
   test("a status sent with the reply wins over done", async () => {
@@ -235,54 +265,7 @@ describe("replies to the person who sent a ticket", () => {
     withSender();
     expect((await PATCH(patch({ id: "SC-A", reply: "   " }))).status).toBe(400);
     expect(updates).toHaveLength(0);
-  });
-
-  test("students only see unread replies to their own tickets", async () => {
-    withSender();
-    tickets[0].data.reply = "Answer for s1";
-    tickets[0].data.repliedAt = hoursAgo(1);
-    tickets[1].data.reply = "Answer for s2";
-    tickets.push({
-      id: "SC-E",
-      data: { ticketId: "SC-E", description: "read already", userId: "s1", reply: "x", replySeenAt: hoursAgo(1) },
-    });
-    asStudent("s1");
-    const body = await (await myReplies(listMine())).json();
-    expect(body.replies).toEqual([
-      { ticketId: "SC-A", report: "new", reply: "Answer for s1", repliedAt: tickets[0].data.repliedAt },
-    ]);
-    expect(body.waiting).toBe(0);
-    expect(whereUid).toBe("s1");
-  });
-
-  test("counts tickets still waiting for a reply, but not closed ones", async () => {
-    withSender();
-    tickets[3].data.userId = "s1"; // SC-D: done, no reply
-    asStudent("s1");
-    expect((await (await myReplies(listMine())).json()).waiting).toBe(1); // SC-A
-    tickets[0].data.reply = "Answered";
-    expect((await (await myReplies(listMine())).json()).waiting).toBe(0);
-  });
-
-  test("the list needs a signed-in caller", async () => {
-    expect(
-      (await myReplies(new NextRequest("https://scorpio.test/api/support/replies"))).status,
-    ).toBe(401);
-  });
-
-  test("dismissing marks only your own ticket read", async () => {
-    withSender();
-    tickets[0].data.reply = "Answer";
-    asStudent("s1");
-    expect((await replySeen(seen("SC-A"))).status).toBe(200);
-    expect(updates[0]).toMatchObject({ id: "SC-A" });
-    expect(typeof updates[0].replySeenAt).toBe("string");
-
-    updates.length = 0;
-    expect((await replySeen(seen("SC-B"))).status).toBe(404); // s2's ticket
-    expect((await replySeen(seen("SC-NOPE"))).status).toBe(404);
-    expect((await replySeen(seen("../x"))).status).toBe(400);
-    expect(updates).toHaveLength(0);
+    expect(notifWrites).toHaveLength(0);
   });
 });
 

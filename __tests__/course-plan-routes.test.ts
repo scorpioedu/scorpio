@@ -305,9 +305,38 @@ describe("POST /api/courses/{id}/due-dates", () => {
       {
         op: "batch.update",
         path: "assignments/a1",
-        data: { dueDate: new Date("2027-01-06T23:59:00.000Z") },
+        data: { dueDate: new Date("2027-01-06T23:59:00.000Z"), reminderSentAt: null },
       },
       { op: "batch.update", path: "assignments/a2", data: { dueDate: null } },
+    ]);
+  });
+
+  test("keeps reminderSentAt when the due date is unchanged, and resets it when moved", async () => {
+    const existing = new Date("2027-01-06T23:59:00.000Z");
+    mockDocs.set("assignments/a1", {
+      teacherId: "t1",
+      courseId: "c1",
+      dueDate: existing,
+      reminderSentAt: new Date("2027-01-05T23:59:00.000Z"),
+    });
+    mockDocs.set("assignments/a2", {
+      teacherId: "t1",
+      courseId: "c1",
+      dueDate: existing,
+      reminderSentAt: new Date("2027-01-05T23:59:00.000Z"),
+    });
+    const res = await post("c1", [
+      { assignmentId: "a1", dueDate: "2027-01-06T23:59:00.000Z" },
+      { assignmentId: "a2", dueDate: "2027-01-09T23:59:00.000Z" },
+    ]);
+    expect(res.status).toBe(200);
+    expect(mockWrites).toEqual([
+      { op: "batch.update", path: "assignments/a1", data: { dueDate: existing } },
+      {
+        op: "batch.update",
+        path: "assignments/a2",
+        data: { dueDate: new Date("2027-01-09T23:59:00.000Z"), reminderSentAt: null },
+      },
     ]);
   });
 

@@ -21,8 +21,6 @@ import { PlusCircle, Upload, PackageCheck, ShieldCheck } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
 import { CirclePlusIcon as AnimatedCirclePlus } from "@animateicons/react/lucide/circle-plus-icon";
-import { PackageCheckIcon as AnimatedPackageCheck } from "@animateicons/react/lucide/package-check-icon";
-import { UploadIcon as AnimatedUpload } from "@animateicons/react/lucide/upload-icon";
 import Link from "next/link";
 import { NAV_ICONS } from "@/components/nav-icons";
 import { useRouter } from "next/navigation";
@@ -619,19 +617,6 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
           rows: classManager.rows,
         }}
       />
-
-      <nav aria-label="Classroom tools" className="flex flex-wrap gap-2">
-        <Button variant="outline" asChild>
-          <Link href="/teacher/uploads">
-            <ClickIcon icon={AnimatedUpload} /> Upload PDF
-          </Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <Link href="/teacher/vault">
-            <ClickIcon icon={AnimatedPackageCheck} /> Formula vault
-          </Link>
-        </Button>
-      </nav>
 
       {classManager.dialogs}
     </div>

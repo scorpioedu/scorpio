@@ -146,63 +146,65 @@ export function SetupChecklist({
 
   return (
     <Card className="shadow-none" aria-labelledby="setup-heading">
-      <CardHeader>
-        <CardTitle id="setup-heading" className="break-words">
-          {allDone
-            ? "You’re set up"
-            : done.class && className
-              ? `Get ${className} ready`
-              : "Get your first class ready"}
-        </CardTitle>
-        <CardDescription>
-          {allDone
-            ? "Your class is running on Scorpio. The Gradebook has the scores, and Misconceptions shows what to reteach."
-            : `${completed} of 4 done.`}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <ol className="space-y-3">
-          {steps.map((step, i) => {
-            const isDone = done[step.key];
-            const isNext = step.key === next;
-            return (
-              <li key={step.key} className="flex gap-3">
-                <span
+      <CardHeader className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <CardTitle id="setup-heading" className="break-words">
+            {allDone
+              ? "You’re set up"
+              : done.class && className
+                ? `Get ${className} ready`
+                : "Get your first class ready"}
+          </CardTitle>
+          <span className="text-xs font-medium tabular-nums text-muted-foreground">
+            {completed} of 4 done
+          </span>
+        </div>
+        {allDone ? (
+          <CardDescription>
+            Your class is running on Scorpio. The Gradebook has the scores, and Misconceptions shows
+            what to reteach.
+          </CardDescription>
+        ) : (
+          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Setup steps">
+            {steps.map((step, i) => {
+              const isDone = done[step.key];
+              const isNext = step.key === next;
+              return (
+                <li
+                  key={step.key}
                   className={cn(
-                    "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+                    "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors",
                     isDone
-                      ? "border-green-600 bg-green-600 text-white"
+                      ? "border-border/60 bg-muted/30 text-muted-foreground"
                       : isNext
-                        ? "border-foreground text-foreground"
-                        : "border-border text-muted-foreground",
+                        ? "border-primary/40 bg-primary/5 font-medium text-foreground"
+                        : "border-border/50 text-muted-foreground/75",
                   )}
                 >
-                  {isDone ? <Check className="size-3.5" aria-hidden /> : i + 1}
-                </span>
-                <div className="min-w-0 space-y-2">
-                  <div>
-                    <p
-                      className={cn(
-                        "text-sm font-medium",
-                        !isDone && !isNext && "text-muted-foreground",
-                      )}
-                    >
-                      {step.title}
-                      <span className="sr-only">
-                        {isDone ? " (done)" : isNext ? " (next)" : ""}
-                      </span>
-                    </p>
-                    <p className="break-words text-sm text-muted-foreground">{step.detail}</p>
-                  </div>
-                  {isNext && step.actions && (
-                    <div className="flex flex-wrap gap-2">{step.actions}</div>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-        {allDone && (
+                  <span
+                    className={cn(
+                      "flex size-4.5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium tabular-nums",
+                      isDone
+                        ? "bg-green-600 text-white"
+                        : isNext
+                          ? "border border-foreground text-foreground"
+                          : "border border-border text-muted-foreground",
+                    )}
+                  >
+                    {isDone ? <Check className="size-3" aria-hidden /> : i + 1}
+                  </span>
+                  <span className="truncate">
+                    {step.title}
+                    <span className="sr-only">{isDone ? " (done)" : isNext ? " (next)" : ""}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </CardHeader>
+      <CardContent>
+        {allDone ? (
           <div className="flex flex-wrap gap-2">
             <Button asChild size="sm">
               <Link href="/teacher/grades">Open Gradebook</Link>
@@ -211,6 +213,21 @@ export function SetupChecklist({
               Hide this
             </Button>
           </div>
+        ) : (
+          steps
+            .filter((step) => step.key === next)
+            .map((step) => (
+              <div
+                key={step.key}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-sm font-medium text-foreground">Next: {step.title}</p>
+                  <p className="break-words text-sm text-muted-foreground">{step.detail}</p>
+                </div>
+                {step.actions && <div className="flex flex-wrap gap-2">{step.actions}</div>}
+              </div>
+            ))
         )}
       </CardContent>
     </Card>

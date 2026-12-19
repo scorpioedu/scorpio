@@ -9,6 +9,7 @@
   "scripts": {
     "setup": "npm ci && npm ci --prefix functions",
     "dev": "next dev --webpack",
+    "dev:local": "node tools/dev-local.cjs",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",

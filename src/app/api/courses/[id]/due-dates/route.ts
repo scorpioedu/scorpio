@@ -38,9 +38,22 @@ export const POST = withAuthorizedRequest(
           );
       }
       const batch = adminDb.batch();
-      updates.forEach((u, i) =>
-        batch.update(refs[i], { dueDate: u.dueDate == null ? null : new Date(u.dueDate) }),
-      );
+      updates.forEach((u, i) => {
+        const nextDue = u.dueDate == null ? null : new Date(u.dueDate);
+        const cur = docs[i].data()?.dueDate;
+        const currentMs =
+          cur instanceof Date
+            ? cur.getTime()
+            : typeof cur?.toMillis === "function"
+              ? cur.toMillis()
+              : null;
+        const patch: Record<string, unknown> = { dueDate: nextDue };
+        // A moved due date earns a fresh day-before reminder (functions/src/student-emails.ts).
+        if ((nextDue?.getTime() ?? null) !== currentMs) {
+          patch.reminderSentAt = null;
+        }
+        batch.update(refs[i], patch);
+      });
       await batch.commit();
       await Promise.all(
         updates.map((u) =>

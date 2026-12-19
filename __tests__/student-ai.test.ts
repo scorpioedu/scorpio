@@ -342,7 +342,7 @@ describe("POST /api/chat", () => {
 
 describe("the student sidebar", () => {
   const hrefs = (sections: typeof studentNavSections) =>
-    sections.flatMap((s) => s.items).map((i) => ("href" in i ? i.href : i.label));
+    sections.flatMap((s) => s.items).map((i) => i.href);
 
   test("with Raise off there is no Raise; Blend and everything else stay unchanged", () => {
     expect(hrefs(studentNavSectionsNoAi)).toEqual([

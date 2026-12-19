@@ -69,9 +69,7 @@ export const studentNavSectionsNoAi: NavSection[] = studentNavSections
     section.placement === "bottom"
       ? {
           ...section,
-          items: section.items.filter(
-            (item) => !("href" in item && item.href === "/student/tutor"),
-          ),
+          items: section.items.filter((item) => item.href !== "/student/tutor"),
         }
       : section,
   )

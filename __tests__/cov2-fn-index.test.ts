@@ -16,12 +16,14 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
     collection: (name: string) => ({
       doc: (id: string) => ({
         id,
-        collection: name,
         get: async () => {
           if (name === "users") state.teacherReads.push(id);
           const t = state.teacher;
           return { exists: t?.exists ?? false, data: () => t?.data };
         },
+        collection: (sub: string) => ({
+          doc: (subId: string) => ({ id: subId, collection: `${name}/${id}/${sub}` }),
+        }),
       }),
       where: () => {
         const q = {
@@ -31,6 +33,7 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
         return q;
       },
     }),
+    batch: () => ({ set: () => undefined, commit: async () => undefined }),
     runTransaction: async (fn: (tx: unknown) => Promise<unknown>) => {
       state.txCount++;
       return fn({
@@ -61,6 +64,10 @@ const sendEmail = jest.fn(
   },
 );
 jest.mock("../functions/src/lib/email", () => ({
+  SES_SECRETS: [],
+  sesCredentials: () => ({ accessKeyId: "k", secretAccessKey: "s" }),
+  FOUNDER_REPLY_TO: "rushil@scorpioedu.org",
+  SITE_URL: "https://scorpioedu.org",
   sendEmail: (args: never) => sendEmail(args),
   sendEmailBatch: async ({ messages }: { messages: never[] }) => {
     let sent = 0;
@@ -147,7 +154,9 @@ describe("onAssignmentCreated guards", () => {
   it("waits while the assignment is hidden from students (archived) or a shared course pool", async () => {
     await runCreated({ teacherId: "t1", title: "T", archivedAt: new Date() });
     await runCreated({ teacherId: "t1", title: "T", visibility: "global" });
-    expect(infoMessages()).toContain("Assignment a1 is hidden from students, skipping emails for now.");
+    expect(infoMessages()).toContain(
+      "Assignment a1 is hidden from students, skipping emails for now.",
+    );
     expect(state.txCount).toBe(0);
     expect(sendEmail).not.toHaveBeenCalled();
   });
@@ -222,7 +231,7 @@ describe("onAssignmentCreated email content", () => {
     });
   });
 
-  it('uses the student name field, then no name, when there is no displayName', async () => {
+  it("uses the student name field, then no name, when there is no displayName", async () => {
     state.students = [{ email: "n@x.test", name: "Nora" }, { email: "z@x.test" }];
     await runCreated({ teacherId: "t1", title: "Quiz 1" });
     const names = Object.fromEntries(

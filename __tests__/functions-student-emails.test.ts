@@ -10,6 +10,24 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
     id,
     path: `${collection}/${id}`,
     get: async () => ({ exists: Boolean(db[collection]?.[id]), data: () => db[collection]?.[id] }),
+    update: async (data: Doc) => {
+      db[collection] ??= {};
+      db[collection][id] = { ...db[collection][id], ...data };
+    },
+    set: async (data: Doc) => {
+      db[collection] ??= {};
+      db[collection][id] = data;
+    },
+    create: async (data: Doc) => {
+      db[collection] ??= {};
+      if (db[collection][id]) {
+        throw Object.assign(new Error("ALREADY_EXISTS"), { code: 6 });
+      }
+      db[collection][id] = data;
+    },
+    collection: (sub: string) => ({
+      doc: (subId: string) => ref(`${collection}/${id}/${sub}`, subId),
+    }),
   });
   type Filter = [string, string, unknown];
   const matches = (doc: Doc, [field, op, value]: Filter) => {
@@ -34,6 +52,23 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
       });
       return { doc: (id: string) => ref(name, id), ...query([]) };
     },
+    batch: () => {
+      const ops: Array<() => void> = [];
+      return {
+        set: (r: { path: string }, data: Doc) => {
+          ops.push(() => {
+            const idx = r.path.lastIndexOf("/");
+            const col = r.path.slice(0, idx);
+            const id = r.path.slice(idx + 1);
+            db[col] ??= {};
+            db[col][id] = data;
+          });
+        },
+        commit: async () => {
+          ops.forEach((op) => op());
+        },
+      };
+    },
     runTransaction: async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
         get: async (r: { path: string }) => {
@@ -46,16 +81,26 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
         },
       }),
   });
+  (firestore as unknown as { FieldValue: unknown }).FieldValue = {
+    serverTimestamp: () => "SERVER_TS",
+  };
   return { initializeApp: jest.fn(), firestore, storage: jest.fn() };
 });
 jest.mock(
   require.resolve("../functions/node_modules/firebase-functions/lib/logger/index.js"),
   () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
 );
-const sendEmail = jest.fn(async (args: { to: string; subject: string; tag?: string; react: { props: Doc } }) => {
-  void args;
-});
+const sendEmail = jest.fn(
+  async (args: { to: string; subject: string; tag?: string; react: { props: Doc } }) => {
+    void args;
+    return { MessageId: "mock-id" };
+  },
+);
 jest.mock("../functions/src/lib/email", () => ({
+  SES_SECRETS: [],
+  sesCredentials: () => ({ accessKeyId: "k", secretAccessKey: "s" }),
+  FOUNDER_REPLY_TO: "rushil@scorpioedu.org",
+  SITE_URL: "https://scorpioedu.org",
   sendEmail: (args: never) => sendEmail(args),
   sendEmailBatch: async ({ messages }: { messages: never[] }) => {
     let sent = 0;
@@ -84,7 +129,13 @@ beforeEach(() => {
   Object.assign(db, {
     users: {
       t1: { role: "teacher", displayName: "Ms. Rivera", email: "rivera@school.test" },
-      s1: { role: "student", teacherId: "t1", courseId: "c1", email: "s1@x.test", displayName: "Maya Lee" },
+      s1: {
+        role: "student",
+        teacherId: "t1",
+        courseId: "c1",
+        email: "s1@x.test",
+        displayName: "Maya Lee",
+      },
       s2: { role: "student", teacherId: "t1", courseId: "c1", email: "s2@x.test" },
       s3: { role: "student", teacherId: "t1", courseId: "c2", email: "s3@x.test" },
       s4: {
@@ -123,7 +174,11 @@ describe("runDueReminders", () => {
     const call = sendEmail.mock.calls[0][0];
     expect(call.subject).toBe("Due tomorrow: Forces");
     expect(call.tag).toBe("assignment_reminder");
-    expect(call.react.props).toMatchObject({ kind: "reminder", className: "AP Physics 1", problems: 2 });
+    expect(call.react.props).toMatchObject({
+      kind: "reminder",
+      className: "AP Physics 1",
+      problems: 2,
+    });
     expect(db.assignments.a1.reminderSentAt).toBeInstanceOf(Date);
 
     sendEmail.mockClear();
@@ -140,6 +195,17 @@ describe("runDueReminders", () => {
     db.users.t1.preferences = { disableAssignmentEmails: true };
     expect(await run()).toBe(0);
     expect(sendEmail).not.toHaveBeenCalled();
+    // Students still receive the in-app reminder notification.
+    const due = (db.assignments.a1.dueDate as Date).getTime();
+    expect(db["users/s2/notifications"]?.[`assignment_due_a1_${due}`]).toMatchObject({
+      kind: "assignment_due",
+      title: "Due tomorrow: Forces",
+      readAt: null,
+    });
+    expect(db["users/s4/notifications"]?.[`assignment_due_a1_${due}`]).toMatchObject({
+      kind: "assignment_due",
+      readAt: null,
+    });
   });
 
   test("nothing for work due later than a day out", async () => {
@@ -157,7 +223,11 @@ describe("onAssignmentAssigned", () => {
 
   test("a hidden copy that is assigned is announced to its class", async () => {
     const created = db.assignments.a1.createdAt;
-    const after = { ...db.assignments.a1, archivedAt: null, dueDate: new Date(Date.now() + 5 * 24 * HOUR) };
+    const after = {
+      ...db.assignments.a1,
+      archivedAt: null,
+      dueDate: new Date(Date.now() + 5 * 24 * HOUR),
+    };
     db.assignments.a1 = after;
     await run({ ...after, archivedAt: created }, after);
     expect(to()).toEqual(["s1@x.test", "s2@x.test"]);
@@ -165,7 +235,11 @@ describe("onAssignmentAssigned", () => {
   });
 
   test("restoring an assignment archived after it was created sends nothing", async () => {
-    const after = { ...db.assignments.a1, archivedAt: null, dueDate: new Date(Date.now() + 5 * 24 * HOUR) };
+    const after = {
+      ...db.assignments.a1,
+      archivedAt: null,
+      dueDate: new Date(Date.now() + 5 * 24 * HOUR),
+    };
     await run({ ...after, archivedAt: new Date() }, after);
     expect(sendEmail).not.toHaveBeenCalled();
   });
@@ -214,5 +288,12 @@ describe("onSubmissionReviewed", () => {
     db.users.s2.preferences = { disableStudentEmails: true };
     await run({ ...reviewed, graded: false }, reviewed);
     expect(sendEmail).not.toHaveBeenCalled();
+    expect(db["users/s2/notifications"]?.submission_graded_sub2).toMatchObject({
+      kind: "submission_graded",
+      title: "Results ready: Forces",
+      detail: "9/10 (90%) · Feedback available",
+      href: "/student/assignment-view?id=a1&from=grades",
+      readAt: null,
+    });
   });
 });

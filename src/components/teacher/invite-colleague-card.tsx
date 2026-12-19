@@ -7,14 +7,7 @@ import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface ReferralInfo {
   link: string;
@@ -76,6 +69,40 @@ export function InviteColleagueCard({ dismissible = true }: { dismissible?: bool
     });
   };
 
+  if (dismissible) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="text-sm font-medium text-foreground">Invite a colleague</p>
+          <p className="text-xs text-muted-foreground">
+            Give $2 and earn $5 of AI credit when they get their first class results.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <CopyButton
+            text={info.link}
+            label="Copy invite link"
+            copiedLabel="Link copied"
+            error="Could not copy. Select the link and copy it by hand."
+            iconClassName="size-3.5"
+            variant="outline"
+            size="sm"
+          />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 text-muted-foreground"
+            onClick={close}
+            aria-label="Close the invite card"
+            title="Close"
+          >
+            <ClickIcon icon={AnimatedX} />
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <Card className="shadow-none">
       <CardHeader>
@@ -84,20 +111,6 @@ export function InviteColleagueCard({ dismissible = true }: { dismissible?: bool
           When a colleague you invite gets their first class results, you get $5 of AI credit and
           they get $2.
         </CardDescription>
-        {dismissible && (
-          <CardAction>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="-mr-2 -mt-1 size-8 text-muted-foreground"
-              onClick={close}
-              aria-label="Close the invite card"
-              title="Close"
-            >
-              <ClickIcon icon={AnimatedX} />
-            </Button>
-          </CardAction>
-        )}
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">

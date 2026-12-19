@@ -5,7 +5,7 @@ import { NAV_ANIMATED_ICONS } from "./nav-animated-icons";
 import { CLEAR_CHROME } from "./chrome-look";
 import { AppSidebar, type AppSidebarProps, type NavSection } from "./app-sidebar";
 
-// Five pages for the teaching loop, then Raise; department and sustainability sit at the bottom.
+// Five pages for the teaching loop; Raise and Department sit at the bottom (Sustainability lives in Settings).
 // `match` lists the routes each page groups, so the item stays active on them
 // (the in-page tabs for those groups live in components/teacher/section-tabs.tsx).
 export const teacherNavSections: NavSection[] = [
@@ -34,15 +34,11 @@ export const teacherNavSections: NavSection[] = [
     ],
   },
   {
-    // Teachers' Raise: full answers, practice sets and diagrams for lesson prep.
-    label: "Assistant",
-    items: [{ href: "/teacher/raise", label: "Raise", icon: NAV_ANIMATED_ICONS.raise }],
-  },
-  {
+    // Teachers' Raise (lesson prep) and Department sit at the bottom, apart from the daily teaching loop.
     placement: "bottom",
     items: [
+      { href: "/teacher/raise", label: "Raise", icon: NAV_ANIMATED_ICONS.raise },
       { href: "/teacher/network", label: "Department", icon: NAV_ANIMATED_ICONS.department },
-      { dialog: "sustainability", label: "Sustainability" },
     ],
   },
 ];

@@ -3,6 +3,7 @@ import { withAuthorizedRequest, type AuthorizedContext } from "@/lib/auth-verify
 import { adminDb } from "@/lib/firebase-admin";
 import { errorResponse } from "@/lib/api-errors";
 import { parseJsonBody } from "@/lib/api-schema";
+import { truncatePreview, writeUserNotification } from "@/lib/notifications-server";
 import { supportTicketUpdateBody, SUPPORT_TICKET_STATUSES } from "@/lib/schemas/api-bodies";
 import {
   SUPPORT_TICKETS,
@@ -76,6 +77,23 @@ async function handleUpdate(req: NextRequest, { caller, requestId }: AuthorizedC
       if (status === undefined) update.status = "done";
     }
     await ref.update(update);
+    if (reply !== undefined && typeof current.userId === "string" && current.userId) {
+      const quote =
+        typeof current.description === "string" && current.description.trim()
+          ? current.description.trim()
+          : undefined;
+      try {
+        await writeUserNotification(current.userId, `support_reply_${id}`, {
+          kind: "support_reply",
+          title: "Reply from Scorpio",
+          detail: truncatePreview(reply, 120),
+          body: reply,
+          quote,
+        });
+      } catch (notifyError) {
+        console.error("Failed to write support reply notification:", notifyError);
+      }
+    }
     return NextResponse.json({ ticket: serialiseTicket(id, { ...current, ...update }) });
   } catch (error) {
     return errorResponse(error, "admin/support", requestId);

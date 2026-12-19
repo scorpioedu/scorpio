@@ -7,11 +7,12 @@ import * as React from "react";
 import * as admin from "firebase-admin";
 import * as logger from "firebase-functions/logger";
 import { onSchedule } from "firebase-functions/v2/scheduler";
-import { defineSecret } from "firebase-functions/params";
-import { sendEmail } from "./lib/email";
-import { mapWithConcurrency } from "./assignment-email";
+import { FOUNDER_REPLY_TO, SES_SECRETS, SITE_URL, sendEmail, sesCredentials } from "./lib/email";
+import { claim } from "./lib/dispatch";
+import { writeNotification } from "./lib/notifications";
+import { firstName, mapWithConcurrency, millisOrIso } from "./lib/utils";
 import { TeacherDigestEmail } from "./templates/TeacherDigestEmail";
-import { TEACHER_GRADES, firstName } from "./teacher-email-rules";
+import { TEACHER_GRADES } from "./teacher-email-rules";
 import {
   DIGEST_WINDOW_MS,
   buildDigest,
@@ -21,24 +22,27 @@ import {
   type DigestAssignment,
 } from "./teacher-digest-rules";
 
-const awsAccessKeyId = defineSecret("AWS_ACCESS_KEY_ID");
-const awsSecretAccessKey = defineSecret("AWS_SECRET_ACCESS_KEY");
-const REPLY_TO = "rushil@scorpioedu.org";
-const TEACHER_INSIGHTS = "https://scorpioedu.org/teacher/insights";
+const TEACHER_INSIGHTS = `${SITE_URL}/teacher/insights`;
 const TEACHERS_AT_ONCE = 3;
 
 type Send = (to: string, subject: string, greeting: string, digest: Digest) => Promise<unknown>;
 
-const millis = (v: unknown): number | null => {
-  if (v && typeof (v as { toMillis?: unknown }).toMillis === "function")
-    return (v as { toMillis: () => number }).toMillis();
-  if (v instanceof Date) return v.getTime();
-  if (typeof v === "string") {
-    const t = Date.parse(v);
-    return Number.isNaN(t) ? null : t;
+function digestSummaryDetail(digest: Digest): string {
+  const parts: string[] = [];
+  if (digest.turnedInThisWeek > 0) {
+    parts.push(
+      `${digest.turnedInThisWeek} ${digest.turnedInThisWeek === 1 ? "submission" : "submissions"}`,
+    );
   }
-  return null;
-};
+  if (digest.toReview > 0) {
+    parts.push(`${digest.toReview} waiting for review`);
+  }
+  const behind = digest.rows.filter((r) => r.behind).length;
+  if (behind > 0) {
+    parts.push(`${behind} with missing work`);
+  }
+  return parts.join(" · ") || "Check your Gradebook for this week's activity";
+}
 
 /** Builds and sends every digest due at `now`. Returns how many were sent. */
 export async function runTeacherDigests(
@@ -49,9 +53,9 @@ export async function runTeacherDigests(
   const since = new Date(now.getTime() - DIGEST_WINDOW_MS);
   const key = digestKey(now);
 
-  // One read each for the week's work and mistakes, grouped by teacher in memory. These are
-  // single-field range queries, so they need no composite index.
-  const [weekSubs, weekEvents, cameDue] = await Promise.all([
+  // One read each for the week's work, mistakes, due assignments, and pending-review backlog,
+  // grouped by teacher in memory. Single-field queries need no composite index.
+  const [weekSubs, weekEvents, cameDue, pendingReview] = await Promise.all([
     db
       .collection("submissions")
       .where("submittedAt", ">=", since)
@@ -68,6 +72,7 @@ export async function runTeacherDigests(
       .where("dueDate", "<=", now)
       .select("teacherId")
       .get(),
+    db.collection("submissions").where("status", "==", "pending_review").select("teacherId").get(),
   ]);
 
   const subsByTeacher = new Map<string, string[]>();
@@ -87,7 +92,7 @@ export async function runTeacherDigests(
     eventsByTeacher.set(e.teacherId, list);
   }
   const candidates = new Set<string>(subsByTeacher.keys());
-  for (const d of cameDue.docs) {
+  for (const d of [...cameDue.docs, ...pendingReview.docs]) {
     const t = d.data().teacherId;
     if (typeof t === "string" && t && !t.includes("/")) candidates.add(t);
   }
@@ -97,9 +102,7 @@ export async function runTeacherDigests(
     try {
       const teacherRef = db.collection("users").doc(teacherId);
       const teacher = (await teacherRef.get()).data();
-      if (teacher?.role !== "teacher" || typeof teacher.email !== "string" || !teacher.email)
-        return;
-      if (teacher.preferences?.disableWeeklyDigest === true) return;
+      if (teacher?.role !== "teacher") return;
       if (teacher.digestSentFor === key) return;
 
       const [assignmentSnap, courseSnap, studentSnap, reviewSnap] = await Promise.all([
@@ -138,7 +141,7 @@ export async function runTeacherDigests(
         const courseId = typeof a.courseId === "string" && a.courseId ? a.courseId : null;
         if (!courseId || a.archivedAt || a.visibility === "global" || archivedCourses.has(courseId))
           continue;
-        const dueMs = millis(a.dueDate);
+        const dueMs = millisOrIso(a.dueDate);
         // Only count hand-ins for assignments the digest can show.
         const inWindow = dueMs !== null && dueMs >= sinceMs && dueMs <= horizon;
         if (!active.has(d.id) && !inWindow) continue;
@@ -166,18 +169,42 @@ export async function runTeacherDigests(
       });
       if (!digest) return;
 
-      // Scheduled runs can be retried: claim the week before sending.
-      const claimed = await db.runTransaction(async (tx) => {
-        const fresh = await tx.get(teacherRef);
-        if (fresh.get("digestSentFor") === key) return false;
-        tx.update(teacherRef, { digestSentFor: key });
-        return true;
+      // Scheduled runs can be retried: claim the week before dispatching.
+      const claimed = await claim(db, teacherRef, "digestSentFor", {
+        value: key,
+        requireExists: true,
       });
       if (!claimed) return;
 
+      const wantsEmail =
+        teacher.preferences?.disableWeeklyDigest !== true &&
+        typeof teacher.email === "string" &&
+        teacher.email.trim() !== "";
       const name = firstName(teacher.displayName);
-      await send(teacher.email, digestSubject(digest), name ? `Hi ${name},` : "Hi,", digest);
-      sent += 1;
+
+      const [inAppRes, emailRes] = await Promise.allSettled([
+        writeNotification(db, teacherId, `weekly_digest_${key}`, {
+          kind: "weekly_digest",
+          title: "Weekly summary ready",
+          detail: digestSummaryDetail(digest),
+          href: "/teacher/grades",
+        }),
+        wantsEmail
+          ? send(teacher.email, digestSubject(digest), name ? `Hi ${name},` : "Hi,", digest)
+          : Promise.resolve(undefined),
+      ]);
+
+      for (const r of [inAppRes, emailRes]) {
+        if (r.status === "rejected") {
+          logger.error("Teacher digest dispatch failed", {
+            teacherId,
+            error: r.reason instanceof Error ? r.reason.name : "unknown",
+          });
+        }
+      }
+      if (wantsEmail && emailRes.status === "fulfilled") {
+        sent += 1;
+      }
     } catch (error) {
       // One teacher's failure must not stop the rest.
       logger.error("Teacher digest failed", {
@@ -193,7 +220,7 @@ export const sendTeacherDigests = onSchedule(
   {
     schedule: "every monday 07:00",
     timeZone: "America/Los_Angeles",
-    secrets: [awsAccessKeyId, awsSecretAccessKey],
+    secrets: SES_SECRETS,
     timeoutSeconds: 540,
     memory: "512MiB",
   },
@@ -203,13 +230,11 @@ export const sendTeacherDigests = onSchedule(
       new Date(),
       (to, subject, greeting, digest) =>
         sendEmail({
-          credentials: {
-            accessKeyId: awsAccessKeyId.value(),
-            secretAccessKey: awsSecretAccessKey.value(),
-          },
+          credentials: sesCredentials(),
           to,
           subject,
-          replyTo: REPLY_TO,
+          replyTo: FOUNDER_REPLY_TO,
+          tag: "teacher_digest",
           react: React.createElement(TeacherDigestEmail, {
             greeting,
             digest,

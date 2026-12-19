@@ -10,6 +10,8 @@ export interface UserPreferences {
   disableStudentEmails?: boolean;
   /** Teachers: turn off the Monday summary email (sendTeacherDigests). On unless set. */
   disableWeeklyDigest?: boolean;
+  /** Teachers: turn off the monthly low AI balance email (onLowBalance). On unless set. */
+  disableCreditEmails?: boolean;
   /** Teacher Home setup card: "started" once it has been shown unfinished, "done" once hidden. */
   setupChecklist?: "started" | "done";
   /** The teacher chose "Skip for now" on the first-run page; kept here so it holds on every device. */

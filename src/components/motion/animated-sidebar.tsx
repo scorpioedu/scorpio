@@ -48,14 +48,11 @@ const PANEL_TRANSITION = {
   ease: EASE_DRAWER,
 } as const;
 
-// The desktop rail settles at a hard zero-width boundary. Keep the spring
-// critically damped so it cannot overshoot, pause against that boundary, and
-// then snap back during the final frame.
+// Smooth drawer curve matching MobileSidebar (`PANEL_TRANSITION`), with zero spring tail
+// oscillation at the 76px rail boundary.
 const SIDEBAR_MORPH_TRANSITION = {
-  type: "spring",
-  stiffness: 380,
-  damping: 35,
-  mass: 0.75,
+  duration: 0.28,
+  ease: EASE_DRAWER,
 } as const;
 
 const LABEL_ENTER_TRANSITION = {
@@ -278,7 +275,7 @@ export function AnimatedSidebarProvider({
         data-slot="sidebar-wrapper"
         data-state={desktopOpen ? "expanded" : "collapsed"}
         style={{
-          "--sidebar-width": "14rem",
+          "--sidebar-width": "13.5rem",
           "--sidebar-width-icon": "4.75rem",
           "--sidebar-width-mobile": "18rem",
           ...style,
@@ -721,24 +718,32 @@ export const AnimatedSidebarGroup = forwardRef<HTMLDivElement, HTMLAttributes<HT
   },
 );
 
-export const AnimatedSidebarGroupLabel = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
+export const AnimatedSidebarGroupLabel = forwardRef<HTMLDivElement, HTMLMotionProps<"div">>(
   function AnimatedSidebarGroupLabel({ children, className, ...props }, forwardedRef) {
+    const context = useAnimatedSidebar();
     const { collapsed } = useAnimatedSidebarPanel();
 
     return (
-      <div
+      <motion.div
         {...props}
         ref={forwardedRef}
+        initial={false}
+        animate={{
+          height: collapsed ? 0 : 24,
+          marginBottom: collapsed ? 0 : 4,
+          opacity: collapsed ? 0 : 1,
+        }}
+        transition={context.reduce ? { duration: 0 } : SIDEBAR_MORPH_TRANSITION}
         aria-hidden={collapsed}
         data-slot="sidebar-group-label"
         className={cn(
-          "overflow-hidden px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground/70 transition-all duration-200",
-          collapsed ? "h-0 opacity-0 mb-0 pointer-events-none" : "h-6 opacity-100 mb-1",
+          "overflow-hidden px-2 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground/70",
+          collapsed && "pointer-events-none",
           className,
         )}
       >
         {children}
-      </div>
+      </motion.div>
     );
   },
 );

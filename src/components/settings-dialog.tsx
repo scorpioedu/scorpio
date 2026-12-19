@@ -134,6 +134,12 @@ export function SettingsDialog({
   };
 
   const studentRole = role === "student";
+  const impactHref =
+    role === "teacher"
+      ? "/teacher/sustainability"
+      : studentRole && studentAi === true
+        ? "/student/sustainability"
+        : null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -263,10 +269,27 @@ export function SettingsDialog({
                     />
                   </SettingsRow>
                 )}
-                {studentRole && studentAi === true && (
+                {role === "teacher" && (
+                  <SettingsRow
+                    htmlFor="credit-emails-toggle"
+                    label="Low AI balance email"
+                    description="A monthly heads-up when your network's AI balance is running low."
+                  >
+                    <Switch
+                      id="credit-emails-toggle"
+                      checked={!(profile?.preferences?.disableCreditEmails ?? false)}
+                      onCheckedChange={(on) => savePreferences({ disableCreditEmails: !on })}
+                    />
+                  </SettingsRow>
+                )}
+                {impactHref && (
                   <SettingsRow
                     label="Green Impact"
-                    description="See the estimated energy and water footprint of your Raise chats."
+                    description={
+                      role === "teacher"
+                        ? "See the estimated energy, water, and paper impact of AI hints and digital assignments."
+                        : "See the estimated energy and water footprint of your Raise chats."
+                    }
                   >
                     <Button
                       variant="outline"
@@ -274,7 +297,7 @@ export function SettingsDialog({
                       className="cursor-pointer gap-1.5"
                       onClick={() => {
                         setOpen(false);
-                        router.push("/student/sustainability");
+                        router.push(impactHref);
                       }}
                     >
                       <Leaf className="size-3.5 text-emerald-500" />

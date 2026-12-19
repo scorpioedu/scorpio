@@ -49,7 +49,7 @@ export function AppTopBar({
       >
         <PanelLeftIcon ref={ref} size={18} />
       </button>
-      <div aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
+      <div aria-hidden="true" className="h-4 w-px shrink-0 bg-border/40" />
       {fallbackTitle && (
         <p className="truncate text-sm font-semibold text-foreground">{fallbackTitle}</p>
       )}

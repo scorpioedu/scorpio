@@ -6,7 +6,6 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { MessageSquarePlusIcon as AnimatedMessageSquarePlus } from "@animateicons/react/lucide/message-square-plus-icon";
 import { useAuth } from "@/contexts/auth-context";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
-import { noteReportSent } from "@/lib/support/reply-check";
 import {
   buildFeedbackPayload,
   feedbackAreaForPath,
@@ -87,7 +86,6 @@ export function FeedbackWidget() {
         throw new Error(data.error || "We could not send your feedback. Please try again.");
       }
       setTicketId(data.ticketId);
-      noteReportSent();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "We could not send your feedback. Please try again.",

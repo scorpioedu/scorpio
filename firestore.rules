@@ -40,6 +40,12 @@ service cloud.firestore {
         (teacher() && resource.data.get('teacherId', null) == request.auth.uid &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teacherId','courseId','organizationId']) &&
           request.resource.data.teacherId == null && request.resource.data.courseId == null && request.resource.data.organizationId == null));
+      match /notifications/{notifId} {
+        allow read: if signedIn() && id == request.auth.uid;
+        allow update: if signedIn() && id == request.auth.uid &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']) &&
+          (request.resource.data.readAt == null || request.resource.data.readAt is timestamp || request.resource.data.readAt is int);
+      }
     }
     match /students/{id} {
       allow read: if signedIn() && (id == request.auth.uid || teaches(resource.data.get('teacherId', null)));

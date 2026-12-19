@@ -1,8 +1,9 @@
 /** Pure rules for the teacher onboarding emails (teacher-emails.ts). No Firebase imports. */
 
-type Doc = Record<string, unknown> | undefined;
+import { firstName, text } from "./lib/utils";
+export { firstName };
 
-const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
+type Doc = Record<string, unknown> | undefined;
 
 /** An access request that has just been approved and has a code and an address to send it to. */
 export function approvedRequest(
@@ -56,11 +57,6 @@ export function newResult(
   const teacherId = text(after?.teacherId);
   if (!teacherId || teacherId.includes("/")) return null;
   return { teacherId, needsReview: status === "pending_review" };
-}
-
-/** "Dana Rivera" -> "Dana"; empty when there is no usable name. */
-export function firstName(name: unknown): string {
-  return text(name)?.split(/\s+/)[0] ?? "";
 }
 
 const SITE = "https://scorpioedu.org";

@@ -84,7 +84,7 @@ async function account(email, password, displayName, profile) {
     },
     { merge: true },
   );
-  await account("student@demo.test", "demo-student-pass", "Demo Student", {
+  const student = await account("student@demo.test", "demo-student-pass", "Demo Student", {
     role: "student",
     organizationId: "demo-org",
     teacherId: teacher,
@@ -232,10 +232,118 @@ async function account(email, password, displayName, profile) {
     },
     { merge: true },
   );
+
+  const now = Date.now();
+  const teacherNotifications = [
+    {
+      id: "demo-notif-1",
+      kind: "submission_ready",
+      title: "12 waiting for review",
+      detail: "Kinematics & Free Fall Practice · AP Physics 1",
+      href: "/teacher/assignment-view?id=demo-kinematics-raise&tab=results",
+      createdAt: new Date(now - 14 * 60 * 1000),
+      readAt: null,
+    },
+    {
+      id: "demo-notif-2",
+      kind: "support_reply",
+      title: "Reply from Scorpio",
+      detail: "We fixed the equation formatting in your Physics 1 export.",
+      quote: "My LaTeX fractions were clipped in the worksheet PDF export.",
+      body: "Hi Demo — we updated the worksheet PDF layout so tall fractions wrap cleanly without clipping. Try exporting again and let us know if anything still looks off.",
+      createdAt: new Date(now - 45 * 60 * 1000),
+      readAt: null,
+    },
+    {
+      id: "demo-notif-3",
+      kind: "weekly_digest",
+      title: "Weekly class summary",
+      detail: "AP Physics 1 · 12 turned in, 1 common mistake",
+      href: "/teacher/grades",
+      createdAt: new Date(now - 3 * 60 * 60 * 1000),
+      readAt: null,
+    },
+    {
+      id: "demo-notif-4",
+      kind: "billing",
+      title: "You earned $5 of AI credit",
+      detail: "Jordan Rivera got their first class results",
+      href: "/teacher/network/billing",
+      createdAt: new Date(now - 22 * 60 * 60 * 1000),
+      readAt: new Date(now - 20 * 60 * 60 * 1000),
+    },
+    {
+      id: "demo-notif-5",
+      kind: "class_joined",
+      title: "Demo Student joined AP Physics 1",
+      detail: "View your class roster",
+      href: "/teacher/students",
+      createdAt: new Date(now - 2 * 24 * 60 * 60 * 1000),
+      readAt: new Date(now - 2 * 24 * 60 * 60 * 1000 + 30 * 60 * 1000),
+    },
+    {
+      id: "demo-notif-6",
+      kind: "department",
+      title: "Shared with Demo High School",
+      detail: "Other Teacher shared Newton's Laws Practice",
+      href: "/teacher/waypoints",
+      createdAt: new Date(now - 4 * 24 * 60 * 60 * 1000),
+      readAt: new Date(now - 4 * 24 * 60 * 60 * 1000 + 60 * 60 * 1000),
+    },
+  ];
+  for (const item of teacherNotifications) {
+    const { id, ...data } = item;
+    batch.set(db.collection("users").doc(teacher).collection("notifications").doc(id), data);
+  }
+
+  const studentNotifications = [
+    {
+      id: "demo-notif-1",
+      kind: "submission_graded",
+      title: "Results ready: Kinematics Quiz",
+      detail: "18/20 (90%) · Feedback available",
+      href: "/student/assignment-view?id=demo-kinematics-raise&from=grades",
+      createdAt: new Date(now - 20 * 60 * 1000),
+      readAt: null,
+    },
+    {
+      id: "demo-notif-2",
+      kind: "assignment_due",
+      title: "Due tomorrow: Kinematics & Free Fall Practice",
+      detail: "AP Physics 1 · 11:59 PM PST",
+      href: "/student/assignment-view?id=demo-kinematics-raise",
+      createdAt: new Date(now - 2 * 60 * 60 * 1000),
+      readAt: null,
+    },
+    {
+      id: "demo-notif-3",
+      kind: "support_reply",
+      title: "Reply from Scorpio",
+      detail: "Open Study in the sidebar and click Formula vault.",
+      quote: "Where do I find the kinematics formulas?",
+      body: "Hi Demo — open Study in the sidebar and select Formula vault to see all constant-acceleration equations enabled for AP Physics 1.",
+      createdAt: new Date(now - 5 * 60 * 60 * 1000),
+      readAt: null,
+    },
+    {
+      id: "demo-notif-4",
+      kind: "assignment_created",
+      title: "New assignment: Kinematics & Free Fall Practice",
+      detail: "AP Physics 1 · Due Dec 22",
+      href: "/student/assignment-view?id=demo-kinematics-raise",
+      createdAt: new Date(now - 28 * 60 * 60 * 1000),
+      readAt: new Date(now - 24 * 60 * 60 * 1000),
+    },
+  ];
+  for (const item of studentNotifications) {
+    const { id, ...data } = item;
+    batch.set(db.collection("users").doc(student).collection("notifications").doc(id), data);
+  }
+
   await batch.commit();
 
   console.log(
-    "Seeded demo-org, demo-course, four accounts, AI usage, an access request and one legacy waypoint.",
+    "Seeded demo-org, demo-course, four accounts, notifications, AI usage, an access request and one legacy waypoint.",
   );
   await Promise.all(admin.apps.map((a) => a.delete()));
 })().catch((e) => {

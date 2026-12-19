@@ -1,14 +1,27 @@
-import { SESv2Client, SendEmailCommand, type SendEmailCommandInput } from '@aws-sdk/client-sesv2';
-import { render } from '@react-email/components';
-import * as React from 'react';
-import * as logger from 'firebase-functions/logger';
-import { maskEmail } from '../pii';
+import { SESv2Client, SendEmailCommand, type SendEmailCommandInput } from "@aws-sdk/client-sesv2";
+import { render } from "@react-email/components";
+import * as React from "react";
+import * as logger from "firebase-functions/logger";
+import { defineSecret } from "firebase-functions/params";
+import { maskEmail } from "../pii";
 
-const FROM = 'Scorpio <hello@scorpioedu.org>';
-const DEFAULT_REGION = 'us-east-2';
+const FROM = "Scorpio <hello@scorpioedu.org>";
+const DEFAULT_REGION = "us-east-2";
 /** Space sends to stay comfortably within SES rate limits; retry on throttling. */
 const MIN_GAP_MS = 100;
 const RATE_LIMIT_RETRIES = 3;
+const SEND_TIMEOUT_MS = 10_000;
+
+export const FOUNDER_REPLY_TO = "rushil@scorpioedu.org";
+export const SITE_URL = "https://scorpioedu.org";
+
+const awsAccessKeyId = defineSecret("AWS_ACCESS_KEY_ID");
+const awsSecretAccessKey = defineSecret("AWS_SECRET_ACCESS_KEY");
+export const SES_SECRETS = [awsAccessKeyId, awsSecretAccessKey];
+export const sesCredentials = (): SesCredentials => ({
+  accessKeyId: awsAccessKeyId.value(),
+  secretAccessKey: awsSecretAccessKey.value(),
+});
 
 export interface SesCredentials {
   accessKeyId: string;
@@ -26,21 +39,18 @@ export interface EmailMessage {
   tag?: string;
 }
 
-export class EmailSendError extends Error {
-  constructor(public readonly code: string, public readonly statusCode: number | null) {
-    super(`SES rejected the email (${code})`);
-    this.name = 'EmailSendError';
-  }
-}
-
 let cachedKey: string | null = null;
 let cachedClient: SESv2Client | null = null;
 
 function resolveCredentials(credentials?: SesCredentials): SesCredentials | null {
-  const accessKeyId = (credentials?.accessKeyId || process.env.AWS_ACCESS_KEY_ID || '').trim();
-  const secretAccessKey = (credentials?.secretAccessKey || process.env.AWS_SECRET_ACCESS_KEY || '').trim();
+  const accessKeyId = (credentials?.accessKeyId || process.env.AWS_ACCESS_KEY_ID || "").trim();
+  const secretAccessKey = (
+    credentials?.secretAccessKey ||
+    process.env.AWS_SECRET_ACCESS_KEY ||
+    ""
+  ).trim();
   if (!accessKeyId || !secretAccessKey) {
-    logger.warn('No AWS SES credentials found. Skipping email send.');
+    logger.warn("No AWS SES credentials found. Skipping email send.");
     return null;
   }
   const region = (credentials?.region || process.env.AWS_SES_REGION || DEFAULT_REGION).trim();
@@ -79,13 +89,13 @@ async function buildInput(message: EmailMessage): Promise<SendEmailCommandInput>
       ToAddresses: Array.isArray(message.to) ? message.to : [message.to],
     },
     ...(message.replyTo ? { ReplyToAddresses: [message.replyTo] } : {}),
-    ...(message.tag ? { EmailTags: [{ Name: 'type', Value: message.tag }] } : {}),
+    ...(message.tag ? { EmailTags: [{ Name: "type", Value: message.tag }] } : {}),
     Content: {
       Simple: {
-        Subject: { Data: message.subject, Charset: 'UTF-8' },
+        Subject: { Data: message.subject, Charset: "UTF-8" },
         Body: {
-          Html: { Data: html, Charset: 'UTF-8' },
-          ...(text ? { Text: { Data: text, Charset: 'UTF-8' } } : {}),
+          Html: { Data: html, Charset: "UTF-8" },
+          ...(text ? { Text: { Data: text, Charset: "UTF-8" } } : {}),
         },
       },
     },
@@ -93,19 +103,18 @@ async function buildInput(message: EmailMessage): Promise<SendEmailCommandInput>
 }
 
 function errorCode(error: unknown): string {
-  if (error instanceof EmailSendError) return error.code;
   if (error instanceof Error) return error.name;
-  return 'unknown';
+  return "unknown";
 }
 
 function isThrottled(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
+  if (!error || typeof error !== "object") return false;
   const e = error as { name?: string; $metadata?: { httpStatusCode?: number } };
   return (
     e.$metadata?.httpStatusCode === 429 ||
-    e.name === 'TooManyRequestsException' ||
-    e.name === 'Throttling' ||
-    e.name === 'ThrottlingException'
+    e.name === "TooManyRequestsException" ||
+    e.name === "Throttling" ||
+    e.name === "ThrottlingException"
   );
 }
 
@@ -135,7 +144,11 @@ export async function sendEmail({
   if (!sesClient) return;
   const input = await buildInput(message);
   try {
-    const data = await paced(() => sesClient.send(new SendEmailCommand(input)));
+    const data = await paced(() =>
+      sesClient.send(new SendEmailCommand(input), {
+        abortSignal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+      }),
+    );
     logger.info(`Email sent successfully to ${maskEmail(message.to)}`, { id: data?.MessageId });
     return data;
   } catch (error) {
@@ -164,7 +177,11 @@ export async function sendEmailBatch({
   for (const message of messages) {
     try {
       const input = await buildInput(message);
-      await paced(() => sesClient.send(new SendEmailCommand(input)));
+      await paced(() =>
+        sesClient.send(new SendEmailCommand(input), {
+          abortSignal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+        }),
+      );
       sent += 1;
     } catch (error) {
       logger.error(`Failed to send email to ${maskEmail(message.to)}`, {
@@ -172,6 +189,6 @@ export async function sendEmailBatch({
       });
     }
   }
-  logger.info('Batch email sent', { requested: messages.length, sent });
+  logger.info("Batch email sent", { requested: messages.length, sent });
   return sent;
 }

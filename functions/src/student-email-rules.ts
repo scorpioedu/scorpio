@@ -1,23 +1,14 @@
 /** Pure rules for the student emails (student-emails.ts): who gets what, and when. No Firebase imports. */
 
+import { firstName, millis, text } from "./lib/utils";
+export { firstName, millis };
+
 type Doc = Record<string, unknown> | undefined;
 
 const SITE = "https://scorpioedu.org";
 /** Due dates carry no time zone of their own; the pilots are in the US, as in the teacher digest. */
 export const EMAIL_TIME_ZONE = "America/Los_Angeles";
 const HOUR = 60 * 60 * 1000;
-
-const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
-
-/** Firestore Timestamp, Date or epoch ms -> ms; null when there is no usable time. */
-export function millis(value: unknown): number | null {
-  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.getTime();
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  if (value && typeof (value as { toMillis?: unknown }).toMillis === "function") {
-    return (value as { toMillis: () => number }).toMillis();
-  }
-  return null;
-}
 
 /** Student emails are on unless the teacher turned them off in Settings. */
 export function teacherSendsStudentEmails(teacher: Doc): boolean {
@@ -50,7 +41,11 @@ const CREATED_HIDDEN_WINDOW_MS = 60 * 1000;
 function createdHidden(assignment: Doc): boolean {
   const archived = millis(assignment?.archivedAt);
   const created = millis(assignment?.createdAt);
-  return archived !== null && created !== null && Math.abs(archived - created) <= CREATED_HIDDEN_WINDOW_MS;
+  return (
+    archived !== null &&
+    created !== null &&
+    Math.abs(archived - created) <= CREATED_HIDDEN_WINDOW_MS
+  );
 }
 
 /**
@@ -60,7 +55,10 @@ function createdHidden(assignment: Doc): boolean {
  */
 export function justAssigned(before: Doc, after: Doc, now: number): boolean {
   return (
-    createdHidden(before) && isVisibleToStudents(after) && !after?.emailsSentAt && !isPastDue(after, now)
+    createdHidden(before) &&
+    isVisibleToStudents(after) &&
+    !after?.emailsSentAt &&
+    !isPastDue(after, now)
   );
 }
 
@@ -97,8 +95,12 @@ const QUIET_AFTER_ANNOUNCE_MS = 12 * HOUR;
 export function needsReminder(assignment: Doc, now: number): boolean {
   if (!isVisibleToStudents(assignment) || assignment?.reminderSentAt) return false;
   const due = millis(assignment?.dueDate);
-  if (due === null || due - now > REMINDER_LEAD_MS || due - now < REMINDER_LAST_CALL_MS) return false;
-  const announced = Math.max(millis(assignment?.createdAt) ?? 0, millis(assignment?.emailsSentAt) ?? 0);
+  if (due === null || due - now > REMINDER_LEAD_MS || due - now < REMINDER_LAST_CALL_MS)
+    return false;
+  const announced = Math.max(
+    millis(assignment?.createdAt) ?? 0,
+    millis(assignment?.emailsSentAt) ?? 0,
+  );
   return now - announced >= QUIET_AFTER_ANNOUNCE_MS;
 }
 
@@ -115,12 +117,19 @@ export function handedIn(submission: Doc): boolean {
 export function reviewedResult(
   before: Doc,
   after: Doc,
-): { studentId: string; assignmentId: string; earned: number | null; total: number | null; percent: number | null } | null {
+): {
+  studentId: string;
+  assignmentId: string;
+  earned: number | null;
+  total: number | null;
+  percent: number | null;
+} | null {
   if (!after || after.graded !== true || before?.graded === true) return null;
   if (after.teacherGraded === undefined) return null;
   const studentId = text(after.studentId);
   const assignmentId = text(after.assignmentId);
-  if (!studentId || !assignmentId || studentId.includes("/") || assignmentId.includes("/")) return null;
+  if (!studentId || !assignmentId || studentId.includes("/") || assignmentId.includes("/"))
+    return null;
   const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   return {
     studentId,
@@ -129,11 +138,6 @@ export function reviewedResult(
     total: num(after.totalPoints),
     percent: num(after.score),
   };
-}
-
-/** "Dana Rivera" -> "Dana"; empty when there is no usable name. */
-export function firstName(name: unknown): string {
-  return text(name)?.split(/\s+/)[0] ?? "";
 }
 
 export function assignmentLink(id: string): string {

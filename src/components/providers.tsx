@@ -12,7 +12,6 @@ import { Suspense, useEffect } from "react";
 import { playArrivalConfetti } from "@/lib/confetti";
 import { MotionConfig } from "framer-motion";
 import { FeedbackWidget } from "@/components/feedback-widget";
-import { SupportReplies } from "@/components/support-replies";
 
 export function Providers({ children }: Readonly<{ children: React.ReactNode }>) {
   const pathname = usePathname();
@@ -30,7 +29,6 @@ export function Providers({ children }: Readonly<{ children: React.ReactNode }>)
             <AuthProvider needsAuth={needsAuth}>
               {children}
               {needsAuth && <FeedbackWidget />}
-              {needsAuth && <SupportReplies />}
             </AuthProvider>
             <Toaster />
           </SpaceEffectsProvider>

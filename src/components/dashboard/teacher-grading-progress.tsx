@@ -40,47 +40,30 @@ export function TeacherGradingProgress({
         )}
       </CardHeader>
 
-      <CardContent className="p-5">
-        <div className="grid gap-5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] sm:items-center">
-          <div className="space-y-3">
-            <div className="flex items-baseline justify-between text-xs">
-              <span className="font-medium text-muted-foreground">Grading Turnaround</span>
-              <span className="font-semibold tabular-nums text-foreground">
-                {dataReady && totalSubmissions > 0 ? `${gradedPercentage}% graded` : "—"}
-              </span>
-            </div>
-            <Progress value={dataReady ? gradedPercentage : 0} className="h-2.5 bg-muted" />
-            <p className="text-xs text-muted-foreground">
-              {!dataReady ? (
-                "Loading review status…"
-              ) : pendingSubmissions > 0 ? (
-                <>
-                  <span className="font-medium text-foreground">{pendingSubmissions}</span>{" "}
-                  {pendingSubmissions === 1 ? "submission" : "submissions"} waiting for grading.
-                </>
-              ) : totalSubmissions > 0 ? (
-                "All student submissions are graded."
-              ) : (
-                "Nothing turned in yet. Student work shows up here as it comes in."
-              )}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 text-center">
-            <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-              <p className="text-lg font-semibold tabular-nums text-foreground">
-                {dataReady ? completedSubmissions : "—"}
-              </p>
-              <p className="text-[11px] text-muted-foreground">Graded</p>
-            </div>
-            <div className="rounded-lg border border-border/60 bg-muted/20 p-2.5">
-              <p className="text-lg font-semibold tabular-nums text-foreground">
-                {dataReady ? pendingSubmissions : "—"}
-              </p>
-              <p className="text-[11px] text-muted-foreground">To Grade</p>
-            </div>
-          </div>
+      <CardContent className="space-y-3 p-5">
+        <div className="flex items-baseline justify-between text-xs">
+          <span className="font-medium text-muted-foreground">Grading Turnaround</span>
+          <span className="font-semibold tabular-nums text-foreground">
+            {dataReady && totalSubmissions > 0
+              ? `${gradedPercentage}% graded (${completedSubmissions}/${totalSubmissions})`
+              : "—"}
+          </span>
         </div>
+        <Progress value={dataReady ? gradedPercentage : 0} className="h-2.5 bg-muted" />
+        <p className="text-xs text-muted-foreground">
+          {!dataReady ? (
+            "Loading review status…"
+          ) : pendingSubmissions > 0 ? (
+            <>
+              <span className="font-medium text-foreground">{pendingSubmissions}</span>{" "}
+              {pendingSubmissions === 1 ? "submission" : "submissions"} waiting for grading.
+            </>
+          ) : totalSubmissions > 0 ? (
+            "All student submissions are graded."
+          ) : (
+            "Nothing turned in yet. Student work shows up here as it comes in."
+          )}
+        </p>
       </CardContent>
     </Card>
   );

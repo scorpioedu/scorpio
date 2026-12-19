@@ -9,9 +9,10 @@ import * as React from "react";
 import * as admin from "firebase-admin";
 import * as logger from "firebase-functions/logger";
 import { grantCredit } from "./credits";
-import { sendEmail, type SesCredentials } from "./lib/email";
+import { FOUNDER_REPLY_TO, SITE_URL, sendEmail, type SesCredentials } from "./lib/email";
+import { writeNotification } from "./lib/notifications";
+import { firstName } from "./lib/utils";
 import { TeacherNoticeEmail } from "./templates/TeacherNoticeEmail";
-import { firstName } from "./teacher-email-rules";
 import {
   PERMANENT_SKIPS,
   referralCentsThisYear,
@@ -19,8 +20,8 @@ import {
   referralExternalIds,
 } from "./referral-rules";
 
-const BILLING = "https://scorpioedu.org/teacher/network/billing";
-const REPLY_TO = "rushil@scorpioedu.org";
+const BILLING_PATH = "/teacher/network/billing";
+const BILLING = `${SITE_URL}${BILLING_PATH}`;
 
 const str = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
 
@@ -115,7 +116,7 @@ export async function payReferralIfEligible(
       now,
     );
   }
-  await grantCredit(
+  const welcomeGrant = await grantCredit(
     db,
     {
       organizationId: referredOrgId!,
@@ -131,22 +132,71 @@ export async function payReferralIfEligible(
   await referredRef.update({ referralPaidAt: now });
   logger.info("Referral paid", { referredUid, referrerUid, referrerCents: decision.referrerCents });
 
-  if (!referrerGrant.applied || typeof referrer?.email !== "string" || !referrer.email) return;
-  const name = firstName(referrer.displayName);
-  await sendEmail({
-    credentials: opts.credentials,
-    replyTo: REPLY_TO,
-    to: referrer.email,
-    subject: "You earned $5 of AI credit",
-    react: React.createElement(TeacherNoticeEmail, {
-      preview: "A colleague you invited is up and running.",
-      headline: "You earned $5 of AI credit",
-      greeting: name ? `Hi ${name},` : "Hi,",
-      paragraphs: [
-        `${colleagueName} just got their first class results on Scorpio, so we added $5 of AI to your balance. Thanks for spreading the word.`,
-      ],
-      action: { label: "See your balance", link: BILLING },
-      footer: "You get this when a colleague you invited gets their first class results.",
-    }),
-  });
+  const formatDollars = (cents: number) =>
+    cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
+  const notifId = `referral_earned_${referredUid}`;
+
+  const tasks: Promise<unknown>[] = [];
+  if (referrerGrant.applied && decision.referrerCents > 0) {
+    tasks.push(
+      writeNotification(db, referrerUid, notifId, {
+        kind: "billing",
+        title: `You earned ${formatDollars(decision.referrerCents)} of AI credit`,
+        detail: `${colleagueName} got their first class results`,
+        href: BILLING_PATH,
+      }),
+    );
+  }
+  if (welcomeGrant.applied && decision.welcomeCents > 0) {
+    tasks.push(
+      writeNotification(db, referredUid, notifId, {
+        kind: "billing",
+        title: `You received ${formatDollars(decision.welcomeCents)} of AI credit`,
+        detail: "Welcome credit for joining Scorpio through a colleague",
+        href: BILLING_PATH,
+      }),
+    );
+  }
+  if (referrerGrant.applied && typeof referrer?.email === "string" && referrer.email) {
+    const name = firstName(referrer.displayName);
+    const amount = formatDollars(decision.referrerCents);
+    tasks.push(
+      sendEmail({
+        credentials: opts.credentials,
+        replyTo: FOUNDER_REPLY_TO,
+        tag: "referral_earned",
+        to: referrer.email,
+        subject: `You earned ${amount} of AI credit`,
+        react: React.createElement(TeacherNoticeEmail, {
+          preview: "A colleague you invited is up and running.",
+          headline: `You earned ${amount} of AI credit`,
+          greeting: name ? `Hi ${name},` : "Hi,",
+          paragraphs: [
+            `${colleagueName} just got their first class results on Scorpio, so we added ${amount} of AI to your balance. Thanks for spreading the word.`,
+          ],
+          action: { label: "See your balance", link: BILLING },
+          footer: "You get this when a colleague you invited gets their first class results.",
+        }),
+      }),
+    );
+  }
+
+  try {
+    const results = await Promise.allSettled(tasks);
+    for (const r of results) {
+      if (r.status === "rejected") {
+        logger.error("Referral notification/email failed", {
+          referredUid,
+          referrerUid,
+          error: r.reason instanceof Error ? r.reason.name : "unknown",
+        });
+      }
+    }
+  } catch (error) {
+    logger.error("Referral notification/email failed", {
+      referredUid,
+      referrerUid,
+      error: error instanceof Error ? error.name : "unknown",
+    });
+  }
 }

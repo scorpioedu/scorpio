@@ -35,6 +35,9 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
             state.deletedKeys.push(id);
           }
         },
+        collection: (sub: string) => ({
+          doc: (subId: string) => ({ collection: `${name}/${id}/${sub}`, id: subId }),
+        }),
       }),
       where: (field: string, _op: string, value: unknown) => {
         const filters: Array<[string, unknown]> = [[field, value]];
@@ -57,9 +60,12 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
       const refs: Array<{ id: string }> = [];
       return {
         delete: (ref: { id: string }) => refs.push(ref),
+        set: () => undefined,
         commit: async () => {
-          state.order.push("docs");
-          refs.forEach((r) => state.deletedSubmissions.push(r.id));
+          if (refs.length > 0) {
+            state.order.push("docs");
+            refs.forEach((r) => state.deletedSubmissions.push(r.id));
+          }
         },
       };
     },
@@ -92,6 +98,10 @@ const sendEmail = jest.fn(async (args: { to: string | string[] }) => {
   void args;
 });
 jest.mock("../functions/src/lib/email", () => ({
+  SES_SECRETS: [],
+  sesCredentials: () => ({ accessKeyId: "k", secretAccessKey: "s" }),
+  FOUNDER_REPLY_TO: "rushil@scorpioedu.org",
+  SITE_URL: "https://scorpioedu.org",
   sendEmail: (args: never) => sendEmail(args),
   sendEmailBatch: async ({ messages }: { messages: never[] }) => {
     let sent = 0;
@@ -167,7 +177,10 @@ describe("onAssignmentCreated email recipients", () => {
   });
 
   test("teachers who turned student emails off send nothing", async () => {
-    state.users[0] = { id: "t1", data: { role: "teacher", preferences: { disableAssignmentEmails: true } } };
+    state.users[0] = {
+      id: "t1",
+      data: { role: "teacher", preferences: { disableAssignmentEmails: true } },
+    };
     state.assignments.a1 = {};
     await runCreated("a1", { teacherId: "t1", title: "HW" });
     expect(sendEmail).not.toHaveBeenCalled();

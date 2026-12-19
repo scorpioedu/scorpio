@@ -1,22 +1,32 @@
 "use client";
 
+import { useState } from "react";
 import { X } from "lucide-react";
 
 import { AVATARS, findAvatar } from "@/components/avatar-art";
 import { AvatarOptions } from "@/components/avatar-picker";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { UserAvatar } from "@/components/user-avatar";
 import { useAuth } from "@/contexts/auth-context";
 import { INITIALS_AVATAR } from "@/lib/avatars";
 import { updateUserProfile } from "@/lib/firebase";
 import { toast } from "@/lib/toast";
 
 /**
- * Student Home: a one-time card that offers the profile pictures right there. It goes away for
- * good once the student picks anything (a picture or their initials) or closes it.
+ * Student Home: a compact one-time prompt that lets the student pick a profile picture in a dialog
+ * without pushing their upcoming assignment down the page.
  */
 export function AvatarNudge() {
   const { user, profile } = useAuth();
+  const [pickerOpen, setPickerOpen] = useState(false);
+
   if (!user || !profile || AVATARS.length === 0) return null;
   const chosen = profile.avatar === INITIALS_AVATAR || !!findAvatar(profile.avatar);
   if (chosen || profile.preferences?.avatarNudgeDismissed) return null;
@@ -27,33 +37,64 @@ export function AvatarNudge() {
     }).catch((error) => console.error("Error dismissing the profile picture card:", error));
 
   return (
-    <Card className="shadow-none">
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
-        <div className="min-w-0">
-          <CardTitle className="text-lg">Pick your profile picture</CardTitle>
-          <CardDescription className="mt-1">
-            Your teacher will see it next to your name. You can change it any time in Settings.
-          </CardDescription>
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <UserAvatar
+            avatar={profile.avatar}
+            uid={user.uid}
+            name={profile.displayName || user.displayName}
+            email={user.email}
+            className="rounded-xl border border-primary/20 font-bold"
+          />
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm font-medium text-foreground">Pick your profile picture</p>
+            <p className="truncate text-xs text-muted-foreground">
+              Your teacher will see it next to your name.
+            </p>
+          </div>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Not now"
-          onClick={dismiss}
-          className="-mr-2 -mt-2 shrink-0"
-        >
-          <X aria-hidden="true" className="size-4" />
-        </Button>
-      </CardHeader>
-      <CardContent>
-        <AvatarOptions
-          uid={user.uid}
-          value={profile.avatar}
-          name={profile.displayName || user.displayName}
-          email={user.email}
-          onSaved={() => toast.success("Saved. Change it any time in Settings.")}
-        />
-      </CardContent>
-    </Card>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPickerOpen(true)}
+            className="cursor-pointer"
+          >
+            Choose
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Not now"
+            onClick={dismiss}
+            className="size-8 text-muted-foreground"
+          >
+            <X aria-hidden="true" className="size-4" />
+          </Button>
+        </div>
+      </div>
+
+      <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Pick your profile picture</DialogTitle>
+            <DialogDescription>
+              Your teacher will see it next to your name. You can change it any time in Settings.
+            </DialogDescription>
+          </DialogHeader>
+          <AvatarOptions
+            uid={user.uid}
+            value={profile.avatar}
+            name={profile.displayName || user.displayName}
+            email={user.email}
+            onSaved={() => {
+              setPickerOpen(false);
+              toast.success("Saved. Change it any time in Settings.");
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

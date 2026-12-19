@@ -54,35 +54,14 @@ export const onAssignmentDeleted = onDocumentDeleted(
 // Import and export new grading triggers
 export { onSubmissionCreated, onSubmissionUpdated, sweepStuckGrading } from "./grading";
 
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
-import { defineSecret } from "firebase-functions/params";
-import { announceAssignment } from "./student-emails";
+export {
+  onAssignmentCreated,
+  onAssignmentAssigned,
+  sendDueReminders,
+  onSubmissionReviewed,
+} from "./student-emails";
 
-const awsAccessKeyId = defineSecret("AWS_ACCESS_KEY_ID");
-const awsSecretAccessKey = defineSecret("AWS_SECRET_ACCESS_KEY");
-
-/**
- * Email the class when a teacher creates an assignment they can see. Hidden copies are announced
- * by onAssignmentAssigned when the teacher assigns them. See student-emails.ts.
- */
-export const onAssignmentCreated = onDocumentCreated(
-  {
-    document: "assignments/{assignmentId}",
-    secrets: [awsAccessKeyId, awsSecretAccessKey],
-  },
-  async (event) => {
-    const assignmentData = event.data?.data();
-    if (!assignmentData) {
-      return;
-    }
-    await announceAssignment(event.params.assignmentId, assignmentData, {
-      accessKeyId: awsAccessKeyId.value(),
-      secretAccessKey: awsSecretAccessKey.value(),
-    });
-  },
-);
-
-export { onAssignmentAssigned, sendDueReminders, onSubmissionReviewed } from "./student-emails";
+export { onSubmissionNotification, onAssignmentShared } from "./submission-notifications";
 
 export { deliverBillingUsage } from "./billing";
 
