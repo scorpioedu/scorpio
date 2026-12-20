@@ -48,6 +48,7 @@ import Link from "next/link";
 import { GradeExportButton } from "@/components/grade-export-button";
 import { GradeDistributionChart } from "@/components/admin/grade-distribution-chart";
 import { errorMessage } from "@/lib/error-utils";
+import { loadTeacherAssignments } from "@/lib/teacher-portal-cache";
 
 interface Student {
   id: string;
@@ -78,26 +79,29 @@ export default function TeacherGradesPage() {
   const [studentToDelete, setStudentToDelete] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     async function fetchAssignments() {
       if (!user) return;
       try {
-        const snap = await getDocs(
-          query(collection(db, "assignments"), where("teacherId", "==", user.uid)),
-        );
+        const records = await loadTeacherAssignments(user.uid);
+        if (!active) return;
         setAssignments(
-          snap.docs.map((d) => ({
+          records.map((d) => ({
             id: d.id,
-            title: d.data().title,
-            courseId: d.data().courseId,
+            title: String(d.title || "Untitled"),
+            courseId: typeof d.courseId === "string" ? d.courseId : undefined,
           })),
         );
       } catch (e) {
         console.error("Error fetching assignments", e);
       } finally {
-        setAssignmentsLoaded(true);
+        if (active) setAssignmentsLoaded(true);
       }
     }
     fetchAssignments();
+    return () => {
+      active = false;
+    };
   }, [user]);
 
   useEffect(() => {

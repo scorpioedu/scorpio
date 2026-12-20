@@ -2,10 +2,13 @@
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { collection, getDocs, query, where, doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { useEffect, useMemo, useState } from "react";
 import { useStudentAi } from "@/contexts/student-ai-context";
+import {
+  invalidateStudentPortalCache,
+  useRefreshStudentPortalOnOpen,
+  useStudentPortal,
+} from "@/contexts/student-portal-context";
 import { AvatarNudge } from "@/components/student/avatar-nudge";
 import { UserAvatar } from "@/components/user-avatar";
 import { useAuth } from "@/contexts/auth-context";
@@ -24,7 +27,7 @@ import { RundownDialog } from "@/components/ui/rundown-dialog";
 import { StudentProgressChart } from "@/components/dashboard/student-progress-chart";
 import { errorMessage } from "@/lib/error-utils";
 import { parseDueDate } from "@/lib/due-date";
-import { buildStudentRoadmap, type StudentRoadmap } from "@/lib/student-roadmap";
+import { buildStudentRoadmap } from "@/lib/student-roadmap";
 import { StudentRoadmapSummary } from "@/components/dashboard/student-course-roadmap";
 import { pillClass } from "@/components/student/tones";
 import { JoinClassForm } from "@/components/student/join-class-form";
@@ -85,246 +88,133 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
   const { user, profile } = useAuth();
   // Raise is mentioned only where the teacher has turned it on for the class.
   const aiOn = useStudentAi() === true;
-  const [stats, setStats] = useState<Stats>({
-    totalAssignments: 0,
-    completedAssignments: 0,
-    pendingAssignments: 0,
-  });
-  const [recentAssignments, setRecentAssignments] = useState<RecentAssignment[]>([]);
-  const [recentScores, setRecentScores] = useState<ScorePoint[]>([]);
-  const [teacherId, setTeacherId] = useState<string | null>(null);
-  const [courseId, setCourseId] = useState<string | null>(null);
-  const [teacherName, setTeacherName] = useState<string | null>(null);
-  const [teacherAvatar, setTeacherAvatar] = useState<string | null>(null);
-  const [courseName, setCourseName] = useState<string | null>(null);
-  const [courseCode, setCourseCode] = useState<string | null>(null);
-  // The course roadmap the class follows (if any) and the class's own plan for it.
-  const [classCourse, setClassCourse] = useState<{ curriculumId: unknown; plan: unknown } | null>(
-    null,
-  );
-  const [roadmap, setRoadmap] = useState<StudentRoadmap | null>(null);
+  const {
+    courseId,
+    teacherId,
+    enrollmentReady: portalEnrollmentReady,
+    enrollmentError,
+    courseData,
+    courseReady,
+    assignments,
+    submissions,
+    teacherInfo,
+    dataReady,
+    dataError: dashboardError,
+    refresh,
+  } = useStudentPortal();
+  useRefreshStudentPortalOnOpen();
   const [leaving, setLeaving] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
-  const [dataReady, setDataReady] = useState(false);
-  const [enrollmentReady, setEnrollmentReady] = useState(false);
-  const [dashboardError, setDashboardError] = useState(false);
-  const [enrollmentError, setEnrollmentError] = useState(false);
-  const [firstSubmissionDone, setFirstSubmissionDone] = useState(false);
-  const [retry, setRetry] = useState(0);
+
+  const enrollmentReady = portalEnrollmentReady && (!courseId || courseReady);
+  const courseName = courseData?.name ?? null;
+  const courseCode = courseData?.code ?? null;
+  const teacherName = teacherInfo?.name ?? null;
+  const teacherAvatar = teacherInfo?.avatar ?? null;
 
   useEffect(() => {
-    if (dataReady && onLoaded) {
+    if ((dataReady || enrollmentError) && onLoaded) {
       onLoaded();
     }
-  }, [dataReady, onLoaded]);
+  }, [dataReady, enrollmentError, onLoaded]);
 
-  const profileCourseId = profile?.courseId;
-  const profileTeacherId = profile?.teacherId;
-  const hasProfile = !!profile;
-  useEffect(() => {
-    if (!user || !hasProfile) return;
-    let active = true;
+  const { stats, recentAssignments, recentScores, roadmap, firstSubmissionDone } = useMemo(() => {
+    const shown = assignments as AssignmentDoc[];
+    const totalAssignments = shown.length;
+    const currentAssignmentIds = new Set<string>(shown.map((a) => a.id));
 
-    async function loadEnrollment() {
-      try {
-        const legacy =
-          !profileCourseId && user ? (await getDoc(doc(db, "students", user.uid))).data() : null;
-        const nextCourseId = profileCourseId || legacy?.courseId || null;
-        const nextTeacherId = profileTeacherId || legacy?.teacherId || null;
-        const course = nextCourseId
-          ? (await getDoc(doc(db, "courses", nextCourseId))).data()
-          : null;
-        if (!active) return;
-        setCourseId(nextCourseId);
-        setTeacherId(nextTeacherId);
-        setCourseName(course?.name || null);
-        setCourseCode(course?.code || null);
-        setClassCourse(
-          typeof course?.curriculumId === "string"
-            ? { curriculumId: course.curriculumId, plan: course.curriculumPlan }
-            : null,
-        );
-        setEnrollmentReady(true);
-      } catch (error) {
-        console.error("Error syncing profile:", error);
-        if (active) {
-          setEnrollmentError(true);
-          setDataReady(true);
-        }
-      }
+    const typedSubmissions = submissions as SubmissionDoc[];
+    const submittedAssignmentIds = new Set(
+      typedSubmissions.filter((data) => data.status !== "draft").map((data) => data.assignmentId),
+    );
+    const draftAssignmentIds = new Set(
+      typedSubmissions.filter((data) => data.status === "draft").map((data) => data.assignmentId),
+    );
+    let completedAssignments = 0;
+    for (const id of submittedAssignmentIds) {
+      if (currentAssignmentIds.has(id)) completedAssignments += 1;
     }
 
-    loadEnrollment();
-    return () => {
-      active = false;
-    };
-  }, [user, hasProfile, profileCourseId, profileTeacherId, retry]);
+    // Map assignment title lookup
+    const titleMap = new Map<string, string>();
+    shown.forEach((a) => titleMap.set(a.id, a.title || "Assignment"));
 
-  useEffect(() => {
-    if (!user || !enrollmentReady) return;
-    let active = true;
+    // Extract score points sorted chronologically
+    const gradedSubmissions = typedSubmissions
+      .filter(
+        (s) =>
+          s.graded &&
+          typeof s.score === "number" &&
+          s.status !== "draft" &&
+          currentAssignmentIds.has(s.assignmentId),
+      )
+      .sort((a, b) => {
+        const timeA = dateMs(a.submittedAt, 0);
+        const timeB = dateMs(b.submittedAt, 0);
+        return timeA - timeB;
+      });
 
-    async function fetchDashboardData() {
-      if (!user) return;
-      setDataReady(false);
-      setDashboardError(false);
-      try {
-        const assignmentsPromise = courseId
-          ? getDocs(
-              query(
-                collection(db, "assignments"),
-                where("answerKeySeparated", "==", true),
-                where("courseId", "==", courseId),
-              ),
-            )
-          : teacherId
-            ? getDocs(
-                query(
-                  collection(db, "assignments"),
-                  where("answerKeySeparated", "==", true),
-                  where("teacherId", "==", teacherId),
-                  where("courseId", "==", null),
-                ),
-              )
-            : Promise.resolve(null);
+    const scorePoints: ScorePoint[] = gradedSubmissions.map((s) => {
+      const rawDate = s.submittedAt ? new Date(dateMs(s.submittedAt, 0)) : null;
+      return {
+        title: titleMap.get(s.assignmentId) || "Assignment",
+        score: s.score,
+        date: rawDate ? rawDate.toLocaleDateString() : "",
+      };
+    });
 
-        const [teacherDoc, teacherUser, assignmentsSnap, submissionsSnap] = await Promise.all([
-          teacherId
-            ? getDoc(doc(db, "teachers", teacherId)).catch(() => null)
-            : Promise.resolve(null),
-          teacherId ? getDoc(doc(db, "users", teacherId)).catch(() => null) : Promise.resolve(null),
-          assignmentsPromise,
-          getDocs(query(collection(db, "submissions"), where("studentId", "==", user.uid))),
-        ]);
-        if (!active) return;
-
-        setTeacherName(teacherId ? teacherDoc?.data()?.name || null : null);
-        setTeacherAvatar(teacherId ? teacherUser?.data()?.avatar || null : null);
-
-        let totalAssignments = 0;
-        const currentAssignmentIds = new Set<string>();
-        const assignmentsList: AssignmentDoc[] = [];
-
-        if (assignmentsSnap) {
-          // Archived assignments are hidden from students (the teacher can restore them).
-          const shown = assignmentsSnap.docs.filter((doc) => doc.data().archivedAt == null);
-          totalAssignments = shown.length;
-          shown.forEach((doc) => {
-            currentAssignmentIds.add(doc.id);
-            assignmentsList.push({ id: doc.id, ...doc.data() } as AssignmentDoc);
-          });
+    // Determine top upcoming assignments: unsubmitted first, sorted by due date ascending
+    const upcoming: RecentAssignment[] = shown
+      .map((a) => ({
+        id: a.id,
+        title: a.title || "Untitled",
+        description: typeof a.description === "string" ? a.description : "",
+        questionCount: Array.isArray(a.questions) ? a.questions.length : 0,
+        dueDate: a.dueDate,
+        isSubmitted: submittedAssignmentIds.has(a.id),
+        hasDraft: !submittedAssignmentIds.has(a.id) && draftAssignmentIds.has(a.id),
+      }))
+      .sort((a, b) => {
+        if (a.isSubmitted !== b.isSubmitted) {
+          return a.isSubmitted ? 1 : -1;
         }
+        const timeA = dateMs(a.dueDate, Infinity);
+        const timeB = dateMs(b.dueDate, Infinity);
+        return timeA - timeB;
+      })
+      .slice(0, 4);
 
-        const submissions = submissionsSnap.docs.map(
-          (d) => ({ id: d.id, ...d.data() }) as SubmissionDoc,
-        );
-        const submittedAssignmentIds = new Set(
-          submissions.filter((data) => data.status !== "draft").map((data) => data.assignmentId),
-        );
-        const draftAssignmentIds = new Set(
-          submissions.filter((data) => data.status === "draft").map((data) => data.assignmentId),
-        );
-        let completedAssignments = 0;
-        for (const id of submittedAssignmentIds) {
-          if (currentAssignmentIds.has(id)) completedAssignments += 1;
-        }
-
-        // Map assignment title lookup
-        const titleMap = new Map<string, string>();
-        assignmentsList.forEach((a) => titleMap.set(a.id, a.title || "Assignment"));
-
-        // Extract score points sorted chronologically
-        const gradedSubmissions = submissions
-          .filter(
-            (s) =>
-              s.graded &&
-              typeof s.score === "number" &&
-              s.status !== "draft" &&
-              currentAssignmentIds.has(s.assignmentId),
+    const nextRoadmap =
+      typeof courseData?.curriculumId === "string" && courseId
+        ? buildStudentRoadmap(
+            courseData.curriculumId,
+            courseData.curriculumPlan,
+            shown.map((a) => ({
+              id: a.id,
+              title: a.title,
+              dueDate: parseDueDate(a.dueDate as Parameters<typeof parseDueDate>[0]),
+              curriculumSetKey: a.curriculumSetKey,
+              curriculumId: a.curriculumId,
+            })),
+            typedSubmissions,
           )
-          .sort((a, b) => {
-            const timeA = dateMs(a.submittedAt, 0);
-            const timeB = dateMs(b.submittedAt, 0);
-            return timeA - timeB;
-          });
+        : null;
 
-        const scorePoints: ScorePoint[] = gradedSubmissions.map((s) => {
-          const rawDate = s.submittedAt ? new Date(dateMs(s.submittedAt, 0)) : null;
-          return {
-            title: titleMap.get(s.assignmentId) || "Assignment",
-            score: s.score,
-            date: rawDate ? rawDate.toLocaleDateString() : "",
-          };
-        });
-
-        // Determine top upcoming assignments: unsubmitted first, sorted by due date ascending
-        const upcoming: RecentAssignment[] = assignmentsList
-          .map((a) => ({
-            id: a.id,
-            title: a.title || "Untitled",
-            description: typeof a.description === "string" ? a.description : "",
-            questionCount: Array.isArray(a.questions) ? a.questions.length : 0,
-            dueDate: a.dueDate,
-            isSubmitted: submittedAssignmentIds.has(a.id),
-            hasDraft: !submittedAssignmentIds.has(a.id) && draftAssignmentIds.has(a.id),
-          }))
-          .sort((a, b) => {
-            if (a.isSubmitted !== b.isSubmitted) {
-              return a.isSubmitted ? 1 : -1;
-            }
-            const timeA = dateMs(a.dueDate, Infinity);
-            const timeB = dateMs(b.dueDate, Infinity);
-            return timeA - timeB;
-          })
-          .slice(0, 4);
-
-        if (!active) return;
-        setFirstSubmissionDone(submittedAssignmentIds.size > 0);
-        setStats({
-          totalAssignments,
-          completedAssignments,
-          pendingAssignments: Math.max(0, totalAssignments - completedAssignments),
-        });
-        setRecentScores(scorePoints);
-        setRecentAssignments(upcoming);
-        setRoadmap(
-          classCourse && courseId
-            ? buildStudentRoadmap(
-                classCourse.curriculumId,
-                classCourse.plan,
-                assignmentsList.map((a) => ({
-                  id: a.id,
-                  title: a.title,
-                  dueDate: parseDueDate(a.dueDate as Parameters<typeof parseDueDate>[0]),
-                  curriculumSetKey: a.curriculumSetKey,
-                  curriculumId: a.curriculumId,
-                })),
-                submissions,
-              )
-            : null,
-        );
-        setDataReady(true);
-      } catch (error) {
-        console.error("Error fetching data:", error);
-        if (active) {
-          setDashboardError(true);
-          setDataReady(true);
-        }
-      }
-    }
-
-    fetchDashboardData();
-    return () => {
-      active = false;
+    return {
+      stats: {
+        totalAssignments,
+        completedAssignments,
+        pendingAssignments: Math.max(0, totalAssignments - completedAssignments),
+      } satisfies Stats,
+      recentAssignments: upcoming,
+      recentScores: scorePoints,
+      roadmap: nextRoadmap,
+      firstSubmissionDone: submittedAssignmentIds.size > 0,
     };
-  }, [user, enrollmentReady, teacherId, courseId, classCourse, retry]);
+  }, [assignments, submissions, courseData, courseId]);
 
   function retryDashboard() {
-    setEnrollmentError(false);
-    setDashboardError(false);
-    setEnrollmentReady(false);
-    setDataReady(false);
-    setRetry((value) => value + 1);
+    void refresh({ force: true });
   }
 
   const handleLeaveClass = async () => {
@@ -337,6 +227,8 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
         body: JSON.stringify({ action: "leave" }),
       });
       if (!response.ok) throw new Error((await response.json()).error);
+      invalidateStudentPortalCache(user.uid);
+      await refresh({ force: true });
       toast.success("Successfully left class.");
       router.refresh(); // Refresh to clear context without full reload
     } catch (error: unknown) {
@@ -487,7 +379,7 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <JoinClassForm />
+              <JoinClassForm onJoined={() => void refresh({ force: true })} />
             </CardContent>
           </Card>
         </>

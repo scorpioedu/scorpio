@@ -318,10 +318,12 @@ function SidebarFooterSection({
   isCollapsed: boolean;
   collapseInTopBar?: boolean;
 }) {
-  const { profile, user } = useAuth();
-  const legacyName = (profile as { name?: string } | null)?.name;
-  const displayName = profile?.displayName || legacyName || user?.displayName || "";
-  const email = user?.email || profile?.email || "";
+  const { profile, user, seed } = useAuth();
+  const displayProfile = profile ?? seed?.profile;
+  const uid = user?.uid ?? seed?.uid;
+  const legacyName = (profile as { name?: string } | null)?.name ?? seed?.profile.name;
+  const displayName = displayProfile?.displayName || legacyName || user?.displayName || "";
+  const email = user?.email || displayProfile?.email || "";
   // Google photos are deprecated: only the admin workspace still shows one.
   const photoURL = roleLabel === "Admin" ? user?.photoURL || profile?.photoURL || "" : "";
 
@@ -330,8 +332,8 @@ function SidebarFooterSection({
       {/* With the collapse button in the top bar, the profile row itself opens Settings. */}
       {collapseInTopBar ? (
         <ProfileSettingsButton
-          avatar={profile?.avatar}
-          uid={user?.uid}
+          avatar={displayProfile?.avatar}
+          uid={uid}
           fallback={roleLabel}
           displayName={displayName}
           photoURL={photoURL}
@@ -344,8 +346,8 @@ function SidebarFooterSection({
           {/* User profile card */}
           <div className="flex items-center gap-3 rounded-xl p-1.5 transition-colors hover:bg-muted/40 group-data-[state=collapsed]/sidebar:justify-center">
             <UserAvatar
-              avatar={profile?.avatar}
-              uid={user?.uid}
+              avatar={displayProfile?.avatar}
+              uid={uid}
               name={displayName}
               email={email}
               fallback={roleLabel}

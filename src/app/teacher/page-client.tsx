@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import {
   collection,
   getCountFromServer,
@@ -9,13 +9,20 @@ import {
   where,
   limit,
   startAfter,
-  doc,
-  getDoc,
   type Query,
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { db, updateUserProfile } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
+import {
+  useSelectedClass,
+  type TeacherClass as SelectedTeacherClass,
+} from "@/contexts/selected-class-context";
+import {
+  loadTeacherAssignments,
+  loadTeacherDashboardCounts,
+  loadTeacherNetwork,
+} from "@/lib/teacher-portal-cache";
 import { Button } from "@/components/ui/button";
 import { PlusCircle, Upload, PackageCheck, ShieldCheck } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
@@ -173,14 +180,36 @@ function assignmentDueLabel(dueDate: RecentAssignment["dueDate"]) {
   return date ? `Due ${date.toLocaleDateString()}` : "No due date";
 }
 
+function toManagerClass(c: SelectedTeacherClass, teacherId: string): Course {
+  return {
+    id: c.id,
+    name: c.name,
+    code: c.code,
+    teacherId,
+    period: c.period || undefined,
+    description: c.description || undefined,
+    archivedAt: c.archived ? "archived" : null,
+    curriculumId: c.curriculumId,
+    assignmentDefaults: c.assignmentDefaults,
+    studentAi: c.studentAi,
+    onPaper: c.onPaper,
+  };
+}
+
 export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }) {
   const { user, profile } = useAuth();
+  const { classes, archivedClasses, classesError, refreshClasses } = useSelectedClass({
+    allowAll: true,
+    mirror: false,
+  });
   const router = useRouter();
   const networkId = profile?.organizationId;
   const [network, setNetwork] = useState<{ id: string; name: string } | null>(null);
   const [networkError, setNetworkError] = useState(false);
   const [setupError, setSetupError] = useState(false);
   const [retry, setRetry] = useState(0);
+  const lastNetworkRetryRef = useRef(0);
+  const lastStatsRetryRef = useRef(0);
   const [classAssignmentIds, setClassAssignmentIds] = useState<string[]>([]);
   const [stats, setStats] = useState<TeacherDashboardStats>({
     totalAssignments: 0,
@@ -190,15 +219,41 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
   });
   const [recentAssignments, setRecentAssignments] = useState<RecentAssignment[]>([]);
   const [pendingGrading, setPendingGrading] = useState<PendingSubmission[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [hasAnyCourse, setHasAnyCourse] = useState(false);
+  const baseCourses = useMemo(
+    () =>
+      classes && user
+        ? [...classes, ...archivedClasses].map((c) => toManagerClass(c, user.uid))
+        : [],
+    [classes, archivedClasses, user],
+  );
+  const [optimisticCourses, setOptimisticCourses] = useState<{
+    base: Course[];
+    list: Course[];
+  } | null>(null);
+  const courses =
+    optimisticCourses && optimisticCourses.base === baseCourses
+      ? optimisticCourses.list
+      : baseCourses;
+  const setCourses = useCallback(
+    (updater: SetStateAction<Course[]>) => {
+      setOptimisticCourses((prev) => {
+        const current = prev && prev.base === baseCourses ? prev.list : baseCourses;
+        const next = typeof updater === "function" ? updater(current) : updater;
+        return { base: baseCourses, list: next };
+      });
+    },
+    [baseCourses],
+  );
+  const [baseReady, setBaseReady] = useState(false);
   const [dataReady, setDataReady] = useState(false);
   const [setupOverride, setSetupOverride] = useState<"started" | "done" | null>(null);
   const classManager = useClassManager({
     classes: courses,
     setClasses: setCourses,
-    canCreate: !!networkId && dataReady && !setupError,
+    canCreate: !!networkId && baseReady && !setupError && !classesError,
   });
+
+  const activeCourses = useMemo(() => courses.filter((c) => !c.archivedAt), [courses]);
 
   useEffect(() => {
     if (dataReady && onLoaded) {
@@ -209,13 +264,17 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
   useEffect(() => {
     if (!networkId) return;
     let active = true;
-    getDoc(doc(db, "organizations", networkId))
-      .then((snapshot) => {
-        if (!snapshot.exists()) throw new Error("Network unavailable");
-        if (active) setNetwork({ id: networkId, name: snapshot.data().name || "Your Network" });
+    const force = retry > lastNetworkRetryRef.current;
+    loadTeacherNetwork(networkId, { force })
+      .then((loaded) => {
+        if (!active) return;
+        lastNetworkRetryRef.current = retry;
+        setNetwork(loaded);
       })
       .catch(() => {
-        if (active) setNetworkError(true);
+        if (!active) return;
+        lastNetworkRetryRef.current = retry;
+        setNetworkError(true);
       });
     return () => {
       active = false;
@@ -225,89 +284,105 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
   useEffect(() => {
     let active = true;
     async function fetchStats() {
-      if (!user) return;
+      if (!user || classes === null) return;
+      const force = retry > lastStatsRetryRef.current;
       try {
-        const [courseSnapshot, assignmentsSnap] = await Promise.all([
-          getDocs(query(collection(db, "courses"), where("teacherId", "==", user.uid))),
-          getDocs(query(collection(db, "assignments"), where("teacherId", "==", user.uid))),
-        ]);
+        const assignmentsList = await loadTeacherAssignments(user.uid, { force });
         if (!active) return;
 
-        const courseDocs = courseSnapshot.docs;
-        const activeCourseDocs = courseDocs.filter((d) => !d.data().archivedAt);
-        const archivedClassIds = new Set(
-          courseDocs.filter((d) => d.data().archivedAt).map((d) => d.id),
-        );
+        const archivedClassIds = new Set(archivedClasses.map((c) => c.id));
         // Same rule as My Assignments: no archived assignments, none in archived classes, and not the
         // published course library.
-        const current = assignmentsSnap.docs.filter((d) =>
-          isCurrentAssignment(d.data(), archivedClassIds),
-        );
-        setHasAnyCourse(courseDocs.length > 0);
-        setCourses(activeCourseDocs.map((doc) => ({ id: doc.id, ...doc.data() }) as Course));
-        setClassAssignmentIds(current.map((doc) => doc.data().courseId).filter(Boolean));
+        const current = assignmentsList.filter((a) => isCurrentAssignment(a, archivedClassIds));
 
-        const myCourseIdsArr = activeCourseDocs.slice(0, 30).map((doc) => doc.id);
+        // Progressive rendering: publish classes, assignment count, and recent assignments right away
+        // while the heavier countMyStudents + submission counts resolve in the background.
+        setClassAssignmentIds(
+          current
+            .map((a) => a.courseId)
+            .filter((id): id is string => typeof id === "string" && id.length > 0),
+        );
+        setRecentAssignments(
+          [...current]
+            .sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt))
+            .slice(0, 3)
+            .map((a) => ({
+              id: a.id,
+              title: a.title,
+              dueDate: a.dueDate as RecentAssignment["dueDate"],
+            })),
+        );
+        setStats((prev) => ({ ...prev, totalAssignments: current.length }));
+        setBaseReady(true);
+
+        const myCourseIdsArr = classes.slice(0, 30).map((c) => c.id);
         // Submissions can't be queried by teacher, so count per chunk of the teacher's current assignments.
-        const myAssignmentIdsArr = current.map((d) => d.id);
-        const subChunks = chunk(myAssignmentIdsArr, SUBMISSION_QUERY_CHUNK);
-        // RT-29 / I-012: totals come from aggregate count queries (1 billed read per 1000 index entries)
-        // instead of downloading every student and submission document.
-        const [totalStudents, countParts] = await Promise.all([
-          countMyStudents(user.uid, myCourseIdsArr),
-          Promise.all(subChunks.map((ids) => countSubmissionParts(ids).catch(() => zeroParts))),
-        ]);
-        if (!active) return;
+        const myAssignmentIdsArr = current.map((a) => a.id);
+        const signature = `${[...myCourseIdsArr].sort().join(",")}|${[...myAssignmentIdsArr].sort().join(",")}`;
 
-        // Only look inside chunks the counts say contain something waiting to be graded.
-        const chunksWithPending = subChunks.filter(
-          (_, i) => summarizeSubmissionCounts([countParts[i]]).pendingSubmissions > 0,
+        const counts = await loadTeacherDashboardCounts(
+          user.uid,
+          signature,
+          async () => {
+            const subChunks = chunk(myAssignmentIdsArr, SUBMISSION_QUERY_CHUNK);
+            // RT-29 / I-012: totals come from aggregate count queries (1 billed read per 1000 index entries)
+            // instead of downloading every student and submission document.
+            const [totalStudents, countParts] = await Promise.all([
+              countMyStudents(user.uid, myCourseIdsArr),
+              Promise.all(subChunks.map((ids) => countSubmissionParts(ids).catch(() => zeroParts))),
+            ]);
+
+            // Only look inside chunks the counts say contain something waiting to be graded.
+            const chunksWithPending = subChunks.filter(
+              (_, i) => summarizeSubmissionCounts([countParts[i]]).pendingSubmissions > 0,
+            );
+            const pendingSubmissionDocs = await firstPendingSubmissions(chunksWithPending, 3);
+
+            // Get assignment titles
+            const assignmentsMap = new Map(assignmentsList.map((a) => [a.id, a]));
+
+            // Only include pending submissions whose assignmentId exists in assignmentsMap
+            const pendingGrading = pendingSubmissionDocs
+              .map((sub) => {
+                const assignmentId = sub.assignmentId;
+                if (!assignmentId) return null;
+
+                const assignment = assignmentsMap.get(assignmentId);
+                if (!assignment) return null;
+
+                return {
+                  ...sub,
+                  assignmentTitle: assignment.title || "Untitled",
+                } satisfies PendingSubmission;
+              })
+              .filter((sub): sub is PendingSubmission => sub !== null);
+
+            return {
+              totalStudents,
+              ...summarizeSubmissionCounts(countParts),
+              pendingGrading,
+            };
+          },
+          { force },
         );
-        const pendingSubmissionDocs = await firstPendingSubmissions(chunksWithPending, 3);
 
         if (!active) return;
         setStats({
           totalAssignments: current.length,
-          totalStudents,
-          ...summarizeSubmissionCounts(countParts),
+          totalStudents: counts.totalStudents,
+          completedSubmissions: counts.completedSubmissions,
+          pendingSubmissions: counts.pendingSubmissions,
         });
-
-        // Recent assignments: the three newest current ones (already loaded above).
-        setRecentAssignments(
-          [...current]
-            .sort((a, b) => timeOf(b.data().createdAt) - timeOf(a.data().createdAt))
-            .slice(0, 3)
-            .map((doc) => ({ id: doc.id, ...doc.data() }) as RecentAssignment),
-        );
-
-        // Pending grading (ungraded submissions from MY assignments)
-        const pendingSubs = pendingSubmissionDocs;
-
-        // Get assignment titles
-        const assignmentsMap = new Map(assignmentsSnap.docs.map((doc) => [doc.id, doc.data()]));
-
-        // Only include pending submissions whose assignmentId exists in assignmentsMap
-        const pendingWithDetails = pendingSubs
-          .map((sub) => {
-            const assignmentId = sub.assignmentId;
-            if (!assignmentId) return null;
-
-            const assignment = assignmentsMap.get(assignmentId);
-            if (!assignment) return null;
-
-            return {
-              ...sub,
-              assignmentTitle: assignment.title || "Untitled",
-            } satisfies PendingSubmission;
-          })
-          .filter((sub): sub is PendingSubmission => sub !== null);
-
-        setPendingGrading(pendingWithDetails);
+        setPendingGrading(counts.pendingGrading);
       } catch (error) {
         console.error("Error fetching stats:", error);
         if (active) setSetupError(true);
       } finally {
-        if (active) setDataReady(true);
+        if (active) {
+          lastStatsRetryRef.current = retry;
+          setBaseReady(true);
+          setDataReady(true);
+        }
       }
     }
 
@@ -315,11 +390,21 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
     return () => {
       active = false;
     };
-  }, [user, retry]);
+  }, [user, classes, archivedClasses, retry]);
 
   // A teacher with no classes (not even archived ones) goes to the guided first-run page.
   useEffect(() => {
-    if (!dataReady || setupError || !networkId || !profile || hasAnyCourse || courses.length > 0)
+    if (
+      !baseReady ||
+      setupError ||
+      classesError ||
+      classes === null ||
+      !networkId ||
+      !profile ||
+      classes.length > 0 ||
+      archivedClasses.length > 0 ||
+      activeCourses.length > 0
+    )
       return;
     let skipped = profile.preferences?.welcomeSkipped === true;
     try {
@@ -328,23 +413,35 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
       /* storage unavailable */
     }
     if (!skipped) router.replace("/teacher/welcome");
-  }, [dataReady, setupError, networkId, profile, hasAnyCourse, courses.length, router]);
+  }, [
+    baseReady,
+    setupError,
+    classesError,
+    classes,
+    networkId,
+    profile,
+    archivedClasses.length,
+    activeCourses.length,
+    router,
+  ]);
 
   function retrySetup() {
     setNetworkError(false);
     setSetupError(false);
+    setBaseReady(false);
     setDataReady(false);
+    void refreshClasses().catch(() => undefined);
     setRetry((value) => value + 1);
   }
 
-  const firstClass = courses[0];
-  const hasClassAssignment = courses.some((course) => classAssignmentIds.includes(course.id));
+  const firstClass = activeCourses[0];
+  const hasClassAssignment = activeCourses.some((course) => classAssignmentIds.includes(course.id));
   const networkName = network?.id === networkId ? network?.name : null;
 
   // The setup card stays until students have turned work in. A teacher who was already past that
   // before the card existed never sees it; one who watched it fill in gets the finished state once.
   const setupProgress: SetupProgress = {
-    hasClass: courses.length > 0,
+    hasClass: activeCourses.length > 0,
     hasAssignment: hasClassAssignment,
     students: stats.totalStudents,
     submissions: stats.completedSubmissions + stats.pendingSubmissions,
@@ -457,7 +554,7 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
         </Button>
       </TeacherPageHeader>
 
-      {setupError || networkError ? (
+      {setupError || networkError || classesError ? (
         <Card className="shadow-none">
           <CardHeader>
             <CardTitle>Couldn’t load your setup</CardTitle>

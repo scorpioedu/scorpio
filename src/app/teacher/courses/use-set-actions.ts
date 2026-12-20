@@ -27,6 +27,7 @@ import {
 import type { SchoolDayTest } from "@/lib/school-calendar";
 import { loadClassAssignments } from "@/lib/curriculum-client";
 import { dueParam, updateAssignment } from "@/lib/assignment-actions";
+import { invalidateTeacherAssignments } from "@/lib/teacher-portal-cache";
 import { apiError, undoToast } from "@/lib/undo-toast";
 import { PROBLEMS_PER_SET, parseProblemsPerSet } from "@/lib/assignment-defaults";
 import { shortDate, type CourseData } from "./use-course-data";
@@ -309,9 +310,11 @@ export function useSetActions({
     const body = await res.json();
     const stored = (body.plan ?? null) as CurriculumPlan | null;
     data.patchClass(selected.id, { curriculumPlan: stored });
+    const archived = Array.isArray(body.archived) ? (body.archived as string[]) : [];
+    if (archived.length > 0) invalidateTeacherAssignments(user?.uid);
     return {
       plan: stored,
-      archived: Array.isArray(body.archived) ? (body.archived as string[]) : [],
+      archived,
     };
   }
 

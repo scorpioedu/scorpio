@@ -17,6 +17,9 @@ import { useAuth } from "@/contexts/auth-context";
 import { chooseClass } from "@/lib/teacher-edit";
 import { classStudentAiOn } from "@/lib/student-ai";
 import { classOnPaper } from "@/lib/class-mode";
+import { fetchCached, getCached, portalKey, setCached } from "@/lib/portal-cache";
+
+const TEACHER_COURSES_STALE_MS = 5 * 60_000;
 
 export interface TeacherClass {
   id: string;
@@ -86,17 +89,24 @@ export function toTeacherClass(id: string, d: Record<string, unknown>): TeacherC
   };
 }
 
-async function fetchClasses(uid: string): Promise<TeacherClass[]> {
-  const snap = await getDocs(query(collection(db, "courses"), where("teacherId", "==", uid)));
-  return snap.docs
-    .map((d) => toTeacherClass(d.id, d.data()))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+async function fetchClasses(uid: string, options?: { force?: boolean }): Promise<TeacherClass[]> {
+  return fetchCached(
+    portalKey("teacher", uid, "courses"),
+    async () => {
+      const snap = await getDocs(query(collection(db, "courses"), where("teacherId", "==", uid)));
+      return snap.docs
+        .map((d) => toTeacherClass(d.id, d.data()))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    },
+    { staleTimeMs: TEACHER_COURSES_STALE_MS, force: options?.force },
+  );
 }
 
 interface SelectedClassValue {
-  /** Active classes, by name. null while loading. */
+  /** Active classes, by name. Null until the first successful read. */
   classes: TeacherClass[] | null;
   archivedClasses: TeacherClass[];
+  classesError: boolean;
   /** The stored choice: a class id, ALL_CLASSES, or "" when the teacher has no classes. */
   choice: string;
   setChoice: (id: string) => void;
@@ -109,10 +119,12 @@ const SelectedClassContext = createContext<SelectedClassValue | null>(null);
 export function SelectedClassProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [all, setAll] = useState<TeacherClass[] | null>(null);
+  const [classesError, setClassesError] = useState(false);
   const [choice, setChoiceState] = useState("");
 
   const apply = useCallback((list: TeacherClass[]) => {
     setAll(list);
+    setClassesError(false);
     const active = list.filter((c) => !c.archived).map((c) => c.id);
     setChoiceState((cur) => {
       const fromUrl = new URL(window.location.href).searchParams.get("class");
@@ -130,14 +142,20 @@ export function SelectedClassProvider({ children }: { children: ReactNode }) {
     let active = true;
     fetchClasses(uid)
       .then((list) => active && apply(list))
-      .catch(() => active && setAll([]));
+      .catch(() => active && setClassesError(true));
     return () => {
       active = false;
     };
   }, [uid, apply]);
 
   const load = useCallback(async () => {
-    if (uid) apply(await fetchClasses(uid));
+    if (!uid) return;
+    try {
+      apply(await fetchClasses(uid, { force: true }));
+    } catch (error) {
+      setClassesError(true);
+      throw error;
+    }
   }, [uid, apply]);
 
   // Print opens in its own tab and marks sets there: coming back to this tab shows them.
@@ -147,7 +165,7 @@ export function SelectedClassProvider({ children }: { children: ReactNode }) {
     const refresh = () => {
       if (document.visibilityState !== "visible" || Date.now() - last < 5000) return;
       last = Date.now();
-      fetchClasses(uid)
+      fetchClasses(uid, { force: true })
         .then(apply)
         .catch(() => undefined);
     };
@@ -160,20 +178,33 @@ export function SelectedClassProvider({ children }: { children: ReactNode }) {
     store(id);
   }, []);
 
-  const patchClass = useCallback((id: string, patch: Partial<TeacherClass>) => {
-    setAll((cur) => (cur ?? []).map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  }, []);
+  const patchClass = useCallback(
+    (id: string, patch: Partial<TeacherClass>) => {
+      setAll((cur) => (cur ?? []).map((c) => (c.id === id ? { ...c, ...patch } : c)));
+      if (!uid) return;
+      const key = portalKey("teacher", uid, "courses");
+      const cached = getCached<TeacherClass[]>(key, TEACHER_COURSES_STALE_MS);
+      if (cached) {
+        setCached(
+          key,
+          cached.data.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+        );
+      }
+    },
+    [uid],
+  );
 
   const value = useMemo<SelectedClassValue>(
     () => ({
       classes: all ? all.filter((c) => !c.archived) : null,
       archivedClasses: (all ?? []).filter((c) => c.archived),
+      classesError,
       choice,
       setChoice,
       refreshClasses: load,
       patchClass,
     }),
-    [all, choice, setChoice, load, patchClass],
+    [all, classesError, choice, setChoice, load, patchClass],
   );
   return <SelectedClassContext.Provider value={value}>{children}</SelectedClassContext.Provider>;
 }

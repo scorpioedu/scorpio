@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { assignmentHref, duplicateAssignment, updateAssignment } from "@/lib/assignment-actions";
+import { invalidateTeacherAssignments } from "@/lib/teacher-portal-cache";
 import { undoToast } from "@/lib/undo-toast";
 
 export function AssignmentActionsMenu({
@@ -76,6 +77,7 @@ export function AssignmentActionsMenu({
   const remove = async () => {
     try {
       await deleteDoc(doc(db, "assignments", id));
+      invalidateTeacherAssignments();
       toast.success(`"${title}" deleted.`);
       onDeleted?.();
     } catch {

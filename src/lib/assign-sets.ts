@@ -3,6 +3,7 @@
 import { scheduleDueDates } from "./first-run";
 import type { SchoolDayTest } from "./school-calendar";
 import { DEFAULT_SET_SIZE, MIN_SET_SIZE } from "@/data/curricula";
+import { invalidateTeacherAssignments } from "./teacher-portal-cache";
 
 export interface AssignableSet {
   /** The published global waypoint to copy. */
@@ -132,6 +133,7 @@ export async function cloneSetToClass(
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || "Could not assign this unit.");
+  invalidateTeacherAssignments();
   return typeof body.id === "string" ? body.id : "";
 }
 

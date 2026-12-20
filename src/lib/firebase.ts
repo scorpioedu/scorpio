@@ -29,6 +29,7 @@ import {
 } from "firebase/storage";
 import { getAI, GoogleAIBackend } from "firebase/ai";
 import { UserProfile } from "./types";
+import { clearPortalCache } from "./portal-cache";
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -423,6 +424,7 @@ export const login = async (email: string, password: string) => {
 };
 
 export const logout = async () => {
+  clearPortalCache();
   await fetch("/api/auth/session", { method: "DELETE" });
   return signOut(auth);
 };

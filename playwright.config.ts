@@ -37,6 +37,7 @@ export default defineConfig({
     timeout: 900_000,
     env: {
       NEXT_PUBLIC_USE_FIREBASE_EMULATORS: "true",
+      NEXT_PUBLIC_PORTAL_FRONTLOADING: "on",
       NEXT_PUBLIC_FIREBASE_API_KEY: "demo-api-key",
       NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "demo-scorpio.firebaseapp.com",
       NEXT_PUBLIC_FIREBASE_PROJECT_ID: "demo-scorpio",

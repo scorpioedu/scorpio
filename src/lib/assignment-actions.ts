@@ -1,5 +1,6 @@
 // Browser-side calls for changing an assignment. Every call throws an Error with a readable message.
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
+import { invalidateTeacherAssignments } from "@/lib/teacher-portal-cache";
 import { apiError } from "@/lib/undo-toast";
 
 export interface AssignmentPatch {
@@ -35,6 +36,7 @@ export async function updateAssignment(id: string, patch: AssignmentPatch): Prom
     body: JSON.stringify(patch),
   });
   if (!res.ok) throw new Error(await apiError(res, "Could not save the change"));
+  invalidateTeacherAssignments();
   return res.json();
 }
 
@@ -51,6 +53,7 @@ export async function duplicateAssignment(sourceId: string, title?: string): Pro
   const data = await res.json().catch(() => ({}));
   if (!res.ok || typeof data.id !== "string")
     throw new Error(data.error || "Could not duplicate this assignment");
+  invalidateTeacherAssignments();
   return data.id;
 }
 

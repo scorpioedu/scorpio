@@ -11,7 +11,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, allowedRole }: ProtectedRouteProps) {
-  const { user, role, loading } = useAuth();
+  const { user, role, loading, seed } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -30,6 +30,12 @@ export function ProtectedRoute({ children, allowedRole }: ProtectedRouteProps) {
       }
     }
   }, [user, role, loading, router, allowedRole]);
+
+  // While Firebase client Auth is still resolving, render the portal shell immediately
+  // if the server-verified session seed authorizes this route.
+  if (loading && seed && (!allowedRole || seed.role === allowedRole)) {
+    return <>{children}</>;
+  }
 
   // If loading, only show the loader if we don't have enough data to render or redirect
   if (loading && (!user || (allowedRole && !role))) {

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { confetti, pressed } from "@/lib/confetti";
 import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
+import { useAuth } from "@/contexts/auth-context";
+import { invalidateStudentPortalCache } from "@/contexts/student-portal-context";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 
@@ -13,6 +15,7 @@ import { Input } from "@/components/ui/input";
  * (auth-context), so the page fills in by itself once the join goes through.
  */
 export function JoinClassForm({ onJoined }: { onJoined?: () => void }) {
+  const { user } = useAuth();
   const [code, setCode] = useState("");
   const [joining, setJoining] = useState(false);
   const [error, setError] = useState("");
@@ -31,6 +34,9 @@ export function JoinClassForm({ onJoined }: { onJoined?: () => void }) {
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.error || "Could not join. Try again.");
+      }
+      if (user?.uid) {
+        invalidateStudentPortalCache(user.uid);
       }
       setCode("");
       toast.success("You’re in. Your class is loading.");

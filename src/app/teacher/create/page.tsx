@@ -1,6 +1,7 @@
 "use client";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { celebrateFirst } from "@/lib/first-time";
+import { invalidateTeacherAssignments } from "@/lib/teacher-portal-cache";
 
 import { useState, useEffect, useRef, Suspense } from "react";
 import { parseAssignmentDefaults } from "@/lib/assignment-defaults";
@@ -280,6 +281,7 @@ function CreateAssignmentForm() {
       // The email notifications to students are now automatically handled in the background
       // by the Firebase Cloud Function 'onAssignmentCreated'.
 
+      invalidateTeacherAssignments(user?.uid);
       setCreated(true);
       const { id } = await createResponse.json();
       toast.success("Assignment created");

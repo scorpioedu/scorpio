@@ -15,6 +15,7 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { ChevronRightIcon as AnimatedChevronRight } from "@animateicons/react/lucide/chevron-right-icon";
 import { db } from "@/lib/firebase";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
+import { invalidateTeacherAssignments } from "@/lib/teacher-portal-cache";
 import { useAuth } from "@/contexts/auth-context";
 import { apCourseOf, apUnit, isApCourseId, type ApCourseId } from "@/data/ap";
 import {
@@ -257,6 +258,7 @@ export default function LibraryPage() {
         toast.error(data.error || "Could not copy this set. Please try again.");
         return;
       }
+      invalidateTeacherAssignments(user?.uid);
       router.push(`/teacher/create?fork=true&copy=${encodeURIComponent(data.id)}`);
     } catch {
       toast.error("Could not copy this set. Please try again.");

@@ -1,8 +1,10 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { User } from "firebase/auth";
 import type { UserProfile, UserRole } from "@/lib/types";
+import type { AuthSeed } from "@/lib/server-auth-seed";
+import { clearPortalCache } from "@/lib/portal-cache";
 
 type AuthRole = UserRole | "checking" | null;
 
@@ -21,6 +23,17 @@ const initialState: AuthState = {
 };
 
 const AuthContext = createContext(initialState);
+const AuthSeedContext = createContext<AuthSeed | null>(null);
+
+export function AuthSeedProvider({
+  seed,
+  children,
+}: {
+  seed: AuthSeed | null;
+  children: ReactNode;
+}) {
+  return <AuthSeedContext.Provider value={seed}>{children}</AuthSeedContext.Provider>;
+}
 
 export function AuthProvider({ children, needsAuth }: { children: ReactNode; needsAuth: boolean }) {
   const [state, setState] = useState(initialState);
@@ -35,6 +48,7 @@ export function AuthProvider({ children, needsAuth }: { children: ReactNode; nee
     let disposed = false;
     let authUnsubscribe: (() => void) | undefined;
     let profileUnsubscribe: (() => void) | undefined;
+    let activeUid: string | undefined;
 
     async function connect() {
       const [{ onAuthChange, db, auth }, { doc, onSnapshot }] = await Promise.all([
@@ -44,6 +58,9 @@ export function AuthProvider({ children, needsAuth }: { children: ReactNode; nee
       if (disposed) return;
 
       authUnsubscribe = onAuthChange((user) => {
+        const nextUid = user?.uid;
+        if (activeUid && activeUid !== nextUid) clearPortalCache();
+        activeUid = nextUid;
         profileUnsubscribe?.();
         profileUnsubscribe = undefined;
 
@@ -110,4 +127,12 @@ export function AuthProvider({ children, needsAuth }: { children: ReactNode; nee
   return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
 }
 
-export const useAuth = () => useContext(AuthContext);
+export function useAuth() {
+  const auth = useContext(AuthContext);
+  const initialSeed = useContext(AuthSeedContext);
+  const seed =
+    auth.loading && initialSeed && (!auth.user || auth.user.uid === initialSeed.uid)
+      ? initialSeed
+      : null;
+  return useMemo(() => ({ ...auth, seed }), [auth, seed]);
+}

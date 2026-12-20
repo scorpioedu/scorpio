@@ -5,7 +5,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { collection, doc, getDocs, query, updateDoc, where } from "firebase/firestore";
+import { doc, updateDoc } from "firebase/firestore";
 import { Globe, Lock, RotateCcw, Search, ShieldAlert, ShieldCheck } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArchiveIcon as AnimatedArchive } from "@animateicons/react/lucide/archive-icon";
@@ -45,6 +45,7 @@ import { InlineTitle } from "@/components/teacher/inline-title";
 import { DueDateChip } from "@/components/teacher/due-date-chip";
 import { AssignmentActionsMenu } from "@/components/teacher/assignment-actions-menu";
 import { isLibrarySet, isPutAway } from "@/lib/assignment-listing";
+import { invalidateTeacherAssignments, loadTeacherAssignments } from "@/lib/teacher-portal-cache";
 
 type Visibility = "private" | "network" | "global";
 
@@ -151,25 +152,25 @@ function AssignmentsPageInner() {
   const uid = user?.uid;
   const load = useCallback(async () => {
     if (!uid) return;
-    const snap = await getDocs(query(collection(db, "assignments"), where("teacherId", "==", uid)));
+    const records = await loadTeacherAssignments(uid);
     // Published course sets (the library every teacher assigns from) are managed in Admin → Content,
     // so they stay out of this list; the copies assigned to a class have a courseId and are listed.
-    const own = snap.docs.filter((d) => !isLibrarySet(d.data()));
-    return own.map((d) => {
-      const a = d.data();
-      return {
-        id: d.id,
-        title: String(a.title || "Untitled assignment"),
-        dueDate: parseDueDate(a.dueDate),
-        questions: a.questions,
-        createdAt: parseDueDate(a.createdAt),
-        courseId: typeof a.courseId === "string" ? a.courseId : null,
-        visibility: (a.visibility as Visibility) || "private",
-        lockdownMode: a.lockdownMode,
-        archived: a.archivedAt != null,
-        curriculumSetKey: a.curriculumSetKey,
-      } satisfies Row;
-    });
+    const own = records.filter((a) => !isLibrarySet(a));
+    return own.map(
+      (a) =>
+        ({
+          id: a.id,
+          title: String(a.title || "Untitled assignment"),
+          dueDate: parseDueDate(a.dueDate),
+          questions: a.questions,
+          createdAt: parseDueDate(a.createdAt),
+          courseId: typeof a.courseId === "string" ? a.courseId : null,
+          visibility: (a.visibility as Visibility) || "private",
+          lockdownMode: a.lockdownMode,
+          archived: a.archivedAt != null,
+          curriculumSetKey: a.curriculumSetKey,
+        }) satisfies Row,
+    );
   }, [uid]);
 
   useEffect(() => {
@@ -261,9 +262,11 @@ function AssignmentsPageInner() {
   async function updateVisibility(row: Row, visibility: Visibility) {
     try {
       await updateDoc(doc(db, "assignments", row.id), { visibility });
+      invalidateTeacherAssignments(uid);
       patchRow(row.id, { visibility });
       undoToast(`Sharing set to ${visibility}`, async () => {
         await updateDoc(doc(db, "assignments", row.id), { visibility: row.visibility });
+        invalidateTeacherAssignments(uid);
         patchRow(row.id, { visibility: row.visibility });
       });
     } catch {
@@ -532,6 +535,7 @@ function AssignmentsPageInner() {
                         archived={row.archived}
                         onChanged={(archived) => patchRow(row.id, { archived })}
                         onDeleted={() => {
+                          invalidateTeacherAssignments(uid);
                           setRows((cur) => (cur ?? []).filter((r) => r.id !== row.id));
                           setSelected((cur) => {
                             if (!cur.has(row.id)) return cur;
