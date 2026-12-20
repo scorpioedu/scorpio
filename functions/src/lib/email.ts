@@ -10,6 +10,7 @@ const DEFAULT_REGION = "us-east-2";
 /** Space sends to stay comfortably within SES rate limits; retry on throttling. */
 const MIN_GAP_MS = 100;
 const RATE_LIMIT_RETRIES = 3;
+const CONNECT_TIMEOUT_MS = 2_500;
 const SEND_TIMEOUT_MS = 10_000;
 
 export const FOUNDER_REPLY_TO = "rushil@scorpioedu.org";
@@ -68,6 +69,8 @@ function client(credentials?: SesCredentials): SESv2Client | null {
         accessKeyId: resolved.accessKeyId,
         secretAccessKey: resolved.secretAccessKey,
       },
+      // Leave time inside the send deadline for the SDK to retry a stalled connection.
+      requestHandler: { connectionTimeout: CONNECT_TIMEOUT_MS },
     });
     cachedKey = key;
   }
@@ -102,9 +105,21 @@ async function buildInput(message: EmailMessage): Promise<SendEmailCommandInput>
   };
 }
 
-function errorCode(error: unknown): string {
-  if (error instanceof Error) return error.name;
-  return "unknown";
+function errorFields(error: unknown) {
+  if (!(error instanceof Error)) return { error: "unknown" };
+  const { cause, code, $metadata } = error as Error & {
+    cause?: unknown;
+    code?: string;
+    $metadata?: { attempts?: number; httpStatusCode?: number; requestId?: string };
+  };
+  return {
+    error: error.name,
+    ...(code ? { code } : {}),
+    ...(cause instanceof Error ? { cause: cause.name } : {}),
+    ...($metadata?.attempts !== undefined ? { attempts: $metadata.attempts } : {}),
+    ...($metadata?.httpStatusCode !== undefined ? { status: $metadata.httpStatusCode } : {}),
+    ...($metadata?.requestId ? { requestId: $metadata.requestId } : {}),
+  };
 }
 
 function isThrottled(error: unknown): boolean {
@@ -152,9 +167,7 @@ export async function sendEmail({
     logger.info(`Email sent successfully to ${maskEmail(message.to)}`, { id: data?.MessageId });
     return data;
   } catch (error) {
-    logger.error(`Failed to send email to ${maskEmail(message.to)}`, {
-      error: errorCode(error),
-    });
+    logger.error(`Failed to send email to ${maskEmail(message.to)}`, errorFields(error));
     throw error;
   }
 }
@@ -177,16 +190,15 @@ export async function sendEmailBatch({
   for (const message of messages) {
     try {
       const input = await buildInput(message);
-      await paced(() =>
+      const result = await paced(() =>
         sesClient.send(new SendEmailCommand(input), {
           abortSignal: AbortSignal.timeout(SEND_TIMEOUT_MS),
         }),
       );
       sent += 1;
+      logger.info("Email accepted by SES", { id: result?.MessageId, tag: message.tag });
     } catch (error) {
-      logger.error(`Failed to send email to ${maskEmail(message.to)}`, {
-        error: errorCode(error),
-      });
+      logger.error(`Failed to send email to ${maskEmail(message.to)}`, errorFields(error));
     }
   }
   logger.info("Batch email sent", { requested: messages.length, sent });

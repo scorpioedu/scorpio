@@ -112,6 +112,7 @@ describe("sendEmail (AWS SESv2)", () => {
     expect(m.SESv2ClientCtor).toHaveBeenCalledWith({
       region: "us-east-2",
       credentials: { accessKeyId: "env-key", secretAccessKey: "env-secret" },
+      requestHandler: { connectionTimeout: 2_500 },
     });
   });
 
@@ -151,6 +152,7 @@ describe("sendEmail (AWS SESv2)", () => {
     expect(m.SESv2ClientCtor).toHaveBeenCalledWith({
       region: "us-east-2",
       credentials: { accessKeyId: "AKIA_TEST", secretAccessKey: "SECRET_TEST" },
+      requestHandler: { connectionTimeout: 2_500 },
     });
     expect(m.send).toHaveBeenCalledWith(
       {
@@ -233,18 +235,28 @@ describe("sendEmailBatch (AWS SESv2)", () => {
       .fn()
       .mockResolvedValueOnce({ MessageId: "1" })
       .mockRejectedValueOnce(
-        Object.assign(new Error("bad address"), { name: "BadRequestException" }),
+        Object.assign(new Error("bad address"), {
+          name: "BadRequestException",
+          $metadata: { attempts: 1, httpStatusCode: 400, requestId: "ses-request" },
+        }),
       )
       .mockResolvedValueOnce({ MessageId: "3" });
     const m = load(send as unknown as SendFn);
     const sent = await m.sendEmailBatch({
       credentials: creds,
-      messages: [msg("s1@x.test"), msg("bad@x.test"), msg("s3@x.test")],
+      messages: [{ ...msg("s1@x.test"), tag: "assignment_new" }, msg("bad@x.test"), msg("s3@x.test")],
     });
     expect(sent).toBe(2);
     expect(send).toHaveBeenCalledTimes(3);
+    expect(m.logger.info).toHaveBeenCalledWith("Email accepted by SES", {
+      id: "1",
+      tag: "assignment_new",
+    });
     expect(m.logger.error).toHaveBeenCalledWith("Failed to send email to b***@x.test", {
       error: "BadRequestException",
+      attempts: 1,
+      status: 400,
+      requestId: "ses-request",
     });
   });
 
