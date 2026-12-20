@@ -115,6 +115,165 @@ test("public pages load without errors", async ({ page }) => {
   expect(errors, "uncaught errors in the browser").toEqual([]);
 });
 
+test("teacher Home warms Assignments, Courses and Gradebook before navigation", async ({
+  browser,
+}) => {
+  const db = emulatorDb();
+  const assignment = await db.collection("assignments").doc("demo-kinematics-raise").get();
+  const student = (await db.collection("users").where("email", "==", STUDENT.email).limit(1).get())
+    .docs[0];
+  const course = db.collection("courses").doc("demo-course");
+  const previousCurriculum = (await course.get()).get("curriculumId");
+  await course.update({ curriculumId: "ap-physics-1" });
+  const submission = db.collection("submissions").doc("portal-prefetch-smoke");
+  await submission.set({
+    assignmentId: assignment.id,
+    studentId: student.id,
+    studentName: "Prefetch Student",
+    courseId: "demo-course",
+    status: "graded",
+    score: 87,
+    graded: true,
+  });
+
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const courseProgress = page.waitForResponse(
+      (response) => response.ok() && response.url().includes("/api/teacher/courses/progress?"),
+    );
+    const gradebook = page.waitForRequest((request) => {
+      if (!request.url().includes("google.firestore.v1.Firestore/Listen/")) return false;
+      const payload = new URLSearchParams(request.postData() ?? "");
+      return Array.from(payload.values()).some(
+        (value) =>
+          value.includes('"collectionId":"submissions"') &&
+          value.includes('"fieldPath":"assignmentId"},"op":"EQUAL"') &&
+          value.includes(assignment.id),
+      );
+    });
+    await signInOnPage(page, "teacher", TEACHER);
+    await Promise.all([courseProgress, gradebook]);
+    await expect(page).toHaveURL(/\/teacher(\?|$)/);
+
+    await page.getByRole("link", { name: "Assignments", exact: true }).click();
+    await expect(page.getByText("Kinematics & Free Fall Practice", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Course", exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("AP Physics 1");
+    await expect(page.getByText("Loading roadmap…")).toBeHidden();
+    await page.getByRole("link", { name: "Grading", exact: true }).click();
+    await expect(page.getByRole("table", { name: "Student grades" })).toContainText("87%");
+
+    // Expire the view data and hold the revalidation request. The roadmap should still render.
+    let releaseProgress!: () => void;
+    const heldProgress = new Promise<void>((resolve) => {
+      releaseProgress = resolve;
+    });
+    await page.route("**/api/teacher/courses/progress?*", async (route) => {
+      await heldProgress;
+      await route.continue();
+    });
+    const refresh = page.waitForResponse(
+      (response) => response.ok() && response.url().includes("/api/teacher/courses/progress?"),
+    );
+    try {
+      await page.clock.setFixedTime(new Date(Date.now() + 31_000));
+      await page.getByRole("link", { name: "Course", exact: true }).click();
+      await expect(page.getByRole("button", { name: /Kinematics/ }).first()).toBeVisible();
+      await expect(page.getByText("Loading roadmap…")).toBeHidden();
+    } finally {
+      releaseProgress();
+    }
+    await refresh;
+  } finally {
+    await context.close();
+    await Promise.all([
+      submission.delete(),
+      course.update({ curriculumId: previousCurriculum ?? admin.firestore.FieldValue.delete() }),
+    ]);
+  }
+});
+
+test("student Home warms Grades and Study and stale Study renders during refresh", async ({
+  browser,
+}) => {
+  const db = emulatorDb();
+  const student = (await db.collection("users").where("email", "==", STUDENT.email).limit(1).get())
+    .docs[0];
+  const original = await db.collection("assignments").doc("demo-kinematics-raise").get();
+  const course = db.collection("courses").doc("demo-course");
+  const previousCurriculum = (await course.get()).get("curriculumId");
+  await course.update({ curriculumId: "ap-physics-1" });
+  const archived = db.collection("assignments").doc("student-prefetch-archived");
+  const submission = db.collection("submissions").doc("student-prefetch-grade");
+  await archived.set({
+    ...original.data(),
+    title: "Archived grade from cache",
+    archivedAt: new Date(),
+  });
+  await submission.set({
+    assignmentId: archived.id,
+    studentId: student.id,
+    status: "graded",
+    graded: true,
+    score: 91,
+  });
+
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    const study = page.waitForResponse(
+      (response) => response.ok() && new URL(response.url()).pathname === "/api/study/progress",
+    );
+    const olderGrade = page.waitForRequest(
+      (request) =>
+        new URL(request.url()).pathname.includes("google.firestore.v1.Firestore/Listen/") &&
+        Array.from(new URLSearchParams(request.postData() ?? "").values()).some((value) =>
+          value.includes(`/documents/assignments/${archived.id}`),
+        ),
+    );
+    await signInOnPage(page, "student", STUDENT);
+    await Promise.all([study, olderGrade]);
+    await expect(page).toHaveURL(/\/student(\?|$)/);
+
+    await page.getByRole("link", { name: "Assignments", exact: true }).first().click();
+    await expect(
+      page.getByText("Kinematics & Free Fall Practice", { exact: true }).first(),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Grades", exact: true }).click();
+    await expect(page.getByText("Archived grade from cache", { exact: true })).toBeVisible();
+
+    let releaseProgress!: () => void;
+    const heldProgress = new Promise<void>((resolve) => {
+      releaseProgress = resolve;
+    });
+    await page.route("**/api/study/progress", async (route) => {
+      await heldProgress;
+      await route.continue();
+    });
+    const refresh = page.waitForResponse(
+      (response) => response.ok() && new URL(response.url()).pathname === "/api/study/progress",
+    );
+    try {
+      await page.clock.setFixedTime(new Date(Date.now() + 31_000));
+      await page.getByRole("button", { name: "Study", exact: true }).click();
+      await page.getByRole("link", { name: "Study", exact: true }).click();
+      await expect(page.getByRole("combobox", { name: "Course" })).toContainText("AP Physics 1");
+      await expect(page.getByRole("status", { name: "Loading your topics" })).toBeHidden();
+    } finally {
+      releaseProgress();
+    }
+    await refresh;
+  } finally {
+    await context.close();
+    await Promise.all([
+      submission.delete(),
+      archived.delete(),
+      course.update({ curriculumId: previousCurriculum ?? admin.firestore.FieldValue.delete() }),
+    ]);
+  }
+});
+
 test("signing out clears the portal identity before another user signs in", async ({ browser }) => {
   const { page, context } = await signIn(browser, "teacher");
   try {

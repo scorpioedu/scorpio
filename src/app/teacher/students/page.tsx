@@ -32,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { errorMessage } from "@/lib/error-utils";
+import { invalidateTeacherResults } from "@/lib/teacher-portal-cache";
 
 interface Student {
   id: string;
@@ -169,6 +170,7 @@ export default function StudentsPage() {
   const deleteStudent = async (studentId: string) => {
     try {
       await cleanupStudentData(studentId, undefined, true);
+      if (user) invalidateTeacherResults(user.uid);
       setStudents(students.filter((s) => s.id !== studentId));
       toast.success("Student records removed.");
     } catch (error: unknown) {

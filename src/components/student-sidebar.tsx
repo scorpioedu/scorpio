@@ -6,6 +6,8 @@ import { NAV_ANIMATED_ICONS } from "./nav-animated-icons";
 import { useStudentAi } from "@/contexts/student-ai-context";
 import { CLEAR_CHROME } from "./chrome-look";
 
+const prefetchStudentPages = process.env.NEXT_PUBLIC_PORTAL_FRONTLOADING === "on" || undefined;
+
 // Five pages, one question each: what now (Home), what's due (Assignments), how did I do
 // (Grades), my study tools (Study), help if I want it (Raise, only when the teacher has turned it
 // on for the class). `match` lists the routes each
@@ -18,12 +20,14 @@ export const studentNavSections: NavSection[] = [
       {
         href: "/student/assignments",
         label: "Assignments",
+        prefetch: prefetchStudentPages,
         icon: NAV_ANIMATED_ICONS.assignments,
         match: ["/student/assignment-view"],
       },
       {
         href: "/student/grades",
         label: "Grades",
+        prefetch: prefetchStudentPages,
         icon: NAV_ANIMATED_ICONS.grading,
         match: ["/student/submissions"],
       },
@@ -38,6 +42,7 @@ export const studentNavSections: NavSection[] = [
           {
             href: "/student/study",
             label: "Study",
+            prefetch: prefetchStudentPages,
             match: ["/student/courses", "/student/lessons", "/student/guides"],
           },
           { href: "/student/notebook", label: "Notebook" },

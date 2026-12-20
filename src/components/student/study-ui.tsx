@@ -2,10 +2,17 @@
 
 // The student app's Study progress hook. The display pieces the Study pages share live in the
 // Firebase-free `./study-display` and are re-exported here, so pages can import both from one place.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 import { useAuth } from "@/contexts/auth-context";
-import { authenticatedFetch } from "@/lib/authenticated-fetch";
-import { loadProgress, type ProgressReply } from "@/lib/study/client";
+import type { ProgressReply } from "@/lib/study/client";
+import { usePortalResource } from "@/hooks/use-portal-resource";
+import { setCached } from "@/lib/portal-cache";
+import { auth } from "@/lib/firebase";
+import {
+  invalidateStudentStudyProgress,
+  loadStudentStudyProgress,
+  studentStudyProgressKey,
+} from "@/lib/study/student-progress";
 
 export {
   Eyebrow,
@@ -30,38 +37,33 @@ export type StudyProgressState =
 
 /** The signed-in student's Study progress, loaded once the account is ready, with a reload. */
 export function useStudyProgress(): StudyProgressState & {
-  reload: () => void;
+  reload: () => Promise<void>;
   setProgress: (p: ProgressReply) => void;
 } {
-  const { user } = useAuth();
-  const [state, setState] = useState<StudyProgressState>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
+  const { user, role } = useAuth();
+  const uid = role === "student" ? user?.uid : undefined;
+  const key = uid ? studentStudyProgressKey(uid) : null;
+  const load = useCallback(async () => (uid ? loadStudentStudyProgress(uid) : undefined), [uid]);
+  const resource = usePortalResource(key, load);
 
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-    loadProgress(authenticatedFetch)
-      .then((progress) => active && setState({ status: "ready", progress }))
-      .catch(
-        (e: unknown) =>
-          active &&
-          setState({
-            status: "error",
-            message: e instanceof Error ? e.message : "Could not load your progress.",
-          }),
-      );
-    return () => {
-      active = false;
-    };
-  }, [user, attempt]);
-
-  const reload = useCallback(() => {
-    setState({ status: "loading" });
-    setAttempt((n) => n + 1);
-  }, []);
+  const reload = useCallback(async () => {
+    if (!uid) return;
+    invalidateStudentStudyProgress(uid);
+    await loadStudentStudyProgress(uid).catch(() => undefined);
+  }, [uid]);
   const setProgress = useCallback(
-    (progress: ProgressReply) => setState({ status: "ready", progress }),
-    [],
+    (progress: ProgressReply) => {
+      if (!uid || !key || auth.currentUser?.uid !== uid) return;
+      invalidateStudentStudyProgress(uid);
+      setCached(key, progress);
+    },
+    [uid, key],
   );
+
+  const state: StudyProgressState = resource.data
+    ? { status: "ready", progress: resource.data }
+    : resource.failed
+      ? { status: "error", message: "Could not load your progress." }
+      : { status: "loading" };
   return { ...state, reload, setProgress };
 }

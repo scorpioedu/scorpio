@@ -5,6 +5,8 @@ import { NAV_ANIMATED_ICONS } from "./nav-animated-icons";
 import { CLEAR_CHROME } from "./chrome-look";
 import { AppSidebar, type AppSidebarProps, type NavSection } from "./app-sidebar";
 
+const prefetchTeachingPages = process.env.NEXT_PUBLIC_PORTAL_FRONTLOADING === "on" || undefined;
+
 // Five pages for the teaching loop; Raise and Department sit at the bottom (Sustainability lives in Settings).
 // `match` lists the routes each page groups, so the item stays active on them
 // (the in-page tabs for those groups live in components/teacher/section-tabs.tsx).
@@ -12,17 +14,24 @@ export const teacherNavSections: NavSection[] = [
   {
     items: [
       { href: "/teacher", label: "Home", icon: NAV_ANIMATED_ICONS.home },
-      { href: "/teacher/courses", label: "Course", icon: NAV_ANIMATED_ICONS.course },
+      {
+        href: "/teacher/courses",
+        label: "Course",
+        icon: NAV_ANIMATED_ICONS.course,
+        prefetch: prefetchTeachingPages,
+      },
       {
         href: "/teacher/assignments",
         label: "Assignments",
         icon: NAV_ANIMATED_ICONS.assignments,
+        prefetch: prefetchTeachingPages,
         match: ["/teacher/waypoints", "/teacher/create", "/teacher/assignment-view"],
       },
       {
         href: "/teacher/grades",
         label: "Grading",
         icon: NAV_ANIMATED_ICONS.grading,
+        prefetch: prefetchTeachingPages,
         match: ["/teacher/insights", "/teacher/submission"],
       },
       {

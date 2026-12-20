@@ -28,6 +28,8 @@ import { errorMessage } from "@/lib/error-utils";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { SaveBar } from "@/components/teacher/save-bar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useAuth } from "@/contexts/auth-context";
+import { invalidateTeacherResults } from "@/lib/teacher-portal-cache";
 
 interface Question {
   id: string;
@@ -79,6 +81,7 @@ interface Assignment {
 }
 
 export default function GradeSubmissionPage() {
+  const { user } = useAuth();
   const searchParams = useSearchParams();
   const id = searchParams ? (searchParams.get("id") ?? "") : "";
   const router = useRouter();
@@ -191,6 +194,7 @@ export default function GradeSubmissionPage() {
       });
 
       if (response.ok) {
+        if (user) invalidateTeacherResults(user.uid);
         const result = (await response.json().catch(() => ({}))) as {
           drafts?: Record<string, AiDraft>;
         };
@@ -322,6 +326,7 @@ export default function GradeSubmissionPage() {
         // The teacher has looked at the whole submission, so nothing is waiting for review.
         reviewQuestions: [],
       });
+      if (user) invalidateTeacherResults(user.uid);
 
       // The drafts are now the released grade (as edited); nothing is held any more.
       if (draftCount > 0) {

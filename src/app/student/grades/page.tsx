@@ -1,11 +1,15 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
-import { collection, query, where, getDocs, getDoc, doc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { useCallback, useState, useMemo } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { useRefreshStudentPortalOnOpen, useStudentPortal } from "@/contexts/student-portal-context";
-import { fetchCached, portalKey } from "@/lib/portal-cache";
+import { invalidateCache } from "@/lib/portal-cache";
+import { usePortalResource } from "@/hooks/use-portal-resource";
+import {
+  loadStudentGradeDetails,
+  missingStudentGradeAssignments,
+  studentGradeDetailsKey,
+} from "@/lib/student-grade-details";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Award, CheckCircle2, Clock, FileCheck2 } from "lucide-react";
@@ -15,9 +19,7 @@ import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/luci
 import type { LucideIcon } from "lucide-react";
 import { TONE, pillClass, scoreTone } from "@/components/student/tones";
 import {
-  assignmentIdsOf,
   buildSubmissionRows,
-  loadAssignments,
   type AssignmentInfo,
   type RawSubmission,
 } from "@/lib/student-submissions";
@@ -51,13 +53,6 @@ const RECENT_SLOTS = 12;
 
 const hasAnswers = (s: Submission) => s.graded && Array.isArray(s.answers) && s.answers.length > 0;
 
-interface ExtraLookupState {
-  resolvedKey: string;
-  extraAssignments: Map<string, AssignmentInfo | null>;
-  resolvedScope: { courseId: string | null; teacherId: string | null } | null;
-  error: boolean;
-}
-
 export default function StudentGradesPage() {
   const { user } = useAuth();
   const {
@@ -71,17 +66,9 @@ export default function StudentGradesPage() {
     refresh,
   } = useStudentPortal();
   useRefreshStudentPortalOnOpen();
-  const [retryTick, setRetryTick] = useState(0);
   // Rows showing their problems. Until the student opens or closes one, the newest graded
   // submission with problems is open.
   const [openRows, setOpenRows] = useState<Set<string> | null>(null);
-  const [extraLookup, setExtraLookup] = useState<ExtraLookupState>({
-    resolvedKey: "",
-    extraAssignments: new Map(),
-    resolvedScope: null,
-    error: false,
-  });
-
   const uid = user?.uid;
 
   const rawSubmissions = useMemo<RawSubmission[]>(
@@ -102,131 +89,38 @@ export default function StudentGradesPage() {
   }, [portalAssignments]);
 
   const missingIds = useMemo(
-    () => assignmentIdsOf(rawSubmissions).filter((id) => !portalAssignmentMap.has(id)),
-    [rawSubmissions, portalAssignmentMap],
+    () => missingStudentGradeAssignments(portalAssignments, portalSubmissions),
+    [portalAssignments, portalSubmissions],
   );
-
-  const needsLegacyCodeLookup = Boolean(dataReady && portalTeacherId && !portalCourseId);
-  const needsExtraLookup = dataReady && (missingIds.length > 0 || needsLegacyCodeLookup);
-  const lookupKey = needsExtraLookup
-    ? `${uid ?? ""}:${portalCourseId ?? ""}:${portalTeacherId ?? ""}:${missingIds.join(",")}:${retryTick}`
-    : "";
-
-  useEffect(() => {
-    if (!needsExtraLookup || !lookupKey) return;
-    let active = true;
-
-    async function fetchExtra() {
-      try {
-        let resolvedScope: { courseId: string | null; teacherId: string | null } | null = null;
-        const extraMap = new Map<string, AssignmentInfo | null>();
-
-        let effectiveCourseId = portalCourseId;
-        let effectiveTeacherId = portalTeacherId;
-
-        if (effectiveTeacherId && !effectiveCourseId) {
-          const codeMatch = await getDocs(
-            query(collection(db, "courses"), where("code", "==", effectiveTeacherId.trim())),
-          );
-          if (!codeMatch.empty) {
-            const courseDoc = codeMatch.docs[0];
-            const courseData = courseDoc.data();
-            effectiveCourseId = courseDoc.id;
-            effectiveTeacherId =
-              typeof courseData.teacherId === "string" ? courseData.teacherId : effectiveTeacherId;
-            resolvedScope = { courseId: effectiveCourseId, teacherId: effectiveTeacherId };
-
-            const classAssignmentsSnap = await getDocs(
-              query(
-                collection(db, "assignments"),
-                where("courseId", "==", effectiveCourseId),
-                where("answerKeySeparated", "==", true),
-              ),
-            ).catch(() => null);
-            if (classAssignmentsSnap) {
-              for (const d of classAssignmentsSnap.docs) {
-                extraMap.set(d.id, d.data() as AssignmentInfo);
-              }
-            }
-          }
-        }
-
-        const remainingIds = missingIds.filter((id) => !extraMap.has(id));
-        if (remainingIds.length > 0) {
-          const loaded = await loadAssignments(
-            remainingIds,
-            async (id) => {
-              const fetchDoc = async () => {
-                const assignmentDoc = await getDoc(doc(db, "assignments", id));
-                return assignmentDoc.exists() ? (assignmentDoc.data() as AssignmentInfo) : null;
-              };
-              return uid
-                ? fetchCached(portalKey("student", uid, "assignmentInfo", id), fetchDoc, {
-                    staleTimeMs: 5 * 60_000,
-                    force: retryTick > 0,
-                  })
-                : fetchDoc();
-            },
-            (id, e) => console.error("Could not read assignment", id, e),
-          );
-          for (const [id, info] of loaded) {
-            extraMap.set(id, info);
-          }
-        }
-
-        if (!active) return;
-        setExtraLookup({
-          resolvedKey: lookupKey,
-          extraAssignments: extraMap,
-          resolvedScope,
-          error: false,
-        });
-      } catch (error) {
-        console.error("Error fetching grades:", error);
-        if (!active) return;
-        setExtraLookup({
-          resolvedKey: lookupKey,
-          extraAssignments: new Map(),
-          resolvedScope: null,
-          error: true,
-        });
-      }
-    }
-
-    void fetchExtra();
-    return () => {
-      active = false;
-    };
-  }, [needsExtraLookup, lookupKey, portalCourseId, portalTeacherId, missingIds, uid, retryTick]);
-
-  const loadError =
-    enrollmentError ||
-    dataError ||
-    (needsExtraLookup && extraLookup.resolvedKey === lookupKey && extraLookup.error);
-  const loading =
-    !loadError && (!dataReady || (needsExtraLookup && extraLookup.resolvedKey !== lookupKey));
+  const needsDetails = missingIds.length > 0 || (!!portalTeacherId && !portalCourseId);
+  const lookupKey =
+    uid && dataReady && needsDetails
+      ? studentGradeDetailsKey(uid, portalCourseId, portalTeacherId, missingIds)
+      : null;
+  const loadDetails = useCallback(
+    async () =>
+      uid && needsDetails
+        ? loadStudentGradeDetails(uid, portalCourseId, portalTeacherId, missingIds)
+        : undefined,
+    [uid, needsDetails, portalCourseId, portalTeacherId, missingIds],
+  );
+  const details = usePortalResource(lookupKey, loadDetails);
+  const loadError = enrollmentError || dataError || details.failed;
+  const loading = !loadError && !dataReady;
+  const loadingDetails = !!lookupKey && !details.data && !details.failed;
 
   const submissions = useMemo<Submission[]>(() => {
-    if (!dataReady || (needsExtraLookup && extraLookup.resolvedKey !== lookupKey)) return [];
+    if (!dataReady) return [];
     const mergedAssignments = new Map(portalAssignmentMap);
-    if (needsExtraLookup && extraLookup.resolvedKey === lookupKey) {
-      for (const [id, info] of extraLookup.extraAssignments) {
-        if (!mergedAssignments.has(id)) {
-          mergedAssignments.set(id, info);
-        }
-      }
+    for (const [id, info] of details.data?.assignments ?? []) {
+      if (!mergedAssignments.has(id)) mergedAssignments.set(id, info);
     }
-    const scope =
-      needsExtraLookup && extraLookup.resolvedKey === lookupKey && extraLookup.resolvedScope
-        ? extraLookup.resolvedScope
-        : { courseId: portalCourseId, teacherId: portalTeacherId };
+    const scope = details.data?.scope ?? { courseId: portalCourseId, teacherId: portalTeacherId };
     return buildSubmissionRows(rawSubmissions, mergedAssignments, scope) as Submission[];
   }, [
     dataReady,
     portalAssignmentMap,
-    needsExtraLookup,
-    extraLookup,
-    lookupKey,
+    details.data,
     portalCourseId,
     portalTeacherId,
     rawSubmissions,
@@ -275,7 +169,7 @@ export default function StudentGradesPage() {
             variant="outline"
             size="sm"
             onClick={() => {
-              setRetryTick((n) => n + 1);
+              if (lookupKey) invalidateCache(lookupKey);
               void refresh({ force: true });
             }}
           >
@@ -341,10 +235,17 @@ export default function StudentGradesPage() {
         <h2 id="grade-history" className="text-lg font-semibold">
           Turned in
         </h2>
-        {submissions.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-border p-6 text-sm text-muted-foreground">
-            Work you turn in shows up here, with its score once your teacher grades it.
+        {loadingDetails && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Checking older assignments…
           </p>
+        )}
+        {submissions.length === 0 ? (
+          !loadingDetails && (
+            <p className="rounded-2xl border border-dashed border-border p-6 text-sm text-muted-foreground">
+              Work you turn in shows up here, with its score once your teacher grades it.
+            </p>
+          )
         ) : (
           <ul className="overflow-hidden rounded-2xl border border-border bg-card divide-y divide-border">
             {submissions.map((submission) => {

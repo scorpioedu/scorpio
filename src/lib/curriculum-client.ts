@@ -2,17 +2,25 @@
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { ClassAssignment, PublishedSet } from "@/lib/curriculum-roadmap";
+import type { SetProgress, UnitInsight } from "@/lib/course-progress";
 import { fetchCached, portalKey } from "@/lib/portal-cache";
+import { authenticatedFetch } from "@/lib/authenticated-fetch";
+import { loadTeacherAssignments, type TeacherAssignmentRecord } from "@/lib/teacher-portal-cache";
 
 const PUBLISHED_SETS_STALE_MS = 10 * 60_000;
+const CLASS_DATA_STALE_MS = 30_000;
 
 export interface PublishedSetInfo extends PublishedSet {
   title: string;
 }
 
+export function publishedSetsKey(curriculumId: string) {
+  return portalKey("published-sets", curriculumId);
+}
+
 export async function loadPublishedSets(curriculumId: string): Promise<PublishedSetInfo[]> {
   return fetchCached(
-    portalKey("published-sets", curriculumId),
+    publishedSetsKey(curriculumId),
     async () => {
       const snap = await getDocs(
         query(
@@ -38,6 +46,37 @@ export async function loadPublishedSets(curriculumId: string): Promise<Published
   );
 }
 
+export interface ClassProgress {
+  students: number;
+  sets: Record<string, SetProgress>;
+  units: UnitInsight[];
+}
+
+export function teacherCourseDataKey(uid: string, classId: string, curriculumId: string) {
+  return portalKey("teacher", uid, "course-data", classId, curriculumId);
+}
+
+export function loadTeacherCourseData(uid: string, classId: string, curriculumId: string) {
+  return fetchCached(
+    teacherCourseDataKey(uid, classId, curriculumId),
+    async () => {
+      const params = new URLSearchParams({ courseId: classId, curriculumId });
+      const [assignments, progress] = await Promise.all([
+        loadTeacherAssignments(uid).then((records) =>
+          records.filter((assignment) => assignment.courseId === classId).map(toClassAssignment),
+        ),
+        authenticatedFetch(`/api/teacher/courses/progress?${params}`)
+          .then(async (response) =>
+            response.ok ? ((await response.json()) as ClassProgress) : null,
+          )
+          .catch(() => null),
+      ]);
+      return { assignments, progress };
+    },
+    { staleTimeMs: CLASS_DATA_STALE_MS },
+  );
+}
+
 function toDate(v: unknown): Date | null {
   const t = v as { toDate?: () => Date } | string | number | null | undefined;
   if (!t) return null;
@@ -46,6 +85,18 @@ function toDate(v: unknown): Date | null {
       ? t.toDate()
       : new Date(t as string | number);
   return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function toClassAssignment(assignment: TeacherAssignmentRecord): ClassAssignment {
+  return {
+    id: assignment.id,
+    title: String(assignment.title || "Untitled"),
+    curriculumId: assignment.curriculumId,
+    curriculumSetKey: assignment.curriculumSetKey,
+    dueDate: toDate(assignment.dueDate),
+    archived: assignment.archivedAt != null,
+    ...(Array.isArray(assignment.questions) ? { questionCount: assignment.questions.length } : {}),
+  };
 }
 
 /** The teacher's own assignments in one class (those that came from a course set carry curriculumSetKey). */
@@ -60,13 +111,5 @@ export async function loadClassAssignments(
       where("courseId", "==", courseId),
     ),
   );
-  return snap.docs.map((d) => ({
-    id: d.id,
-    title: String(d.data().title || "Untitled"),
-    curriculumId: d.data().curriculumId,
-    curriculumSetKey: d.data().curriculumSetKey,
-    dueDate: toDate(d.data().dueDate),
-    archived: d.data().archivedAt != null,
-    ...(Array.isArray(d.data().questions) ? { questionCount: d.data().questions.length } : {}),
-  }));
+  return snap.docs.map((d) => toClassAssignment({ ...d.data(), id: d.id }));
 }

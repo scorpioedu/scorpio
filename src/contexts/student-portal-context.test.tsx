@@ -124,15 +124,15 @@ describe("student-portal-context", () => {
       "/student/assignments",
       "/student/grades",
       "/student/assignment-view",
+      "/student/study",
+      "/student/courses/ap-physics-1/unit-1",
     ])
       expect(routeNeedsPortalData(path)).toBe(true);
     for (const path of [
-      "/student/study",
       "/student/study/practice",
       "/student/notebook",
       "/student/tutor",
       "/student/vault",
-      "/student/courses/ap-physics-1/unit-1",
     ])
       expect(routeNeedsPortalData(path)).toBe(false);
     // Unknown path: keep loading.

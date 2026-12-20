@@ -854,6 +854,7 @@ export interface AnimatedSidebarMenuSubButtonProps {
   children: ReactNode;
   icon?: ReactNode;
   href?: string;
+  prefetch?: boolean;
   isActive?: boolean;
   disabled?: boolean;
   closeOnSelect?: boolean;
@@ -867,6 +868,7 @@ export function AnimatedSidebarMenuSubButton({
   children,
   icon,
   href,
+  prefetch,
   isActive = false,
   disabled = false,
   closeOnSelect = true,
@@ -907,6 +909,7 @@ export function AnimatedSidebarMenuSubButton({
   return href ? (
     <MotionLink
       href={href}
+      prefetch={prefetch}
       target={target}
       rel={rel ?? (target === "_blank" ? "noreferrer noopener" : undefined)}
       aria-current={isActive ? "page" : undefined}
@@ -942,6 +945,7 @@ export interface AnimatedSidebarMenuButtonProps extends Omit<
   icon?: ReactNode;
   badge?: ReactNode;
   href?: string;
+  prefetch?: boolean;
   isActive?: boolean;
   ariaExpanded?: boolean;
   disabled?: boolean;
@@ -980,6 +984,7 @@ export const AnimatedSidebarMenuButton = forwardRef<
     icon,
     badge,
     href,
+    prefetch,
     isActive = false,
     ariaExpanded,
     disabled = false,
@@ -1091,6 +1096,7 @@ export const AnimatedSidebarMenuButton = forwardRef<
       {...(props as unknown as ComponentProps<typeof MotionLink>)}
       ref={forwardedRef as ForwardedRef<HTMLAnchorElement>}
       href={href}
+      prefetch={prefetch}
       target={target}
       rel={rel ?? (target === "_blank" ? "noreferrer noopener" : undefined)}
       aria-current={isActive ? "page" : undefined}

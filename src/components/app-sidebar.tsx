@@ -52,6 +52,7 @@ const TAGGED_ROW =
 
 interface NavLink {
   href: string;
+  prefetch?: boolean;
   label: string;
   icon: AnimatedIcon;
   badge?: string;
@@ -63,6 +64,7 @@ interface NavLink {
 
 interface NavChild {
   href: string;
+  prefetch?: boolean;
   label: string;
   /** Other route prefixes that also mark this child active. */
   match?: string[];
@@ -590,6 +592,7 @@ export function AppSidebar({
                               <AnimatedSidebarMenuSubItem key={child.href}>
                                 <AnimatedSidebarMenuSubButton
                                   href={sample ? undefined : child.href}
+                                  prefetch={child.prefetch}
                                   isActive={isNavLinkActive(child, currentPath)}
                                   onSelect={sample ? () => sample.onSelect(child.href) : undefined}
                                   className={cn(
@@ -613,6 +616,7 @@ export function AppSidebar({
                       <AnimatedSidebarMenuItem key={item.href}>
                         <NavMenuButton
                           href={sample ? undefined : item.href}
+                          prefetch={item.prefetch}
                           isActive={isActive}
                           className={!clear && tag ? TAGGED_ROW : undefined}
                           onSelect={sample ? () => sample.onSelect(item.href) : undefined}

@@ -210,7 +210,7 @@ export default function UnitGuideClient({
   const curriculum = getCurriculum(curriculumId)!;
   const written = hasContent(curriculum);
   const data = useCourseData(curriculumId);
-  const { classes, selected, published, classAssignments, progress, classLoaded } = data;
+  const { classes, selected, published, classAssignments, progress, classLoaded, loadError } = data;
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
   // #lessons opens the Lessons tab; a link to #topic-4-1 (or a mistake in it) also opens that lesson.
   // (Nothing of the tabs is rendered until the classes have loaded in the browser, so reading the
@@ -490,7 +490,9 @@ export default function UnitGuideClient({
                         <StatusMark status={st} label={false} className="size-3.5" />
                         <span className="font-medium">
                           {hasClass && !classReady
-                            ? "Loading…"
+                            ? loadError
+                              ? "Class data unavailable"
+                              : "Loading…"
                             : hasClass || !s.published
                               ? s.paper
                                 ? "Done on paper"
