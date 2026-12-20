@@ -66,14 +66,13 @@ export function TeacherShell({
   // Raise is full-screen like the student version: it has its own chat list and a way back.
   const fullScreen = pathname?.startsWith("/teacher/raise") ?? false;
   // A worksheet (/teacher/print) is the paper itself: nothing around it, and the page scrolls (and
-  // prints) whole instead of inside the app's scrolling pane.
+  // prints) whole instead of inside the app's scrolling pane. It needs the client UID on mount
+  // to restore the teacher's saved worksheet edits.
   if (pathname?.startsWith("/teacher/print"))
     return (
-      <AuthSeedProvider seed={initialAuth}>
-        <ProtectedRoute allowedRole="teacher">
-          <SelectedClassProvider>{children}</SelectedClassProvider>
-        </ProtectedRoute>
-      </AuthSeedProvider>
+      <ProtectedRoute allowedRole="teacher">
+        <SelectedClassProvider>{children}</SelectedClassProvider>
+      </ProtectedRoute>
     );
 
   return (
