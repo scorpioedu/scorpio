@@ -1,29 +1,41 @@
-// Browser-side reads for course roadmaps. Both queries are single-field equality filters (no composite
-// index): published sets are global assignments filtered by curriculumId in the browser.
+// Browser-side reads for course roadmaps. Published sets are global assignments in one curriculum.
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { ClassAssignment, PublishedSet } from "@/lib/curriculum-roadmap";
+import { fetchCached, portalKey } from "@/lib/portal-cache";
+
+const PUBLISHED_SETS_STALE_MS = 10 * 60_000;
 
 export interface PublishedSetInfo extends PublishedSet {
   title: string;
 }
 
 export async function loadPublishedSets(curriculumId: string): Promise<PublishedSetInfo[]> {
-  const snap = await getDocs(
-    query(collection(db, "assignments"), where("visibility", "==", "global")),
+  return fetchCached(
+    portalKey("published-sets", curriculumId),
+    async () => {
+      const snap = await getDocs(
+        query(
+          collection(db, "assignments"),
+          where("visibility", "==", "global"),
+          where("curriculumId", "==", curriculumId),
+        ),
+      );
+      const out: PublishedSetInfo[] = [];
+      for (const d of snap.docs) {
+        const data = d.data();
+        if (typeof data.curriculumSetKey !== "string") continue;
+        out.push({
+          id: d.id,
+          curriculumSetKey: data.curriculumSetKey,
+          title: String(data.title || "Untitled"),
+          questionCount: Array.isArray(data.questions) ? data.questions.length : 0,
+        });
+      }
+      return out;
+    },
+    { staleTimeMs: PUBLISHED_SETS_STALE_MS },
   );
-  const out: PublishedSetInfo[] = [];
-  for (const d of snap.docs) {
-    const data = d.data();
-    if (data.curriculumId !== curriculumId || typeof data.curriculumSetKey !== "string") continue;
-    out.push({
-      id: d.id,
-      curriculumSetKey: data.curriculumSetKey,
-      title: String(data.title || "Untitled"),
-      questionCount: Array.isArray(data.questions) ? data.questions.length : 0,
-    });
-  }
-  return out;
 }
 
 function toDate(v: unknown): Date | null {

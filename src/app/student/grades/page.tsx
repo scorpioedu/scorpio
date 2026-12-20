@@ -4,6 +4,8 @@ import { useEffect, useState, useMemo } from "react";
 import { collection, query, where, getDocs, getDoc, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
+import { useRefreshStudentPortalOnOpen, useStudentPortal } from "@/contexts/student-portal-context";
+import { fetchCached, portalKey } from "@/lib/portal-cache";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Award, CheckCircle2, Clock, FileCheck2 } from "lucide-react";
@@ -49,116 +51,186 @@ const RECENT_SLOTS = 12;
 
 const hasAnswers = (s: Submission) => s.graded && Array.isArray(s.answers) && s.answers.length > 0;
 
+interface ExtraLookupState {
+  resolvedKey: string;
+  extraAssignments: Map<string, AssignmentInfo | null>;
+  resolvedScope: { courseId: string | null; teacherId: string | null } | null;
+  error: boolean;
+}
+
 export default function StudentGradesPage() {
-  const { user, profile } = useAuth();
-  const [submissions, setSubmissions] = useState<Submission[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [retry, setRetry] = useState(0);
+  const { user } = useAuth();
+  const {
+    courseId: portalCourseId,
+    teacherId: portalTeacherId,
+    assignments: portalAssignments,
+    submissions: portalSubmissions,
+    dataReady,
+    enrollmentError,
+    dataError,
+    refresh,
+  } = useStudentPortal();
+  useRefreshStudentPortalOnOpen();
+  const [retryTick, setRetryTick] = useState(0);
   // Rows showing their problems. Until the student opens or closes one, the newest graded
   // submission with problems is open.
   const [openRows, setOpenRows] = useState<Set<string> | null>(null);
+  const [extraLookup, setExtraLookup] = useState<ExtraLookupState>({
+    resolvedKey: "",
+    extraAssignments: new Map(),
+    resolvedScope: null,
+    error: false,
+  });
 
   const uid = user?.uid;
-  const profileTeacherId = profile?.teacherId;
-  const profileCourseId = profile?.courseId;
+
+  const rawSubmissions = useMemo<RawSubmission[]>(
+    () => portalSubmissions.map((s) => ({ id: s.id, data: s as RawSubmission["data"] })),
+    [portalSubmissions],
+  );
+
+  const portalAssignmentMap = useMemo(() => {
+    const map = new Map<string, AssignmentInfo | null>();
+    for (const a of portalAssignments) {
+      map.set(a.id, {
+        title: a.title,
+        courseId: a.courseId,
+        teacherId: a.teacherId,
+      });
+    }
+    return map;
+  }, [portalAssignments]);
+
+  const missingIds = useMemo(
+    () => assignmentIdsOf(rawSubmissions).filter((id) => !portalAssignmentMap.has(id)),
+    [rawSubmissions, portalAssignmentMap],
+  );
+
+  const needsLegacyCodeLookup = Boolean(dataReady && portalTeacherId && !portalCourseId);
+  const needsExtraLookup = dataReady && (missingIds.length > 0 || needsLegacyCodeLookup);
+  const lookupKey = needsExtraLookup
+    ? `${uid ?? ""}:${portalCourseId ?? ""}:${portalTeacherId ?? ""}:${missingIds.join(",")}:${retryTick}`
+    : "";
 
   useEffect(() => {
+    if (!needsExtraLookup || !lookupKey) return;
     let active = true;
-    async function fetchGrades() {
-      if (!uid) return;
-      setLoadError(false);
 
+    async function fetchExtra() {
       try {
-        let studentTeacherId = profileTeacherId;
-        let studentCourseId = profileCourseId;
+        let resolvedScope: { courseId: string | null; teacherId: string | null } | null = null;
+        const extraMap = new Map<string, AssignmentInfo | null>();
 
-        if (!studentTeacherId || !studentCourseId) {
-          try {
-            const studentDoc = await getDoc(doc(db, "students", uid));
-            if (studentDoc.exists()) {
-              const studentData = studentDoc.data();
-              studentTeacherId = studentTeacherId || studentData.teacherId;
-              studentCourseId = studentCourseId || studentData.courseId;
-            }
-          } catch (e) {
-            console.error("Could not fetch legacy student profile", e);
-          }
-        }
+        let effectiveCourseId = portalCourseId;
+        let effectiveTeacherId = portalTeacherId;
 
-        if (studentTeacherId && !studentCourseId) {
+        if (effectiveTeacherId && !effectiveCourseId) {
           const codeMatch = await getDocs(
-            query(collection(db, "courses"), where("code", "==", studentTeacherId.trim())),
+            query(collection(db, "courses"), where("code", "==", effectiveTeacherId.trim())),
           );
           if (!codeMatch.empty) {
             const courseDoc = codeMatch.docs[0];
             const courseData = courseDoc.data();
-            studentCourseId = courseDoc.id;
-            studentTeacherId = courseData.teacherId;
-          }
-        }
+            effectiveCourseId = courseDoc.id;
+            effectiveTeacherId =
+              typeof courseData.teacherId === "string" ? courseData.teacherId : effectiveTeacherId;
+            resolvedScope = { courseId: effectiveCourseId, teacherId: effectiveTeacherId };
 
-        const submissionsPromise = getDocs(
-          query(collection(db, "submissions"), where("studentId", "==", uid)),
-        );
-        const classAssignmentsPromise = studentCourseId
-          ? getDocs(
+            const classAssignmentsSnap = await getDocs(
               query(
                 collection(db, "assignments"),
-                where("courseId", "==", studentCourseId),
+                where("courseId", "==", effectiveCourseId),
                 where("answerKeySeparated", "==", true),
               ),
-            ).catch(() => null)
-          : Promise.resolve(null);
-
-        const [snapshot, classAssignmentsSnap] = await Promise.all([
-          submissionsPromise,
-          classAssignmentsPromise,
-        ]);
-        if (!active) return;
-
-        const raw: RawSubmission[] = snapshot.docs.map((d) => ({ id: d.id, data: d.data() }));
-        const assignments = new Map<string, AssignmentInfo | null>();
-        if (classAssignmentsSnap) {
-          for (const d of classAssignmentsSnap.docs) {
-            assignments.set(d.id, d.data() as AssignmentInfo);
+            ).catch(() => null);
+            if (classAssignmentsSnap) {
+              for (const d of classAssignmentsSnap.docs) {
+                extraMap.set(d.id, d.data() as AssignmentInfo);
+              }
+            }
           }
         }
 
-        // Only fetch per-doc for assignments not already returned by the class query.
-        const missingIds = assignmentIdsOf(raw).filter((id) => !assignments.has(id));
-        if (missingIds.length > 0) {
-          const extra = await loadAssignments(
-            missingIds,
+        const remainingIds = missingIds.filter((id) => !extraMap.has(id));
+        if (remainingIds.length > 0) {
+          const loaded = await loadAssignments(
+            remainingIds,
             async (id) => {
-              const assignmentDoc = await getDoc(doc(db, "assignments", id));
-              return assignmentDoc.exists() ? (assignmentDoc.data() as AssignmentInfo) : null;
+              const fetchDoc = async () => {
+                const assignmentDoc = await getDoc(doc(db, "assignments", id));
+                return assignmentDoc.exists() ? (assignmentDoc.data() as AssignmentInfo) : null;
+              };
+              return uid
+                ? fetchCached(portalKey("student", uid, "assignmentInfo", id), fetchDoc, {
+                    staleTimeMs: 5 * 60_000,
+                    force: retryTick > 0,
+                  })
+                : fetchDoc();
             },
             (id, e) => console.error("Could not read assignment", id, e),
           );
-          for (const [id, info] of extra) assignments.set(id, info);
+          for (const [id, info] of loaded) {
+            extraMap.set(id, info);
+          }
         }
+
         if (!active) return;
-
-        const filteredSubmissions = buildSubmissionRows(raw, assignments, {
-          courseId: studentCourseId,
-          teacherId: studentTeacherId,
-        }) as Submission[]; // newest first; answers are GradedAnswer[] for graded submissions
-
-        setSubmissions(filteredSubmissions);
+        setExtraLookup({
+          resolvedKey: lookupKey,
+          extraAssignments: extraMap,
+          resolvedScope,
+          error: false,
+        });
       } catch (error) {
         console.error("Error fetching grades:", error);
-        if (active) setLoadError(true);
-      } finally {
-        if (active) setLoading(false);
+        if (!active) return;
+        setExtraLookup({
+          resolvedKey: lookupKey,
+          extraAssignments: new Map(),
+          resolvedScope: null,
+          error: true,
+        });
       }
     }
 
-    fetchGrades();
+    void fetchExtra();
     return () => {
       active = false;
     };
-  }, [uid, profileTeacherId, profileCourseId, retry]);
+  }, [needsExtraLookup, lookupKey, portalCourseId, portalTeacherId, missingIds, uid, retryTick]);
+
+  const loadError =
+    enrollmentError ||
+    dataError ||
+    (needsExtraLookup && extraLookup.resolvedKey === lookupKey && extraLookup.error);
+  const loading =
+    !loadError && (!dataReady || (needsExtraLookup && extraLookup.resolvedKey !== lookupKey));
+
+  const submissions = useMemo<Submission[]>(() => {
+    if (!dataReady || (needsExtraLookup && extraLookup.resolvedKey !== lookupKey)) return [];
+    const mergedAssignments = new Map(portalAssignmentMap);
+    if (needsExtraLookup && extraLookup.resolvedKey === lookupKey) {
+      for (const [id, info] of extraLookup.extraAssignments) {
+        if (!mergedAssignments.has(id)) {
+          mergedAssignments.set(id, info);
+        }
+      }
+    }
+    const scope =
+      needsExtraLookup && extraLookup.resolvedKey === lookupKey && extraLookup.resolvedScope
+        ? extraLookup.resolvedScope
+        : { courseId: portalCourseId, teacherId: portalTeacherId };
+    return buildSubmissionRows(rawSubmissions, mergedAssignments, scope) as Submission[];
+  }, [
+    dataReady,
+    portalAssignmentMap,
+    needsExtraLookup,
+    extraLookup,
+    lookupKey,
+    portalCourseId,
+    portalTeacherId,
+    rawSubmissions,
+  ]);
 
   const stats = useMemo(() => {
     const graded = submissions.filter((s) => s.graded && s.score !== null);
@@ -203,8 +275,8 @@ export default function StudentGradesPage() {
             variant="outline"
             size="sm"
             onClick={() => {
-              setLoading(true);
-              setRetry((n) => n + 1);
+              setRetryTick((n) => n + 1);
+              void refresh({ force: true });
             }}
           >
             Try again

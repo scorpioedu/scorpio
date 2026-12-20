@@ -1,4 +1,4 @@
-import { expect, test, type Browser } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import * as admin from "firebase-admin";
 
 // The one flow that must never break: a teacher assigns work, a student in the class turns it in,
@@ -37,6 +37,11 @@ async function signIn(
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`${role}: ${e.message}`));
+  await signInOnPage(page, role, who);
+  return { page, errors, context };
+}
+
+async function signInOnPage(page: Page, role: "teacher" | "student", who: typeof TEACHER) {
   await page.goto("/login");
   await expect(page.getByRole("button", { name: "Preparing..." })).toBeHidden();
   if (role === "teacher") await page.getByRole("tab", { name: "Teacher" }).click();
@@ -44,7 +49,6 @@ async function signIn(
   await page.locator(`#${role}-password`).fill(who.password);
   await page.locator(`#${role}-password`).press("Enter");
   await page.waitForURL(new RegExp(`/${role}(\\?|$)`));
-  return { page, errors, context };
 }
 
 test("teacher assigns, student turns in, teacher sees the result", async ({ browser }) => {
@@ -109,6 +113,24 @@ test("public pages load without errors", async ({ page }) => {
     await expect(page.getByRole("heading").first(), path).toBeVisible();
   }
   expect(errors, "uncaught errors in the browser").toEqual([]);
+});
+
+test("signing out clears the portal identity before another user signs in", async ({ browser }) => {
+  const { page, context } = await signIn(browser, "teacher");
+  try {
+    const response = await page.reload();
+    expect(await response?.text()).toContain('aria-label="Settings for Demo Teacher"');
+    await page.getByRole("button", { name: "Settings for Demo Teacher" }).click();
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await page.waitForURL("/login");
+    expect((await context.cookies()).some(({ name }) => name === "__session")).toBe(false);
+
+    await signInOnPage(page, "student", STUDENT);
+    await expect(page.getByText("student@demo.test", { exact: true })).toBeVisible();
+    await expect(page.getByText("teacher@demo.test", { exact: true })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
 });
 
 test("a browser error shows up under Admin → Errors and can be resolved", async ({

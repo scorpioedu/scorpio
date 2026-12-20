@@ -10,6 +10,7 @@ import { apUnitLabel, type ApCourseId } from "@/data/ap";
 import { parseDateInput } from "@/lib/first-run";
 import type { ClassAssignment, RoadmapUnit } from "@/lib/curriculum-roadmap";
 import { apiError, undoToast } from "@/lib/undo-toast";
+import { invalidateTeacherAssignments } from "@/lib/teacher-portal-cache";
 import { sameDay } from "@/lib/teacher-edit";
 import { respaceDueDates, shiftDueDates, type DatedItem, type Pacing } from "@/lib/course-pacing";
 import {
@@ -51,6 +52,7 @@ async function postDueDates(classId: string, changes: DatedItem[]) {
     }),
   });
   if (!res.ok) throw new Error(await apiError(res, "Could not move the due dates."));
+  invalidateTeacherAssignments();
 }
 
 const range = (a: Date, b: Date) =>

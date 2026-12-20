@@ -1,11 +1,9 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { collection, getDocs, query, where, doc, getDoc } from "firebase/firestore";
-import { db } from "@/lib/firebase";
-import { useAuth } from "@/contexts/auth-context";
+import { useRefreshStudentPortalOnOpen, useStudentPortal } from "@/contexts/student-portal-context";
 import { parseDueDate } from "@/lib/due-date";
 import { JoinClassPrompt } from "@/components/student/join-class-form";
 import { WorkspaceHeader } from "@/components/ui/workspace";
@@ -62,24 +60,21 @@ export default function StudentAssignmentsPage() {
 }
 
 function StudentAssignmentsInner() {
-  const { user, profile } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  // Set by the lookup below, which also checks the older students/{uid} enrollment record.
-  const [notInClass, setNotInClass] = useState(false);
-  const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [submissions, setSubmissions] = useState<Map<string, SubmissionSummary>>(new Map());
-  const [draftIds, setDraftIds] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [retry, setRetry] = useState(0);
-  // Set when the student's class follows a course roadmap; then assignments are grouped by unit.
-  const [followsCourse, setFollowsCourse] = useState(false);
-  // The class's own order of sets, when its teacher changed it.
-  const [setOrder, setSetOrder] = useState<string[] | undefined>(undefined);
-  const [apCourse, setApCourse] = useState<ApCourseId | undefined>(undefined);
-  /** The course the class follows now; sets from a course it followed before are not on its roadmap. */
-  const [classCurriculum, setClassCurriculum] = useState<string | undefined>(undefined);
+  const {
+    notInClass,
+    courseData,
+    assignments: rawAssignments,
+    submissions: rawSubmissions,
+    dataReady,
+    enrollmentError,
+    dataError,
+    refresh,
+  } = useStudentPortal();
+  useRefreshStudentPortalOnOpen();
+  const loading = !dataReady;
+  const loadError = enrollmentError || dataError;
   // "todo" (the default): what is still to hand in, by due date then course order, with handed-in
   // work behind a button. "all": every assignment with the status filter and, for a class on a
   // course roadmap, grouped by unit.
@@ -128,126 +123,60 @@ function StudentAssignmentsInner() {
     syncUrl({ view, filter, sort, submitted: next });
   };
 
-  const uid = user?.uid;
-  const profileTeacherId = profile?.teacherId;
-  const profileCourseId = profile?.courseId;
+  // Set when the student's class follows a course roadmap; then assignments are grouped by unit.
+  // The class's own order of sets, when its teacher changed it.
+  // classCurriculum: the course the class follows now; sets from a course it followed before are not on its roadmap.
+  const { followsCourse, apCourse, classCurriculum, setOrder } = useMemo<{
+    followsCourse: boolean;
+    apCourse: ApCourseId | undefined;
+    classCurriculum: string | undefined;
+    setOrder: string[] | undefined;
+  }>(() => {
+    const curriculumId = courseData?.curriculumId;
+    const curriculum = curriculumId ? getCurriculum(curriculumId) : undefined;
+    return {
+      followsCourse: typeof curriculumId === "string",
+      apCourse: curriculum?.apCourse,
+      classCurriculum: curriculum?.id,
+      setOrder:
+        typeof curriculumId === "string" && curriculum
+          ? normalisePlan(curriculumId, courseData?.curriculumPlan).order
+          : undefined,
+    };
+  }, [courseData]);
 
-  useEffect(() => {
-    let active = true;
-    async function fetchData() {
-      if (!uid) return;
-      setLoadError(false);
-      try {
-        // Source of truth: Use unified profile if available, otherwise fallback to legacy students collection
-        let teacherId = profileTeacherId;
-        let courseId = profileCourseId;
+  const assignments = useMemo<Assignment[]>(
+    () =>
+      rawAssignments.map((a) => ({
+        ...(a as unknown as Assignment),
+        id: a.id,
+        title: a.title ?? "",
+        description: typeof a.description === "string" ? a.description : "",
+        dueDate: toDueDate(a.dueDate),
+        courseId: a.courseId ?? "",
+        teacherId: a.teacherId ?? "",
+      })),
+    [rawAssignments],
+  );
 
-        if (!courseId) {
-          try {
-            const studentDoc = await getDoc(doc(db, "students", uid));
-            if (studentDoc.exists()) {
-              const studentData = studentDoc.data();
-              teacherId = teacherId || studentData.teacherId;
-              courseId = courseId || studentData.courseId;
-            }
-          } catch (e) {
-            console.error("Could not fetch legacy student profile", e);
-          }
+  const { submissions, draftIds } = useMemo(() => {
+    const submittedMap = new Map<string, SubmissionSummary>();
+    const drafts = new Set<string>();
+    for (const s of rawSubmissions) {
+      if (typeof s.assignmentId !== "string" || !s.assignmentId) continue;
+      if (s.status === "draft") {
+        drafts.add(s.assignmentId);
+      } else {
+        const existing = submittedMap.get(s.assignmentId);
+        const graded = Boolean(s.graded);
+        const score = typeof s.score === "number" ? s.score : null;
+        if (!existing || (!existing.graded && graded)) {
+          submittedMap.set(s.assignmentId, { graded, score });
         }
-        if (!active) return;
-        setNotInClass(!teacherId && !courseId);
-
-        const submissionsPromise = getDocs(
-          query(collection(db, "submissions"), where("studentId", "==", uid)),
-        );
-        const classDocPromise = courseId
-          ? getDoc(doc(db, "courses", courseId)).catch(() => null)
-          : Promise.resolve(null);
-        const assignmentsPromise = courseId
-          ? getDocs(
-              query(
-                collection(db, "assignments"),
-                where("answerKeySeparated", "==", true),
-                where("courseId", "==", courseId),
-              ),
-            )
-          : teacherId
-            ? getDocs(
-                query(
-                  collection(db, "assignments"),
-                  where("answerKeySeparated", "==", true),
-                  where("teacherId", "==", teacherId),
-                  where("courseId", "==", null),
-                ),
-              )
-            : Promise.resolve(null);
-
-        const [classDoc, assignmentsSnap, submissionsSnap] = await Promise.all([
-          classDocPromise,
-          assignmentsPromise,
-          submissionsPromise,
-        ]);
-        if (!active) return;
-
-        if (courseId && classDoc?.exists()) {
-          const curriculumId = classDoc.data()?.curriculumId;
-          setFollowsCourse(typeof curriculumId === "string");
-          setApCourse(getCurriculum(curriculumId)?.apCourse);
-          setClassCurriculum(getCurriculum(curriculumId)?.id);
-          // The class's order of sets (the course's own order when the teacher kept it).
-          setSetOrder(
-            getCurriculum(curriculumId)
-              ? normalisePlan(curriculumId, classDoc.data()?.curriculumPlan).order
-              : undefined,
-          );
-        } else {
-          setFollowsCourse(false);
-          setApCourse(undefined);
-          setClassCurriculum(undefined);
-          setSetOrder(undefined);
-        }
-
-        const data: Assignment[] = assignmentsSnap
-          ? (assignmentsSnap.docs
-              .filter((d) => d.data().archivedAt == null)
-              .map((d) => ({
-                id: d.id,
-                ...d.data(),
-                dueDate: toDueDate(d.data().dueDate),
-              })) as Assignment[])
-          : [];
-        setAssignments(data);
-
-        const submittedMap = new Map<string, SubmissionSummary>();
-        const drafts = new Set<string>();
-        for (const d of submissionsSnap.docs) {
-          const s = d.data();
-          if (typeof s.assignmentId !== "string" || !s.assignmentId) continue;
-          if (s.status === "draft") {
-            drafts.add(s.assignmentId);
-          } else {
-            const existing = submittedMap.get(s.assignmentId);
-            const graded = Boolean(s.graded);
-            const score = typeof s.score === "number" ? s.score : null;
-            if (!existing || (!existing.graded && graded)) {
-              submittedMap.set(s.assignmentId, { graded, score });
-            }
-          }
-        }
-        setSubmissions(submittedMap);
-        setDraftIds(drafts);
-      } catch (error) {
-        console.error("Error fetching assignments:", error);
-        if (active) setLoadError(true);
-      } finally {
-        if (active) setLoading(false);
       }
     }
-    fetchData();
-    return () => {
-      active = false;
-    };
-  }, [uid, profileTeacherId, profileCourseId, retry]);
+    return { submissions: submittedMap, draftIds: drafts };
+  }, [rawSubmissions]);
 
   const isPastDue = (date: Date | null) => !!date && new Date(date) < new Date();
 
@@ -439,14 +368,7 @@ function StudentAssignmentsInner() {
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm"
         >
           <span>Couldn&apos;t load your assignments right now.</span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setLoading(true);
-              setRetry((n) => n + 1);
-            }}
-          >
+          <Button variant="outline" size="sm" onClick={() => void refresh({ force: true })}>
             Try again
           </Button>
         </div>

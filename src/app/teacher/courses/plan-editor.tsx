@@ -43,6 +43,7 @@ import {
 import { redateToOrder } from "@/lib/course-pacing";
 import { apiError, undoToast } from "@/lib/undo-toast";
 import { updateAssignment } from "@/lib/assignment-actions";
+import { invalidateTeacherAssignments } from "@/lib/teacher-portal-cache";
 import { useUnsavedGuard } from "@/hooks/use-unsaved-guard";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -155,9 +156,11 @@ export function PlanEditor({
     });
     if (!res.ok) throw new Error(await apiError(res, "Could not save the order."));
     const body = await res.json();
+    const archived = Array.isArray(body.archived) ? (body.archived as string[]) : [];
+    if (archived.length > 0) invalidateTeacherAssignments();
     return {
       plan: (body.plan ?? null) as CurriculumPlan | null,
-      archived: Array.isArray(body.archived) ? (body.archived as string[]) : [],
+      archived,
     };
   }
 
@@ -170,6 +173,7 @@ export function PlanEditor({
       }),
     });
     if (!res.ok) throw new Error(await apiError(res, "Could not move the due dates."));
+    invalidateTeacherAssignments();
     await onDatesMoved();
   }
 

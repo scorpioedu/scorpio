@@ -7,28 +7,38 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
+import { useOptionalStudentPortal } from "@/contexts/student-portal-context";
 import { classStudentAiOn } from "@/lib/student-ai";
 
 /** true or false once known; null while the class is loading. */
 const StudentAiContext = createContext<boolean | null>(false);
 
 export function StudentAiProvider({ children }: { children: ReactNode }) {
+  const portal = useOptionalStudentPortal();
   const { profile, loading } = useAuth();
-  const courseId = profile?.role === "student" ? profile.courseId || "" : "";
+  const courseId = !portal && profile?.role === "student" ? profile.courseId || "" : "";
   const [known, setKnown] = useState<{ courseId: string; on: boolean } | null>(null);
 
   useEffect(() => {
-    if (!courseId) return;
+    if (portal || !courseId) return;
     // Live, so a teacher turning Raise on or off reaches students without a reload.
     return onSnapshot(
       doc(db, "courses", courseId),
       (snap) => setKnown({ courseId, on: classStudentAiOn(snap.data()) }),
       () => setKnown({ courseId, on: false }),
     );
-  }, [courseId]);
+  }, [portal, courseId]);
 
   // A student in no class has no Raise at all.
-  const value = loading ? null : !courseId ? false : known?.courseId === courseId ? known.on : null;
+  const value = portal
+    ? portal.studentAi
+    : loading
+      ? null
+      : !courseId
+        ? false
+        : known?.courseId === courseId
+          ? known.on
+          : null;
   return <StudentAiContext.Provider value={value}>{children}</StudentAiContext.Provider>;
 }
 

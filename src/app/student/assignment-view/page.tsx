@@ -12,6 +12,10 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { db, uploadFilesToStorage, type WorkFile } from "@/lib/firebase";
 import { useStudentAi } from "@/contexts/student-ai-context";
+import {
+  invalidateStudentPortalCache,
+  invalidateStudentSubmissions,
+} from "@/contexts/student-portal-context";
 import { useAuth } from "@/contexts/auth-context";
 import { Button } from "@/components/ui/button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
@@ -948,6 +952,9 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error);
+      // Autosave runs every 30 s: it must not refetch the shared lists each time. Only the first
+      // save (a new draft Home should show) and a deliberate save refresh the submissions list.
+      if (!quiet || !existingSubmission?.id) invalidateStudentSubmissions(user.uid);
       setExistingSubmission({ ...submissionData, id: result.id });
       lastSyncedRef.current = sent;
       // Answers typed while the request was out still need a sync.
@@ -1124,6 +1131,7 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
       });
       if (!response.ok) throw new Error((await response.json()).error || "Submission failed");
 
+      invalidateStudentPortalCache(user.uid);
       setSubmitted(true);
       clearLocalDraft(localDraftKey(assignment.id, user.uid));
       if (user) celebrateFirst("submissions", user.uid, `first-hand-in:${user.uid}`);

@@ -11,6 +11,8 @@ import { PresentationIcon as AnimatedPresentation } from "@animateicons/react/lu
 import { planStartingAt } from "@/lib/curriculum-plan";
 import { toast } from "@/lib/toast";
 import { useAuth } from "@/contexts/auth-context";
+import { useSelectedClass } from "@/contexts/selected-class-context";
+import { useIdlePrefetch, prefetchOnce } from "@/hooks/use-idle-prefetch";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { updateUserProfile } from "@/lib/firebase";
 import { apUnitLabel } from "@/data/ap";
@@ -82,6 +84,7 @@ interface Scheduled {
 
 export default function WelcomeClient() {
   const { user, profile } = useAuth();
+  const { refreshClasses } = useSelectedClass({ mirror: false });
   const router = useRouter();
 
   // The course the first class takes: its sets fill step 2. Fixed once the class exists.
@@ -115,6 +118,17 @@ export default function WelcomeClient() {
     sig: "",
     items: [],
   });
+
+  useIdlePrefetch(
+    process.env.NEXT_PUBLIC_PORTAL_FRONTLOADING === "on" && !!course,
+    () => {
+      prefetchOnce("teacher:welcome:next-routes", () => {
+        router.prefetch("/teacher");
+        router.prefetch("/teacher/courses");
+      });
+    },
+    [course, router],
+  );
 
   useEffect(() => {
     let active = true;
@@ -267,6 +281,7 @@ export default function WelcomeClient() {
               );
           }
           setCourse({ id: body.id, name, code });
+          void refreshClasses().catch(() => undefined);
           rememberClassOnPaper(onPaper);
           // The paper setup is done here: Home should not send the teacher back to this page.
           if (onPaper)
