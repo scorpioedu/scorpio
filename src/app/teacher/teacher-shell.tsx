@@ -76,7 +76,7 @@ export function TeacherShell({
     );
 
   return (
-    <AuthSeedProvider seed={initialAuth}>
+    <AuthSeedProvider seed={onboarding || fullScreen ? null : initialAuth}>
       <ProtectedRoute allowedRole="teacher">
         <SelectedClassProvider>
           <TeacherIdlePrefetch enabled={!onboarding && !fullScreen} />
