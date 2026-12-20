@@ -40,7 +40,7 @@ import {
   useStudyProgress,
 } from "@/components/student/study-ui";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
-import { loadProgress, loadReview, type ProgressReply, type ReviewReply } from "@/lib/study/client";
+import { loadReview, type ProgressReply, type ReviewReply } from "@/lib/study/client";
 import type { StudyCourse, StudyTopic, StudyUnit } from "@/lib/study/catalog";
 import type { StudentRoadmap } from "@/lib/student-roadmap";
 import { useStudentRoadmap } from "@/components/student/use-student-roadmap";
@@ -153,7 +153,7 @@ export default function StudyHomePage() {
       ) : (
         <StudyHome
           progress={state.progress}
-          onProgress={state.setProgress}
+          reloadProgress={state.reload}
           roadmap={roadmap}
           courseId={courseId}
           onChoose={choose}
@@ -210,13 +210,13 @@ function CourseSwitcher({
 
 function StudyHome({
   progress,
-  onProgress,
+  reloadProgress,
   roadmap,
   courseId,
   onChoose,
 }: {
   progress: ProgressReply;
-  onProgress: (p: ProgressReply) => void;
+  reloadProgress: () => Promise<void>;
   roadmap: StudentRoadmap | null;
   courseId: string | null;
   onChoose: (id: string) => void;
@@ -249,7 +249,7 @@ function StudyHome({
         ) : (
           <StartCard course={course} roadmap={roadmap} />
         )}
-        <ReviewCard key="review" progress={progress} onProgress={onProgress} />
+        <ReviewCard key="review" progress={progress} reloadProgress={reloadProgress} />
       </div>
 
       <CourseUnits
@@ -444,10 +444,10 @@ type ReviewRun =
  */
 function ReviewCard({
   progress,
-  onProgress,
+  reloadProgress,
 }: {
   progress: ProgressReply;
-  onProgress: (p: ProgressReply) => void;
+  reloadProgress: () => Promise<void>;
 }) {
   const [run, setRun] = useState<ReviewRun>({ phase: "idle" });
   const rounds = useRef(0);
@@ -475,12 +475,9 @@ function ReviewCard({
   const onAnswered = (total: number, round: number) => {
     answered.current += 1;
     if (answered.current < total) return;
-    loadProgress(authenticatedFetch)
-      .then(onProgress)
-      .catch(() => undefined)
-      .finally(() =>
-        setRun((r) => (r.phase === "running" && r.round === round ? { ...r, refreshed: true } : r)),
-      );
+    void reloadProgress().finally(() =>
+      setRun((r) => (r.phase === "running" && r.round === round ? { ...r, refreshed: true } : r)),
+    );
   };
 
   if (run.phase === "running") {
@@ -510,9 +507,7 @@ function ReviewCard({
             size="sm"
             onClick={() => {
               if (answered.current > 0 && !refreshed) {
-                loadProgress(authenticatedFetch)
-                  .then(onProgress)
-                  .catch(() => undefined);
+                void reloadProgress();
               }
               setRun({ phase: "idle" });
             }}

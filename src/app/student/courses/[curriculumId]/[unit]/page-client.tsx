@@ -7,15 +7,15 @@
 // followed by the unit check. The sidebar shows each topic's Study level, and opening a lesson
 // marks it read in Study.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { collection, getDocs, query, where } from "firebase/firestore";
 import { apTopic, apUnit } from "@/data/ap";
 import { getCurriculum } from "@/data/curricula";
-import { db } from "@/lib/firebase";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { hasUnitGuide, studentGuideHref, topicAnchor } from "@/lib/guides";
-import { loadProgress, markRead, type ProgressReply } from "@/lib/study/client";
+import { markRead } from "@/lib/study/client";
 import type { StudyTopic } from "@/lib/study/catalog";
 import { useAuth } from "@/contexts/auth-context";
+import { useRefreshStudentPortalOnOpen, useStudentPortal } from "@/contexts/student-portal-context";
+import { useStudyProgress } from "@/components/student/study-ui";
 import type { PracticeLink } from "@/components/guide/topic-guide";
 import {
   GuideReader,
@@ -29,42 +29,22 @@ import { InlinePractice, type PracticeNext } from "@/components/study/topic-prac
 
 /** The student's class's assignments that are sets of this course: set key -> assignment id. */
 function useClassSets(curriculumId: string): Map<string, string> {
-  const { user, profile } = useAuth();
-  const classId = profile?.courseId;
-  const [sets, setSets] = useState<Map<string, string>>(new Map());
-  useEffect(() => {
-    if (!user || !classId) return;
-    let active = true;
-    // The same query the dashboard and the assignments page use (and the rules allow).
-    getDocs(
-      query(
-        collection(db, "assignments"),
-        where("answerKeySeparated", "==", true),
-        where("courseId", "==", classId),
-      ),
-    )
-      .then((snap) => {
-        if (!active) return;
-        const next = new Map<string, string>();
-        for (const d of snap.docs) {
-          const a = d.data();
-          if (
-            a.archivedAt == null &&
-            typeof a.curriculumSetKey === "string" &&
-            (a.curriculumId === undefined || a.curriculumId === curriculumId) &&
-            !next.has(a.curriculumSetKey)
-          )
-            next.set(a.curriculumSetKey, d.id);
-        }
-        setSets(next);
-      })
-      // Without the class's assignments the guide still reads; it only has no practice links.
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [user, classId, curriculumId]);
-  return sets;
+  useRefreshStudentPortalOnOpen();
+  const { courseId, assignments } = useStudentPortal();
+  return useMemo(() => {
+    const sets = new Map<string, string>();
+    if (!courseId) return sets;
+    for (const assignment of assignments) {
+      const key = assignment.curriculumSetKey;
+      if (
+        typeof key === "string" &&
+        (assignment.curriculumId === undefined || assignment.curriculumId === curriculumId) &&
+        !sets.has(key)
+      )
+        sets.set(key, assignment.id);
+    }
+    return sets;
+  }, [courseId, assignments, curriculumId]);
 }
 
 /** Set once this browser's old read marks for a course have been copied into Study. */
@@ -103,24 +83,11 @@ export async function migrateReadMarks(curriculumId: string): Promise<void> {
 function useCourseStudy(curriculumId: string) {
   const { user, role } = useAuth();
   const student = !!user && role === "student";
-  const [progress, setProgress] = useState<ProgressReply | null>(null);
-  const [version, setVersion] = useState(0);
+  const study = useStudyProgress();
+  const progress = study.status === "ready" ? study.progress : null;
+  const { reload: refresh } = study;
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
   const sent = useRef(new Set<string>());
-
-  useEffect(() => {
-    if (!student) return;
-    let active = true;
-    loadProgress(authenticatedFetch, curriculumId)
-      .then((p) => {
-        if (active) setProgress(p);
-      })
-      // Without progress the reader still reads; it only has no levels to show.
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [student, curriculumId, version]);
 
   useEffect(() => {
     if (!student) return;
@@ -133,15 +100,16 @@ function useCourseStudy(curriculumId: string) {
     const pending = [...opened].filter((t) => !sent.current.has(t));
     if (pending.length === 0) return;
     for (const t of pending) sent.current.add(t);
-    void markRead(authenticatedFetch, curriculumId, pending).catch(() => undefined);
-  }, [student, curriculumId, opened]);
+    void markRead(authenticatedFetch, curriculumId, pending)
+      .then(refresh)
+      .catch(() => undefined);
+  }, [student, curriculumId, opened, refresh]);
 
   const onTopicOpen = useCallback(
     (topicId: string) =>
       setOpened((prev) => (prev.has(topicId) ? prev : new Set(prev).add(topicId))),
     [],
   );
-  const refresh = useCallback(() => setVersion((v) => v + 1), []);
 
   const topics = useMemo(() => {
     const byId = new Map<string, StudyTopic>();

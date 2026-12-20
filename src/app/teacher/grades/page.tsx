@@ -1,16 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  collection,
-  getDocs,
-  query,
-  where,
-  doc,
-  getDoc,
-  type QueryDocumentSnapshot,
-} from "firebase/firestore";
-import { db, cleanupStudentData } from "@/lib/firebase";
+import { useCallback, useState } from "react";
+import { cleanupStudentData } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
 import { useSelectedClass } from "@/contexts/selected-class-context";
 import { toast } from "@/lib/toast";
@@ -48,16 +39,13 @@ import Link from "next/link";
 import { GradeExportButton } from "@/components/grade-export-button";
 import { GradeDistributionChart } from "@/components/admin/grade-distribution-chart";
 import { errorMessage } from "@/lib/error-utils";
-import { loadTeacherAssignments } from "@/lib/teacher-portal-cache";
-
-interface Student {
-  id: string;
-  name: string;
-  email: string;
-  submissionCount: number;
-  averageScore: number;
-  gradedCount: number;
-}
+import {
+  invalidateTeacherResults,
+  loadTeacherAssignments,
+  teacherAssignmentsKey,
+} from "@/lib/teacher-portal-cache";
+import { gradebookKey, loadTeacherGradebook, type GradebookStudent } from "@/lib/teacher-gradebook";
+import { usePortalResource } from "@/hooks/use-portal-resource";
 
 export default function TeacherGradesPage() {
   const { user } = useAuth();
@@ -68,189 +56,35 @@ export default function TeacherGradesPage() {
     setClassId: setSelectedCourseId,
   } = useSelectedClass({ allowAll: true });
   const courses = classes ?? [];
-  const [students, setStudents] = useState<Student[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [assignments, setAssignments] = useState<
-    { id: string; title: string; courseId?: string }[]
-  >([]);
-  const [selectedAssignmentId, setSelectedAssignmentId] = useState<string>("all");
-  const [assignmentsLoaded, setAssignmentsLoaded] = useState(false);
+  const uid = user?.uid;
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState("all");
   const [showDistribution, setShowDistribution] = useState(false);
   const [studentToDelete, setStudentToDelete] = useState<string | null>(null);
+  const [removal, setRemoval] = useState<{ from: GradebookStudent[]; ids: string[] }>();
+  const loadAssignments = useCallback(
+    async () => (uid ? loadTeacherAssignments(uid) : undefined),
+    [uid],
+  );
+  const assignmentData = usePortalResource(
+    uid ? teacherAssignmentsKey(uid) : null,
+    loadAssignments,
+  );
+  const assignments = assignmentData.data ?? [];
 
-  useEffect(() => {
-    let active = true;
-    async function fetchAssignments() {
-      if (!user) return;
-      try {
-        const records = await loadTeacherAssignments(user.uid);
-        if (!active) return;
-        setAssignments(
-          records.map((d) => ({
-            id: d.id,
-            title: String(d.title || "Untitled"),
-            courseId: typeof d.courseId === "string" ? d.courseId : undefined,
-          })),
-        );
-      } catch (e) {
-        console.error("Error fetching assignments", e);
-      } finally {
-        if (active) setAssignmentsLoaded(true);
-      }
-    }
-    fetchAssignments();
-    return () => {
-      active = false;
-    };
-  }, [user]);
-
-  useEffect(() => {
-    async function fetchStudentsAndGrades() {
-      if (!user) return;
-      setLoading(true);
-      try {
-        // 1. Get relevant assignments based on filters
-        let filteredAssignmentIds = assignments.map((a) => a.id);
-        if (selectedCourseId !== "all") {
-          filteredAssignmentIds = assignments
-            .filter((a) => a.courseId === selectedCourseId)
-            .map((a) => a.id);
-        }
-
-        if (selectedAssignmentId !== "all") {
-          filteredAssignmentIds = [selectedAssignmentId];
-        }
-
-        if (!assignmentsLoaded) {
-          return;
-        }
-
-        if (filteredAssignmentIds.length === 0) {
-          // No assignments for this teacher or filter combination
-          setStudents([]);
-          setLoading(false);
-          return;
-        }
-
-        // 2. Query relevant submissions
-        let submissionsDocs: QueryDocumentSnapshot[] = [];
-        if (selectedAssignmentId !== "all") {
-          const snap = await getDocs(
-            query(collection(db, "submissions"), where("assignmentId", "==", selectedAssignmentId)),
-          );
-          submissionsDocs = snap.docs;
-        } else {
-          // One query per assignment. firestore.rules authorises a submission read with
-          // ownsAssignment(resource.data.assignmentId), which costs a document lookup per assignment;
-          // an `in` over several ids is refused once it passes 10 lookups ("maximum of 10 document
-          // access calls"), which left this page empty. The Dashboard queries the same way.
-          const results = await Promise.all(
-            filteredAssignmentIds.map((assignmentId) =>
-              getDocs(
-                query(collection(db, "submissions"), where("assignmentId", "==", assignmentId)),
-              ),
-            ),
-          );
-          results.forEach((snap) => submissionsDocs.push(...snap.docs));
-        }
-
-        const studentMap = new Map<
-          string,
-          { name: string; email: string; scores: number[]; count: number }
-        >();
-        const validAssignmentIds = new Set(filteredAssignmentIds);
-
-        // Fetch students in the course to cross-reference (if course selected)
-        const courseStudentIds = new Set<string>();
-        if (selectedCourseId !== "all") {
-          const snap = await getDocs(
-            query(
-              collection(db, "users"),
-              where("courseId", "==", selectedCourseId),
-              where("role", "==", "student"),
-            ),
-          );
-          snap.docs.forEach((d) => courseStudentIds.add(d.id));
-        }
-
-        submissionsDocs.forEach((doc) => {
-          const data = doc.data();
-          if (data.status === "draft") return;
-
-          // Verify assignment belongs to filter
-          if (!validAssignmentIds.has(data.assignmentId)) return;
-
-          const studentId = data.studentId;
-
-          // If course is selected, only show students in that course
-          if (selectedCourseId !== "all" && !courseStudentIds.has(studentId)) return;
-
-          if (!studentMap.has(studentId)) {
-            studentMap.set(studentId, {
-              name: data.studentName || "Unknown Student",
-              email: data.studentEmail || "",
-              scores: [],
-              count: 0,
-            });
-          }
-
-          const student = studentMap.get(studentId)!;
-          student.count++;
-          if (data.graded && typeof data.score === "number" && Number.isFinite(data.score)) {
-            student.scores.push(data.score);
-          }
-        });
-
-        // 3. Populate names from student docs if missing
-        const unknownStudents = Array.from(studentMap.entries()).filter(
-          ([_, data]) => data.name === "Unknown Student",
-        );
-
-        await Promise.all(
-          unknownStudents.map(async ([studentId, _]) => {
-            try {
-              // Try unified users
-              const userDoc = await getDoc(doc(db, "users", studentId));
-              if (userDoc.exists()) {
-                const userData = userDoc.data();
-                const student = studentMap.get(studentId);
-                if (student) {
-                  student.name = userData.displayName || userData.name || "Unknown Student";
-                  student.email = userData.email || student.email;
-                }
-              }
-            } catch (error) {
-              console.error(`Error fetching student ${studentId}:`, error);
-            }
-          }),
-        );
-
-        // Convert map to array
-        const studentsArray: Student[] = Array.from(studentMap.entries()).map(([id, data]) => {
-          const totalScore = data.scores.reduce((a, b) => a + b, 0);
-          const averageScore =
-            data.scores.length > 0 ? Math.round(totalScore / data.scores.length) : 0;
-
-          return {
-            id,
-            name: data.name,
-            email: data.email,
-            submissionCount: data.count,
-            averageScore,
-            gradedCount: data.scores.length,
-          };
-        });
-
-        setStudents(studentsArray);
-      } catch (error) {
-        console.error("Error fetching students:", error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchStudentsAndGrades();
-  }, [selectedAssignmentId, selectedCourseId, user, assignments, assignmentsLoaded]);
+  const key =
+    uid && selectedCourseId ? gradebookKey(uid, selectedCourseId, selectedAssignmentId) : null;
+  const loadGrades = useCallback(
+    async () =>
+      uid && selectedCourseId
+        ? loadTeacherGradebook(uid, selectedCourseId, selectedAssignmentId)
+        : undefined,
+    [uid, selectedCourseId, selectedAssignmentId],
+  );
+  const grades = usePortalResource(key, loadGrades);
+  const students = (grades.data ?? []).filter(
+    (student) => removal?.from !== grades.data || !removal?.ids.includes(student.id),
+  );
+  const loading = grades.data === undefined && !grades.failed;
 
   const deleteStudent = async (studentId: string) => {
     try {
@@ -260,7 +94,14 @@ export default function TeacherGradesPage() {
         selectedCourseId === "all" ? undefined : selectedCourseId,
       );
 
-      setStudents(students.filter((s) => s.id !== studentId));
+      if (grades.data) {
+        const from = grades.data;
+        setRemoval((previous) => ({
+          from,
+          ids: previous?.from === from ? [...previous.ids, studentId] : [studentId],
+        }));
+      }
+      if (uid) invalidateTeacherResults(uid);
       toast.success("Student records removed.");
     } catch (error: unknown) {
       console.error("Error deleting student:", error);
@@ -346,7 +187,7 @@ export default function TeacherGradesPage() {
                     )
                     .map((assignment) => (
                       <SelectItem key={assignment.id} value={assignment.id}>
-                        {assignment.title}
+                        {assignment.title || "Untitled"}
                       </SelectItem>
                     ))}
                 </SelectContent>
@@ -380,6 +221,8 @@ export default function TeacherGradesPage() {
             <p role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">
               {loading ? (
                 "Loading grades…"
+              ) : grades.failed && grades.data === undefined ? (
+                "Could not load grades. Reopen Gradebook to try again."
               ) : selectedCourseId === "all" && selectedAssignmentId === "all" ? (
                 // Nothing filtered and still nothing: say what fills this page, not "match these filters".
                 <>

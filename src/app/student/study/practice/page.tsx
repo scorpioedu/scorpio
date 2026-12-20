@@ -160,6 +160,9 @@ function PracticeRun() {
           problems={current.problems}
           fetcher={authenticatedFetch}
           label={label}
+          onAnswered={({ reply }) => {
+            if (reply.saved) void progress.reload();
+          }}
           renderEnd={(results) => {
             const missed = results.some((r) => !r.reply.correct);
             return (

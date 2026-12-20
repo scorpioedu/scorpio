@@ -6,11 +6,16 @@ const TEACHER_ASSIGNMENTS_STALE_MS = 60_000;
 const TEACHER_NETWORK_STALE_MS = 5 * 60_000;
 const TEACHER_DASHBOARD_COUNTS_STALE_MS = 90_000;
 
+export function teacherAssignmentsKey(uid: string) {
+  return portalKey("teacher", uid, "assignments");
+}
+
 export interface TeacherAssignmentRecord {
   id: string;
   title?: string;
   courseId?: string | null;
   visibility?: string;
+  curriculumId?: unknown;
   curriculumSetKey?: string;
   archivedAt?: unknown;
   dueDate?: DueDateLike | null;
@@ -28,7 +33,7 @@ export async function loadTeacherAssignments(
   options?: { force?: boolean },
 ): Promise<TeacherAssignmentRecord[]> {
   return fetchCached(
-    portalKey("teacher", uid, "assignments"),
+    teacherAssignmentsKey(uid),
     async () => {
       const { db } = await import("@/lib/firebase");
       const snap = await getDocs(
@@ -87,7 +92,14 @@ export function invalidateTeacherAssignments(uid?: string): void {
     invalidateCachePrefix("teacher:");
     return;
   }
-  invalidateCache(portalKey("teacher", uid, "assignments"));
+  invalidateCache(teacherAssignmentsKey(uid));
+  invalidateTeacherResults(uid);
+}
+
+/** Invalidate views derived from submissions after a teacher writes or deletes grades. */
+export function invalidateTeacherResults(uid: string): void {
+  invalidateCachePrefix(`${portalKey("teacher", uid, "gradebook")}:`);
+  invalidateCachePrefix(`${portalKey("teacher", uid, "course-data")}:`);
   invalidateCachePrefix(portalKey("teacher", uid, "dashboard-counts"));
 }
 

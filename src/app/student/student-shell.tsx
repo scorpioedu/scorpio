@@ -13,6 +13,8 @@ import { AuthSeedProvider, useAuth } from "@/contexts/auth-context";
 import { prefetchOnce, useIdlePrefetch } from "@/hooks/use-idle-prefetch";
 import { portalKey } from "@/lib/portal-cache";
 import type { AuthSeed } from "@/lib/server-auth-seed";
+import { auth } from "@/lib/firebase";
+import { loadStudentStudyProgress } from "@/lib/study/student-progress";
 
 // Client-only floating widget; keep it (and its chat dependencies) out of the layout's initial JS. (I-018)
 const NavigationChatbot = dynamic(
@@ -24,8 +26,9 @@ function StudentShellInner({ children }: { children: React.ReactNode }) {
   const { isCollapsed, setIsCollapsed } = useSidebarState("student");
   const pathname = usePathname();
   const router = useRouter();
-  const { user } = useAuth();
-  const { enrollmentReady, notInClass } = useStudentPortal();
+  const { user, role } = useAuth();
+  const { enrollmentReady, courseId, teacherId, assignments, submissions, dataReady, warmLists } =
+    useStudentPortal();
 
   const isAssignmentView = pathname?.includes("assignment-view");
   const isTutor = pathname?.includes("/student/tutor");
@@ -38,25 +41,37 @@ function StudentShellInner({ children }: { children: React.ReactNode }) {
   const isOnboarding = pathname?.includes("onboarding");
   const isFullScreen = isAssignmentView || isTutor || isBlend || isGuideReader;
 
-  // Idle-prefetch core student navigation chunks once enrolled (never on full-screen/onboarding views).
+  // Warm the student workspace after auth, including Study for students with no class.
   const canIdlePrefetch = Boolean(
     process.env.NEXT_PUBLIC_PORTAL_FRONTLOADING === "on" &&
     user?.uid &&
+    role === "student" &&
     enrollmentReady &&
-    !notInClass &&
     !isFullScreen &&
     !isOnboarding,
   );
   useIdlePrefetch(canIdlePrefetch, () => {
     const uid = user?.uid;
     if (!uid) return;
-    prefetchOnce(portalKey("student", uid, "route", "assignments"), () => {
-      router.prefetch("/student/assignments");
+    warmLists();
+    prefetchOnce(portalKey("study-progress", uid, "warm"), () => loadStudentStudyProgress(uid));
+    prefetchOnce(portalKey("student", uid, "route", "study"), () => {
+      router.prefetch("/student/study");
     });
-    prefetchOnce(portalKey("student", uid, "route", "grades"), () => {
-      router.prefetch("/student/grades");
-    });
-  }, [user?.uid, router]);
+    if (dataReady && courseId) {
+      prefetchOnce(
+        portalKey("student", uid, "warm-grade-details", courseId, teacherId),
+        async () => {
+          const { loadStudentGradeDetails, missingStudentGradeAssignments } =
+            await import("@/lib/student-grade-details");
+          const missing = missingStudentGradeAssignments(assignments, submissions);
+          if (auth.currentUser?.uid === uid && missing.length > 0 && missing.length <= 12) {
+            await loadStudentGradeDetails(uid, courseId, teacherId, missing);
+          }
+        },
+      );
+    }
+  }, [user?.uid, router, courseId, teacherId, dataReady]);
 
   return (
     <TopBarSlotProvider>

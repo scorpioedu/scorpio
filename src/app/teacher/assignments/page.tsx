@@ -2,7 +2,7 @@
 
 // Every assignment the teacher owns. Rename, change a due date, share or archive right on the row;
 // select several to move their due dates together. Open one for its results, problems and settings.
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { doc, updateDoc } from "firebase/firestore";
@@ -45,7 +45,12 @@ import { InlineTitle } from "@/components/teacher/inline-title";
 import { DueDateChip } from "@/components/teacher/due-date-chip";
 import { AssignmentActionsMenu } from "@/components/teacher/assignment-actions-menu";
 import { isLibrarySet, isPutAway } from "@/lib/assignment-listing";
-import { invalidateTeacherAssignments, loadTeacherAssignments } from "@/lib/teacher-portal-cache";
+import {
+  invalidateTeacherAssignments,
+  loadTeacherAssignments,
+  teacherAssignmentsKey,
+} from "@/lib/teacher-portal-cache";
+import { usePortalResource } from "@/hooks/use-portal-resource";
 
 type Visibility = "private" | "network" | "global";
 
@@ -97,7 +102,6 @@ function AssignmentsPageInner() {
   );
   const paramStatus = searchParams?.get("status");
   const paramSort = searchParams?.get("sort");
-  const [rows, setRows] = useState<Row[] | null>(null);
   const [status, setStatusState] = useState<Status>(
     paramStatus && VALID_STATUS.has(paramStatus) ? (paramStatus as Status) : "all",
   );
@@ -150,42 +154,36 @@ function AssignmentsPageInner() {
   };
 
   const uid = user?.uid;
-  const load = useCallback(async () => {
-    if (!uid) return;
-    const records = await loadTeacherAssignments(uid);
-    // Published course sets (the library every teacher assigns from) are managed in Admin → Content,
-    // so they stay out of this list; the copies assigned to a class have a courseId and are listed.
-    const own = records.filter((a) => !isLibrarySet(a));
-    return own.map(
-      (a) =>
-        ({
-          id: a.id,
-          title: String(a.title || "Untitled assignment"),
-          dueDate: parseDueDate(a.dueDate),
-          questions: a.questions,
-          createdAt: parseDueDate(a.createdAt),
-          courseId: typeof a.courseId === "string" ? a.courseId : null,
-          visibility: (a.visibility as Visibility) || "private",
-          lockdownMode: a.lockdownMode,
-          archived: a.archivedAt != null,
-          curriculumSetKey: a.curriculumSetKey,
-        }) satisfies Row,
-    );
-  }, [uid]);
+  const load = useCallback(async () => (uid ? loadTeacherAssignments(uid) : undefined), [uid]);
+  const assignments = usePortalResource(uid ? teacherAssignmentsKey(uid) : null, load);
+  const baseRows = useMemo<Row[] | null>(
+    () =>
+      assignments.data
+        ?.filter((assignment) => !isLibrarySet(assignment))
+        .map((assignment) => ({
+          id: assignment.id,
+          title: String(assignment.title || "Untitled assignment"),
+          dueDate: parseDueDate(assignment.dueDate),
+          questions: assignment.questions,
+          createdAt: parseDueDate(assignment.createdAt),
+          courseId: typeof assignment.courseId === "string" ? assignment.courseId : null,
+          visibility: (assignment.visibility as Visibility) || "private",
+          lockdownMode: assignment.lockdownMode,
+          archived: assignment.archivedAt != null,
+          curriculumSetKey: assignment.curriculumSetKey,
+        })) ?? null,
+    [assignments.data],
+  );
 
-  useEffect(() => {
-    let active = true;
-    load()
-      .then((list) => active && list && setRows(list))
-      .catch(() => {
-        if (!active) return;
-        setRows([]);
-        toast.error("Could not load your assignments.");
-      });
-    return () => {
-      active = false;
-    };
-  }, [load]);
+  const [edited, setEdited] = useState<{ base: Row[]; rows: Row[] }>();
+  const rows = edited?.base === baseRows ? edited.rows : baseRows;
+  const setRows = (update: (rows: Row[]) => Row[]) => {
+    if (!baseRows) return;
+    setEdited((previous) => ({
+      base: baseRows,
+      rows: update(previous?.base === baseRows ? previous.rows : baseRows),
+    }));
+  };
 
   const patchRow = (id: string, patch: Partial<Row>) =>
     setRows((cur) => (cur ?? []).map((r) => (r.id === id ? { ...r, ...patch } : r)));
@@ -432,7 +430,9 @@ function AssignmentsPageInner() {
           {!rows || visible.length === 0 ? (
             <div role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">
               {!rows
-                ? "Loading assignments…"
+                ? assignments.failed
+                  ? "Could not load assignments. Reopen Assignments to try again."
+                  : "Loading assignments…"
                 : status === "archived"
                   ? "Nothing archived. Archived assignments are hidden from students and can be restored."
                   : rows.length === 0

@@ -82,6 +82,7 @@ export interface StudentPortalValue {
   teacherInfo: StudentTeacherInfo | null;
   dataReady: boolean;
   dataError: boolean;
+  warmLists: () => void;
   refresh: (options?: { force?: boolean }) => Promise<void>;
 }
 
@@ -156,9 +157,7 @@ export function invalidateStudentSubmissions(uid: string): void {
 }
 
 /**
- * Only these pages read the shared assignments, submissions and teacher info. Study, Notebook,
- * Tutor and the rest never do, so a student who only uses them pays for none of those reads.
- * An unknown path (null) keeps loading, the safe default.
+ * Routes where the shared lists are needed for the assignment history or class roadmap.
  */
 export function routeNeedsPortalData(pathname: string | null): boolean {
   if (pathname === null) return true;
@@ -166,7 +165,9 @@ export function routeNeedsPortalData(pathname: string | null): boolean {
     pathname === "/student" ||
     pathname.startsWith("/student/assignments") ||
     pathname.startsWith("/student/grades") ||
-    pathname.startsWith("/student/assignment-view")
+    pathname.startsWith("/student/assignment-view") ||
+    pathname === "/student/study" ||
+    pathname.startsWith("/student/courses/")
   );
 }
 
@@ -188,12 +189,13 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
   const uid = user?.uid ?? null;
   const profileCourseId = profile?.courseId || null;
   const profileTeacherId = profile?.teacherId || null;
-  const wantsData = routeNeedsPortalData(usePathname());
+  const pathname = usePathname();
 
   const [legacyEnrollment, setLegacyEnrollment] =
     useState<LegacyEnrollmentState>(INITIAL_LEGACY_ENROLLMENT);
   const [courseState, setCourseState] = useState<CourseState>(INITIAL_COURSE);
   const [dataState, setDataState] = useState<DataState>(INITIAL_DATA);
+  const [warmScope, setWarmScope] = useState("");
   const [refreshTick, setRefreshTick] = useState(0);
   const [invalidateTick, setInvalidateTick] = useState(0);
   const [courseRetryTick, setCourseRetryTick] = useState(0);
@@ -218,6 +220,7 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
       setLegacyEnrollment(INITIAL_LEGACY_ENROLLMENT);
       setCourseState(INITIAL_COURSE);
       setDataState(INITIAL_DATA);
+      setWarmScope("");
       flushRefreshWaiters();
     });
   }, [flushRefreshWaiters]);
@@ -371,6 +374,10 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
     uid && enrollmentReady && !notInClass
       ? `${uid}:${resolvedCourseId ?? ""}:${resolvedTeacherId ?? ""}`
       : "";
+  const wantsData = routeNeedsPortalData(pathname) || (!!scopeKey && warmScope === scopeKey);
+  const warmLists = useCallback(() => {
+    if (scopeKey) setWarmScope(scopeKey);
+  }, [scopeKey]);
 
   // 4. Frontload assignments, submissions, and teacherInfo via fetchCached when enrolled.
   // Fast-path: when notInClass is true, skip all queries completely.
@@ -598,6 +605,7 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
       teacherInfo: !notInClass && hasCurrentData ? dataState.teacherInfo : null,
       dataReady,
       dataError,
+      warmLists,
       refresh,
     }),
     [
@@ -613,6 +621,7 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
       dataState,
       dataReady,
       dataError,
+      warmLists,
       refresh,
     ],
   );
