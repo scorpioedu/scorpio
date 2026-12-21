@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useState } from "react";
 import { cleanupStudentData } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
@@ -217,11 +218,11 @@ export default function TeacherGradesPage() {
           )}
         </div>
         <CardContent className="border-t p-0">
-          {loading || students.length === 0 ? (
+          {loading ? (
+            <RouteLoading layout="records" label="Loading grades…" />
+          ) : students.length === 0 ? (
             <p role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">
-              {loading ? (
-                "Loading grades…"
-              ) : grades.failed && grades.data === undefined ? (
+              {grades.failed && grades.data === undefined ? (
                 "Could not load grades. Reopen Gradebook to try again."
               ) : selectedCourseId === "all" && selectedAssignmentId === "all" ? (
                 // Nothing filtered and still nothing: say what fills this page, not "match these filters".

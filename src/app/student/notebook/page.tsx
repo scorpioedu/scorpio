@@ -1,6 +1,6 @@
 "use client";
 
-import { LineLoader } from "@/components/ui/line-loader";
+import { RouteLoading } from "@/components/route-loading";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { defaultNotebookId } from "@/lib/notebook-ids";
 
@@ -108,11 +108,7 @@ const RichTextEditor = dynamic(
   () => import("@/components/rich-text-editor").then((mod) => mod.RichTextEditor),
   {
     ssr: false,
-    loading: () => (
-      <div className="flex h-full w-full items-center justify-center bg-card text-xs font-medium text-muted-foreground">
-        Loading editor…
-      </div>
-    ),
+    loading: () => <RouteLoading layout="reader" label="Loading editor…" />,
   },
 );
 
@@ -1243,9 +1239,7 @@ export default function NotebookPage() {
           {/* Editor / Preview Body */}
           <div className="relative flex-1 overflow-hidden">
             {loading ? (
-              <div className="flex h-full w-full items-center justify-center bg-card">
-                <LineLoader label="Loading notebooks…" />
-              </div>
+              <RouteLoading layout="reader" label="Loading notebooks…" />
             ) : isEditing ? (
               editorMode === "rich-text" ? (
                 <RichTextEditor content={getHtml(content)} onChange={handleRichTextChange} />

@@ -1,6 +1,6 @@
 "use client";
 
-import { AppLoader } from "@/components/ui/app-loader";
+import { RouteLoading } from "@/components/route-loading";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/auth-context";
@@ -175,7 +175,7 @@ export default function BillingPage() {
   };
 
   if (loading || authLoading) {
-    return <AppLoader fullScreen={false} label="Loading AI credit" />;
+    return <RouteLoading layout="report" label="Loading AI credit…" heading />;
   }
 
   if (!organization) {

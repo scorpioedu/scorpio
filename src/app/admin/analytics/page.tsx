@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useState } from "react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { DownloadIcon as AnimatedDownload } from "@animateicons/react/lucide/download-icon";
@@ -230,67 +231,79 @@ function UsagePanel() {
         </p>
       )}
 
-      <div
-        className={cn(
-          "grid grid-cols-2 gap-3 lg:grid-cols-4 transition-opacity",
-          loading && "opacity-60",
-        )}
-      >
-        <StatTile label="AI spend" value={usage ? dollars(usage.costCents) : "—"} hint={orgName} />
-        <StatTile label="AI interactions" value={usage ? compact(usage.events) : "—"} />
-        <StatTile
-          label="Tokens"
-          value={usage ? compact(usage.inputTokens + usage.outputTokens) : "—"}
-          hint={
-            usage ? `${compact(usage.inputTokens)} in · ${compact(usage.outputTokens)} out` : " "
-          }
-        />
-        <StatTile label="Users using AI" value={usage ? compact(usage.activeUsers) : "—"} />
-      </div>
+      {loading && !usage ? (
+        <RouteLoading layout="report" label="Loading analytics…" />
+      ) : (
+        <>
+          <div
+            className={cn(
+              "grid grid-cols-2 gap-3 lg:grid-cols-4 transition-opacity",
+              loading && "opacity-60",
+            )}
+          >
+            <StatTile
+              label="AI spend"
+              value={usage ? dollars(usage.costCents) : "—"}
+              hint={orgName}
+            />
+            <StatTile label="AI interactions" value={usage ? compact(usage.events) : "—"} />
+            <StatTile
+              label="Tokens"
+              value={usage ? compact(usage.inputTokens + usage.outputTokens) : "—"}
+              hint={
+                usage
+                  ? `${compact(usage.inputTokens)} in · ${compact(usage.outputTokens)} out`
+                  : " "
+              }
+            />
+            <StatTile label="Users using AI" value={usage ? compact(usage.activeUsers) : "—"} />
+          </div>
 
-      <div
-        className={cn(
-          "rounded-lg border border-border/60 bg-card p-4 transition-opacity",
-          loading && "opacity-60",
-        )}
-      >
-        <div className="mb-1 text-sm font-medium">Interactions per day</div>
-        {usage && <DailyChart daily={usage.daily} />}
-        {!usage && <div className="h-52" />}
-      </div>
+          <div
+            className={cn(
+              "rounded-lg border border-border/60 bg-card p-4 transition-opacity",
+              loading && "opacity-60",
+            )}
+          >
+            <div className="mb-1 text-sm font-medium">Interactions per day</div>
+            {usage && <DailyChart daily={usage.daily} />}
+            {!usage && <div className="h-52" />}
+          </div>
 
-      {usage?.truncated && (
-        <p className="text-xs text-muted-foreground">
-          Only the newest 10,000 events were read, so these totals undercount this range.
-        </p>
+          {usage?.truncated && (
+            <p className="text-xs text-muted-foreground">
+              Only the newest 10,000 events were read, so these totals undercount this range.
+            </p>
+          )}
+
+          <div className={cn("grid gap-4 lg:grid-cols-2", loading && "opacity-60")}>
+            <BreakdownTable
+              title="By feature"
+              total={usage?.events ?? 0}
+              emptyText="No AI usage in this range."
+              rows={(usage?.byType ?? []).map((t) => ({
+                key: t.type,
+                label: t.type,
+                events: t.events,
+                costCents: t.costCents,
+              }))}
+            />
+            {org === "all" && (
+              <BreakdownTable
+                title="By organization"
+                total={usage?.events ?? 0}
+                emptyText="No AI usage in this range."
+                rows={(usage?.byOrganization ?? []).map((o) => ({
+                  key: o.id,
+                  label: o.name,
+                  events: o.events,
+                  costCents: o.costCents,
+                }))}
+              />
+            )}
+          </div>
+        </>
       )}
-
-      <div className={cn("grid gap-4 lg:grid-cols-2", loading && "opacity-60")}>
-        <BreakdownTable
-          title="By feature"
-          total={usage?.events ?? 0}
-          emptyText="No AI usage in this range."
-          rows={(usage?.byType ?? []).map((t) => ({
-            key: t.type,
-            label: t.type,
-            events: t.events,
-            costCents: t.costCents,
-          }))}
-        />
-        {org === "all" && (
-          <BreakdownTable
-            title="By organization"
-            total={usage?.events ?? 0}
-            emptyText="No AI usage in this range."
-            rows={(usage?.byOrganization ?? []).map((o) => ({
-              key: o.id,
-              label: o.name,
-              events: o.events,
-              costCents: o.costCents,
-            }))}
-          />
-        )}
-      </div>
     </div>
   );
 }

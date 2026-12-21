@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
@@ -181,6 +182,7 @@ export default function AdminPilotsPage() {
             No pilots yet. Start one below, or send a pilot invite.
           </p>
         )}
+        {loading && !data && <RouteLoading layout="compact" label="Loading pilots…" />}
         <div className="grid gap-3 lg:grid-cols-2">
           {data?.pilots.map((p) => (
             <PilotCard key={p.id} p={p} busy={busy} act={act} capCents={data.defaults.capCents} />

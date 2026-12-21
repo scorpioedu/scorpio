@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useState } from "react";
 import { useAdminOverview } from "@/components/admin/admin-data";
 import { AdminHeader, StatTile } from "@/components/admin/admin-shell";
@@ -127,11 +128,7 @@ function TicketCard({
                 rows={3}
                 maxLength={2000}
               />
-              <Button
-                size="sm"
-                disabled={saving || !reply.trim()}
-                onClick={() => save({ reply })}
-              >
+              <Button size="sm" disabled={saving || !reply.trim()} onClick={() => save({ reply })}>
                 Send reply{ticket.status === "done" ? "" : " and mark done"}
               </Button>
             </div>
@@ -260,7 +257,7 @@ export default function FeedbackAdminPage() {
             {f.label}
           </Button>
         ))}
-        {loading && (
+        {loading && tickets.length > 0 && (
           <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Loading" />
         )}
       </div>
@@ -274,6 +271,9 @@ export default function FeedbackAdminPage() {
         </p>
       )}
 
+      {loading && !error && tickets.length === 0 && (
+        <RouteLoading layout="list" label="Loading feedback…" />
+      )}
       {!loading && !error && tickets.length === 0 && (
         <p className="text-sm text-muted-foreground">
           Nothing here. Change the filters to see other tickets.

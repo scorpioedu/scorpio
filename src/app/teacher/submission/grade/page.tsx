@@ -1,4 +1,5 @@
 "use client";
+import { RouteLoading } from "@/components/route-loading";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { getTeacherAssignment } from "@/lib/authenticated-fetch";
 
@@ -19,7 +20,6 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { DownloadIcon as AnimatedDownload } from "@animateicons/react/lucide/download-icon";
 import { SaveIcon as AnimatedSave } from "@animateicons/react/lucide/save-icon";
-import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { motion, AnimatePresence } from "framer-motion";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { toast } from "@/lib/toast";
@@ -354,7 +354,7 @@ export default function GradeSubmissionPage() {
 
   // Nothing to wait for without a submission in the address.
   if (loading && id) {
-    return <LoadingSpinner fullPage />;
+    return <RouteLoading layout="editor" label="Loading submission…" heading />;
   }
 
   if (!id) {

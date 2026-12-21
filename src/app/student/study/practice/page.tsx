@@ -4,6 +4,7 @@
 // (?course=…&unit=3), each checked as soon as it is answered. The end of the run offers five more.
 // A topic's practice also sits under its lesson in the course reader; this page stays for deep links
 // (sign-up returns here) and whole-unit runs, and links back to the topic's lesson.
+import { RouteLoading } from "@/components/route-loading";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -22,13 +23,7 @@ const COUNT = 5;
 
 export default function StudyPracticePage() {
   return (
-    <Suspense
-      fallback={
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading practice…
-        </p>
-      }
-    >
+    <Suspense fallback={<RouteLoading layout="practice" label="Loading practice…" />}>
       <PracticeRun />
     </Suspense>
   );
@@ -130,9 +125,7 @@ function PracticeRun() {
       {!valid ? (
         <EmptyState message="This practice link is missing its course or topic. Pick a topic on Study." />
       ) : !current ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading problems…
-        </p>
+        <RouteLoading layout="practice" label="Loading problems…" />
       ) : current.status === "error" ? (
         <div role="alert" className="space-y-3 rounded-2xl border border-border p-5">
           <p className="text-sm text-muted-foreground">{current.message}</p>

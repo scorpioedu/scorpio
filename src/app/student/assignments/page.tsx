@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -53,7 +54,7 @@ const VALID_SORTS = new Set(["dueDateAsc", "dueDateDesc", "titleAsc", "titleDesc
 
 export default function StudentAssignmentsPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<RouteLoading layout="list" label="Loading assignments…" heading />}>
       <StudentAssignmentsInner />
     </Suspense>
   );
@@ -433,9 +434,7 @@ function StudentAssignmentsInner() {
               </span>
             </div>
             {loading ? (
-              <p role="status" className="p-6 text-sm text-muted-foreground">
-                Loading assignments…
-              </p>
+              <RouteLoading layout="rows" label="Loading assignments…" />
             ) : notInClass ? (
               <JoinClassPrompt what="your assignments" />
             ) : toDo.length === 0 ? (
@@ -571,9 +570,7 @@ function StudentAssignmentsInner() {
             </div>
 
             {loading ? (
-              <p role="status" className="p-6 text-sm text-muted-foreground">
-                Loading assignments…
-              </p>
+              <RouteLoading layout="rows" label="Loading assignments…" />
             ) : notInClass ? (
               <JoinClassPrompt what="your assignments" />
             ) : filteredAssignments.length === 0 ? (

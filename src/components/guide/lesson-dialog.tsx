@@ -3,6 +3,7 @@
 // One topic's lesson in a dialog, with the unit's other lessons a step away (Previous / Next). The
 // teacher's unit guide opens it from its Lessons tab, a set or a mistake; a student's read-first
 // assignment opens it from the "Before you start" list, with a footer to mark the lesson read.
+import { RouteLoading } from "@/components/route-loading";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
@@ -175,9 +176,7 @@ export function LessonDialog({
                 : "There is no lesson for this topic."}
             </p>
           ) : (
-            <p role="status" className="text-sm text-muted-foreground">
-              Loading the lesson…
-            </p>
+            <RouteLoading layout="reader" label="Loading the lesson…" />
           )}
         </div>
         <DialogFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t border-border px-5 py-3 sm:justify-between sm:px-6">

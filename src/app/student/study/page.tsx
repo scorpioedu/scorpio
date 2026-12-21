@@ -6,6 +6,7 @@
 // order when the class follows that course, with what the student has read and how they are doing
 // on each topic. The course is switched in the header; a student with no course yet picks one.
 // Works the same with or without a class.
+import { RouteLoading } from "@/components/route-loading";
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronRight } from "lucide-react";
@@ -142,7 +143,7 @@ export default function StudyHomePage() {
       </WorkspaceHeader>
 
       {state.status === "loading" || (!courseId && roadmapState.status === "loading") ? (
-        <StudySkeleton />
+        <RouteLoading layout="study" label="Loading your topics…" />
       ) : state.status === "error" ? (
         <div role="alert" className="space-y-3 rounded-2xl border border-border bg-card p-5">
           <p className="text-sm text-muted-foreground">{state.message}</p>
@@ -159,23 +160,6 @@ export default function StudyHomePage() {
           onChoose={choose}
         />
       )}
-    </div>
-  );
-}
-
-/** Placeholder shapes while progress loads, so the page does not jump when it arrives. */
-function StudySkeleton() {
-  return (
-    <div role="status" className="space-y-8" aria-label="Loading your topics">
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
-        <div className="h-48 animate-pulse rounded-2xl bg-muted/50" />
-        <div className="h-48 animate-pulse rounded-2xl bg-muted/50" />
-      </div>
-      <div className="space-y-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-16 animate-pulse rounded-2xl bg-muted/40" />
-        ))}
-      </div>
     </div>
   );
 }

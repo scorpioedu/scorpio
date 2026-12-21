@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import {
   collection,
@@ -566,9 +567,7 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
           </CardContent>
         </Card>
       ) : !profile || (networkId && (!networkName || !dataReady)) ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading your classroom setup…
-        </p>
+        <RouteLoading layout="compact" label="Loading your classroom setup…" />
       ) : !networkId ? (
         <Card className="shadow-none">
           <CardHeader>

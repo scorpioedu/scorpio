@@ -3,6 +3,7 @@
 // Shows a course set's problems before (or after) it is assigned. Students' view of the questions:
 // the published set is read straight from Firestore, which never holds the answer key. For the
 // class's own copy the teacher can also load the key through the API.
+import { RouteLoading } from "@/components/route-loading";
 import { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -213,9 +214,7 @@ export function SetPreviewDialog({
               Could not load the problems. Close this and try again.
             </p>
           ) : questions === null ? (
-            <p role="status" className="text-muted-foreground">
-              Loading problems…
-            </p>
+            <RouteLoading layout="rows" label="Loading problems…" />
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">

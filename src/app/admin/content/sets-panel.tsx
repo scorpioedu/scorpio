@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
 import { Loader2 } from "lucide-react";
@@ -126,7 +127,7 @@ export function SetsPanel() {
     return (
       <div className="space-y-4">
         {picker}
-        <p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
+        <RouteLoading layout="list" label="Loading…" />
       </div>
     );
 

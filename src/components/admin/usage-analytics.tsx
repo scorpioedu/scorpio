@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useEffect, useState, useMemo } from "react";
 import { collection, query, where, limit, orderBy, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -264,18 +265,7 @@ export function UsageAnalytics({ organizationId }: { organizationId: string | nu
     document.body.removeChild(link);
   };
 
-  if (loading) {
-    return (
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-        <CardHeader>
-          <div className="h-6 w-32 bg-zinc-200 dark:bg-zinc-800 animate-pulse rounded" />
-        </CardHeader>
-        <CardContent className="h-64 flex items-center justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-        </CardContent>
-      </Card>
-    );
-  }
+  if (loading) return <RouteLoading layout="report" label="Loading usage…" />;
 
   return (
     <div className="space-y-6 relative">

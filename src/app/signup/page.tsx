@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSkeleton } from "@/components/auth/form-skeleton";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { inviteAuthPath, STUDY_HOME, studyNextPath } from "@/lib/onboarding-links";
@@ -7,7 +8,6 @@ import { register, startSession, type SignupResult } from "@/lib/firebase";
 import { VerifyEmailStep } from "@/components/auth/verify-email-step";
 import { InviteCelebration } from "@/components/invite-celebration";
 import { AuthSplit } from "@/components/landing/auth-split";
-import { LineLoader } from "@/components/ui/line-loader";
 import { Button } from "@/components/ui/button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
@@ -50,7 +50,7 @@ function SignupShell() {
         Join Scorpio.
       </h1>
       <p className="mt-2 mb-7 text-sm text-muted-foreground">Create your account to get started.</p>
-      <LineLoader className="min-h-[420px]" />
+      <FormSkeleton fields={4} label="Loading signup form…" />
     </AuthSplit>
   );
 }

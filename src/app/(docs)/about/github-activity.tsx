@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useState, useEffect } from "react";
 import { DocSection, docLink } from "@/components/docs-prose";
 import Link from "next/link";
@@ -26,7 +27,10 @@ function getRelativeTime(dateString: string) {
 }
 
 export function GitHubActivity() {
-  const [githubData, setGithubData] = useState<{ totalCommits: string; recentCommits: GitHubCommit[] } | null>(null);
+  const [githubData, setGithubData] = useState<{
+    totalCommits: string;
+    recentCommits: GitHubCommit[];
+  } | null>(null);
   const [isLoadingGithub, setIsLoadingGithub] = useState(true);
 
   useEffect(() => {
@@ -51,30 +55,44 @@ export function GitHubActivity() {
       <p>
         Latest commits to the Scorpio repository
         {githubData ? ` (${githubData.totalCommits} total)` : ""}.{" "}
-        <Link href="https://github.com/RushilMahadevu/scorpio/commits/main" target="_blank" className={docLink}>
+        <Link
+          href="https://github.com/RushilMahadevu/scorpio/commits/main"
+          target="_blank"
+          className={docLink}
+        >
           View all
         </Link>
       </p>
       <ul className="divide-y divide-border/40 border-y border-border/40">
         {isLoadingGithub ? (
-          [...Array(3)].map((_, i) => (
-            <li key={i} className="py-3">
-              <div className="h-3 w-3/4 animate-pulse rounded bg-muted" />
+          <li>
+            <RouteLoading layout="compact" label="Loading recent activity…" />
+          </li>
+        ) : (
+          githubData?.recentCommits.map((commit) => (
+            <li key={commit.sha} className="flex items-baseline gap-3 py-2.5">
+              <Link
+                href={commit.url}
+                target="_blank"
+                className="shrink-0 font-mono text-xs text-muted-foreground hover:text-foreground"
+              >
+                {commit.sha.substring(0, 7)}
+              </Link>
+              <span className="min-w-0 flex-1 truncate text-foreground">{commit.message}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {getRelativeTime(commit.date)}
+              </span>
             </li>
           ))
-        ) : githubData?.recentCommits.map((commit) => (
-          <li key={commit.sha} className="flex items-baseline gap-3 py-2.5">
-            <Link href={commit.url} target="_blank" className="shrink-0 font-mono text-xs text-muted-foreground hover:text-foreground">
-              {commit.sha.substring(0, 7)}
-            </Link>
-            <span className="min-w-0 flex-1 truncate text-foreground">{commit.message}</span>
-            <span className="shrink-0 text-xs text-muted-foreground">{getRelativeTime(commit.date)}</span>
-          </li>
-        ))}
+        )}
       </ul>
       {!isLoadingGithub && !githubData && (
         <p>
-          Unable to load activity. Check <Link href="https://github.com/RushilMahadevu/scorpio" className={docLink}>GitHub</Link> for the latest updates.
+          Unable to load activity. Check{" "}
+          <Link href="https://github.com/RushilMahadevu/scorpio" className={docLink}>
+            GitHub
+          </Link>{" "}
+          for the latest updates.
         </p>
       )}
     </DocSection>

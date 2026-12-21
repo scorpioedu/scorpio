@@ -5,6 +5,7 @@
 // so a teacher finds "Unit 4, momentum" where they expect it. Department sets have no course
 // roadmap and are listed by title. Opening a set previews its problems; "Use this set" copies it
 // (the server copies the answer key too) and opens the copy in the editor.
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { useRouter } from "next/navigation";
@@ -363,9 +364,7 @@ export default function LibraryPage() {
           </Button>
         </div>
       ) : items === null ? (
-        <p role="status" className="py-10 text-sm text-muted-foreground">
-          Loading sets…
-        </p>
+        <RouteLoading layout="list" label="Loading sets…" />
       ) : shown === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           {needle

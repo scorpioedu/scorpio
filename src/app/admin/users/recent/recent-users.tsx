@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAdminUsers } from "@/components/admin/admin-data";
@@ -99,9 +100,10 @@ export function RecentUsers() {
             </ul>
           </section>
         ))}
-        {groups.length === 0 && !error && (
+        {loading && !data && !error && <RouteLoading layout="list" label="Loading recent users…" />}
+        {!loading && groups.length === 0 && !error && (
           <p className={`${ADMIN_PANEL} px-4 py-10 text-center text-sm text-muted-foreground`}>
-            {loading && !data ? "Loading…" : "Nobody in the last 30 days."}
+            Nobody in the last 30 days.
           </p>
         )}
       </div>

@@ -8,6 +8,7 @@
 // The student reader adds practice: a topic's practice under its lesson (renderPractice), a unit
 // check after the last topic (renderUnitCheck), and each topic's Study level in the sidebar
 // (topicStatus). Without those props the reader is just the lessons.
+import { RouteLoading } from "@/components/route-loading";
 import {
   useEffect,
   useEffectEvent,
@@ -472,9 +473,7 @@ export function GuideReader({
                     This lesson could not be loaded. Reload the page to try again.
                   </p>
                 ) : !guide ? (
-                  <p role="status" className="text-sm text-muted-foreground">
-                    Loading the lesson…
-                  </p>
+                  <RouteLoading layout="reader" label="Loading the lesson…" />
                 ) : g ? (
                   <TopicGuide
                     key={active.id}

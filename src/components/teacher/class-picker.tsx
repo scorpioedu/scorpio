@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ALL_CLASSES, useSelectedClass } from "@/contexts/selected-class-context";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 export function ClassPicker({
@@ -22,8 +23,7 @@ export function ClassPicker({
   className?: string;
 }) {
   const { classes, classId, setClassId } = useSelectedClass({ allowAll });
-  if (!classes)
-    return <div className={cn("h-9 w-48 animate-pulse rounded-full bg-muted", className)} />;
+  if (!classes) return <Skeleton className={cn("h-9 w-56 max-w-full rounded-full", className)} />;
   if (classes.length === 0) return null;
   return (
     <Select

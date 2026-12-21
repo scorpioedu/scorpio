@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronDown, RefreshCw, Search } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
@@ -412,7 +413,7 @@ export function AccessRequests() {
 
       <div className="rounded-lg border border-border/60 bg-card">
         {loading && requests.length === 0 ? (
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">Loading requests…</p>
+          <RouteLoading layout="rows" label="Loading requests…" />
         ) : visible.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">
             {search

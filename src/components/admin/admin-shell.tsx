@@ -1,5 +1,6 @@
 "use client";
 
+import { PortalLoading } from "@/components/portal-loading";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { useAdminAccess } from "@/lib/use-admin-access";
@@ -44,13 +45,12 @@ function AdminFrame({ children }: { children: React.ReactNode }) {
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const access = useAdminAccess();
 
+  if (access === "loading") return <PortalLoading portal="admin" withShell />;
   if (access !== "admin") {
     const message =
-      access === "loading"
-        ? "Checking your account…"
-        : access === "signed-out"
-          ? "Sign in with an administrator account to continue."
-          : "This account does not have administrator access.";
+      access === "signed-out"
+        ? "Sign in with an administrator account to continue."
+        : "This account does not have administrator access.";
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background p-6">
         <div className={cn(ADMIN_PANEL, "w-full max-w-sm space-y-4 p-6 text-center")}>

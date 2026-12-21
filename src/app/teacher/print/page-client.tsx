@@ -3,6 +3,7 @@
 // A course set (or its whole unit) as a paper worksheet. The page is the sheet: the strip of options
 // on top is left off the paper, and the browser's own print dialog makes the PDF. The problems and
 // their answers come from the same request the Courses preview uses (teachers only).
+import { RouteLoading } from "@/components/route-loading";
 import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -519,9 +520,7 @@ export default function PrintClient() {
         ) : notWritten ? (
           <p>The problems of set {set.key} are not written yet.</p>
         ) : !ready ? (
-          <p role="status" className="text-neutral-600">
-            Loading problems…
-          </p>
+          <RouteLoading layout="reader" label="Loading problems…" />
         ) : (
           <>
             <div className={cn(keyOnly && "print:hidden")}>

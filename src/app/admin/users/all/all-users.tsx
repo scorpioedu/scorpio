@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowDown, ArrowUp, Search } from "lucide-react";
@@ -135,7 +136,11 @@ export function AllUsers() {
             {rows.length === 0 && !error && (
               <tr>
                 <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
-                  {loading && !data ? "Loading…" : "Nobody matches."}
+                  {loading && !data ? (
+                    <RouteLoading layout="rows" label="Loading users…" />
+                  ) : (
+                    "Nobody matches."
+                  )}
                 </td>
               </tr>
             )}

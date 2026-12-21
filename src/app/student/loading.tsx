@@ -1,5 +1,5 @@
-import { RouteLoading } from "@/components/route-loading";
+import { PortalLoading } from "@/components/portal-loading";
 
-export default function StudentLoading() {
-  return <RouteLoading label="Loading…" />;
+export default function Loading() {
+  return <PortalLoading portal="student" />;
 }

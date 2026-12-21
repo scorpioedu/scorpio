@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Search, PackageOpen, Filter } from "lucide-react";
@@ -408,13 +409,7 @@ export default function TeacherVault() {
     return matchesSearch && matchesCategory;
   });
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    );
-  }
+  if (loading) return <RouteLoading layout="cards" label="Loading formulas…" heading />;
 
   return (
     <>

@@ -1,3 +1,4 @@
+import { RouteLoading } from "@/components/route-loading";
 import type { ReactNode } from "react";
 import { TeacherGradingProgress } from "@/components/dashboard/teacher-grading-progress";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -33,7 +34,7 @@ function DashboardPanel({
   message,
   action,
   rows,
-}: DashboardPanel & { title: string; message: string }) {
+}: DashboardPanel & { title: string; message: ReactNode }) {
   return (
     <Card id={id} className="scroll-mt-20 min-w-0 gap-0 py-0 shadow-none overflow-hidden">
       <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 bg-muted/40 px-5 py-3.5">
@@ -44,7 +45,7 @@ function DashboardPanel({
         {rows.length > 0 ? (
           <ul className="divide-y divide-border">{rows}</ul>
         ) : (
-          <p className="px-5 py-6 text-sm text-muted-foreground">{message}</p>
+          <div className="text-sm text-muted-foreground">{message}</div>
         )}
       </CardContent>
     </Card>
@@ -83,19 +84,37 @@ export function TeacherDashboardContent({
           <DashboardPanel
             {...pending}
             title="To grade"
-            message={dataReady ? "No submissions waiting for a grade." : "Loading submissions…"}
+            message={
+              dataReady ? (
+                <p className="px-5 py-6">No submissions waiting for a grade.</p>
+              ) : (
+                <RouteLoading layout="compact" label="Loading submissions…" />
+              )
+            }
           />
           <DashboardPanel
             {...assignments}
             title="Recent assignments"
-            message={dataReady ? "No assignments yet." : "Loading assignments…"}
+            message={
+              dataReady ? (
+                <p className="px-5 py-6">No assignments yet.</p>
+              ) : (
+                <RouteLoading layout="compact" label="Loading assignments…" />
+              )
+            }
           />
         </div>
         <div className="grid min-w-0 gap-5">
           <DashboardPanel
             {...classes}
             title="My classes"
-            message={dataReady ? "Create a class to get a code to share with students." : "Loading classes…"}
+            message={
+              dataReady ? (
+                <p className="px-5 py-6">Create a class to get a code to share with students.</p>
+              ) : (
+                <RouteLoading layout="compact" label="Loading classes…" />
+              )
+            }
           />
           {aside}
         </div>

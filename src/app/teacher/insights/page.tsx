@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Lightbulb } from "lucide-react";
@@ -368,9 +369,7 @@ export default function TeacherInsightsPage() {
           {error}
         </p>
       ) : loading && !data ? (
-        <p role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">
-          Loading report…
-        </p>
+        <RouteLoading layout="report" label="Loading report…" />
       ) : data && data.top.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center gap-2 py-12 text-center">

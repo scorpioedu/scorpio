@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { confettiOnArrival } from "@/lib/confetti";
@@ -46,12 +47,7 @@ export function InviteActions({
   }, [otherCourseId]);
 
   if (loading) {
-    return (
-      <div role="status" className="flex items-center gap-2.5 py-1 text-sm text-muted-foreground">
-        <span className="size-2 animate-pulse rounded-full bg-primary" aria-hidden="true" />
-        Checking your account…
-      </div>
-    );
+    return <RouteLoading layout="actions" label="Checking your account…" />;
   }
 
   if (!user) {

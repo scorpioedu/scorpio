@@ -1,7 +1,6 @@
 "use client";
+import { RouteLoading } from "@/components/route-loading";
 import { activeProviderInfo } from "@/lib/ai/provider-info";
-import { LineLoader } from "@/components/ui/line-loader";
-import { AppLoader } from "@/components/ui/app-loader";
 import { networkInvitePath } from "@/lib/onboarding-links";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
@@ -542,7 +541,7 @@ export default function NetworkPage() {
   const capRemaining = Math.max(budgetCapDollars - spentDollars, 0);
 
   if (loading || authLoading) {
-    return <AppLoader fullScreen={false} label="Loading your department" />;
+    return <RouteLoading layout="report" label="Loading your department…" heading />;
   }
 
   const isOwner = user?.uid === organization?.ownerId;
@@ -859,7 +858,7 @@ export default function NetworkPage() {
             </div>
           </div>
         ) : !organization ? (
-          <LineLoader label="Loading department details…" className="min-h-[40vh]" />
+          <RouteLoading layout="report" label="Loading department details…" />
         ) : (
           /* ─── 3 Clean, Focused Tabs ───────────────────────────── */
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
