@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { collection, query, where, getDocs, type QueryDocumentSnapshot } from "firebase/firestore";
@@ -28,7 +29,6 @@ import {
 } from "@/components/ui/select";
 import { TeacherPageHeader } from "@/components/teacher/workspace";
 import { GradeExportButton } from "@/components/grade-export-button";
-import { LoadingSpinner } from "@/components/ui/loading-spinner";
 
 interface Submission {
   id: string;
@@ -146,7 +146,7 @@ export default function StudentDetailsPage() {
 
   // Nothing to wait for without a student in the address.
   if (loading && studentId) {
-    return <LoadingSpinner fullPage />;
+    return <RouteLoading layout="report" label="Loading student grades…" heading />;
   }
 
   if (!studentId) {

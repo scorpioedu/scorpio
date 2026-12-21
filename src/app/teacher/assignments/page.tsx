@@ -2,6 +2,7 @@
 
 // Every assignment the teacher owns. Rename, change a due date, share or archive right on the row;
 // select several to move their due dates together. Open one for its results, problems and settings.
+import { RouteLoading } from "@/components/route-loading";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -83,7 +84,7 @@ const time = (d: Date | null, missing: number) => (d ? d.getTime() : missing);
 
 export default function AssignmentsPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<RouteLoading layout="table" label="Loading assignments…" heading />}>
       <AssignmentsPageInner />
     </Suspense>
   );
@@ -427,12 +428,12 @@ function AssignmentsPageInner() {
         </CardHeader>
 
         <CardContent className="border-t p-0">
-          {!rows || visible.length === 0 ? (
+          {!rows && !assignments.failed ? (
+            <RouteLoading layout="records" label="Loading assignments…" />
+          ) : !rows || visible.length === 0 ? (
             <div role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">
               {!rows
-                ? assignments.failed
-                  ? "Could not load assignments. Reopen Assignments to try again."
-                  : "Loading assignments…"
+                ? "Could not load assignments. Reopen Assignments to try again."
                 : status === "archived"
                   ? "Nothing archived. Archived assignments are hidden from students and can be restored."
                   : rows.length === 0

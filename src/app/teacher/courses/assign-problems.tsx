@@ -2,6 +2,7 @@
 
 // The problems of one set inside the assign dialog: what students will get, with the answers, before
 // anything is assigned. The teacher can leave a problem out or take one of the set's extra problems.
+import { RouteLoading } from "@/components/route-loading";
 import { useEffect, useMemo, useState } from "react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
@@ -136,9 +137,7 @@ export function AssignProblems({
               {failed} Close this and try again.
             </p>
           ) : !pool ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              Loading problems…
-            </p>
+            <RouteLoading layout="rows" label="Loading problems…" />
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

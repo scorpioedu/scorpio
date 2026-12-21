@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useEffect, useMemo, useState } from "react";
 import { pressed } from "@/lib/confetti";
 import { celebrateFirst } from "@/lib/first-time";
@@ -510,9 +511,7 @@ export default function WelcomeClient() {
                 .
               </p>
             ) : sets === null ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                Loading sets…
-              </p>
+              <RouteLoading layout="compact" label="Loading sets…" />
             ) : sets.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 This course has no worksheets yet. Pick another course above.
@@ -570,9 +569,7 @@ export default function WelcomeClient() {
                   .
                 </p>
               ) : sets === null ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  Loading units…
-                </p>
+                <RouteLoading layout="compact" label="Loading units…" />
               ) : unitsWithSets.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   No AP units are published yet. You can still{" "}

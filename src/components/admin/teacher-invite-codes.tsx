@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,7 +29,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { RefreshCw, Check, KeyRound, User, Clock, Tag } from "lucide-react";
+import { Check, KeyRound, User, Clock, Tag } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { PlusIcon as AnimatedPlus } from "@animateicons/react/lucide/plus-icon";
 import { ShieldXIcon as AnimatedShieldX } from "@animateicons/react/lucide/shield-x-icon";
@@ -422,12 +423,7 @@ export function TeacherInviteCodes() {
           </div>
         )}
 
-        {loading && codes.length === 0 && (
-          <div className="flex items-center justify-center py-12 text-muted-foreground text-sm gap-2">
-            <RefreshCw className="h-4 w-4 animate-spin" />
-            Loading codes…
-          </div>
-        )}
+        {loading && codes.length === 0 && <RouteLoading layout="records" label="Loading codes…" />}
 
         {!loading && codes.length === 0 && (
           <div className="flex flex-col items-center justify-center py-12 text-center gap-2">

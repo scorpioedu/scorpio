@@ -1,4 +1,5 @@
 "use client";
+import { RouteLoading } from "@/components/route-loading";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { celebrateFirst } from "@/lib/first-time";
 import { invalidateTeacherAssignments } from "@/lib/teacher-portal-cache";
@@ -27,7 +28,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
-import { Loader2, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
@@ -91,11 +92,7 @@ interface CourseItem {
 export default function CreateAssignmentPage() {
   return (
     <Suspense
-      fallback={
-        <div className="flex items-center justify-center min-h-screen">
-          <Loader2 className="animate-spin" />
-        </div>
-      }
+      fallback={<RouteLoading layout="editor" label="Loading assignment editor…" heading />}
     >
       <CreateAssignmentForm />
     </Suspense>

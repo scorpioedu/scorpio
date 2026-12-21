@@ -5,6 +5,7 @@
 // dialog); what students got wrong, with what to re-teach and the lesson that explains each mistake;
 // and one clear Assign action. A class follows one course, so the guide belongs to the chosen class's
 // course: a unit of another course is not shown for that class.
+import { RouteLoading } from "@/components/route-loading";
 import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { Printer, User, Users, UsersRound } from "lucide-react";
@@ -274,12 +275,7 @@ export default function UnitGuideClient({
     return [...byTag.entries()].sort((a, b) => b[1].length - a[1].length);
   }, [curriculumId, roadmapUnit]);
 
-  if (classes === null)
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading your classes…
-      </p>
-    );
+  if (classes === null) return <RouteLoading layout="reader" label="Loading your classes…" />;
   // A teacher with no class yet browses any course; otherwise the unit must be the class's course's.
   if (selected && !follows)
     return (

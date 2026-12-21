@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useState, useMemo } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { useRefreshStudentPortalOnOpen, useStudentPortal } from "@/contexts/student-portal-context";
@@ -23,7 +24,6 @@ import {
   type AssignmentInfo,
   type RawSubmission,
 } from "@/lib/student-submissions";
-import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { WorkspaceHeader } from "@/components/ui/workspace";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 
@@ -140,7 +140,7 @@ export default function StudentGradesPage() {
   }, [submissions]);
 
   if (loading) {
-    return <LoadingSpinner fullPage />;
+    return <RouteLoading layout="report" label="Loading grades…" heading />;
   }
 
   const newestWithProblems = submissions.find(hasAnswers)?.id;
@@ -235,10 +235,8 @@ export default function StudentGradesPage() {
         <h2 id="grade-history" className="text-lg font-semibold">
           Turned in
         </h2>
-        {loadingDetails && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Checking older assignments…
-          </p>
+        {loadingDetails && submissions.length === 0 && (
+          <RouteLoading layout="compact" label="Checking older assignments…" />
         )}
         {submissions.length === 0 ? (
           !loadingDetails && (

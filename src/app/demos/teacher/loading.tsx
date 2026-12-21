@@ -1,9 +1,12 @@
-export default function TeacherDemoLoading() {
+import { RouteLoading } from "@/components/route-loading";
+
+export default function Loading() {
   return (
-    <main className="grid min-h-dvh place-items-center p-6">
-      <p role="status" className="text-sm text-muted-foreground">
-        Opening the teacher dashboard…
-      </p>
-    </main>
+    <RouteLoading
+      layout="dashboard"
+      label="Opening the teacher dashboard…"
+      heading
+      className="mx-auto max-w-7xl p-5"
+    />
   );
 }

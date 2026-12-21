@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { collection, getDocs, query, where, type QueryDocumentSnapshot } from "firebase/firestore";
@@ -202,11 +203,11 @@ export default function StudentsPage() {
             <CardContent className="border-t p-0">
               {classManager.rows.length > 0 ? (
                 <ul className="divide-y divide-border">{classManager.rows}</ul>
+              ) : loading ? (
+                <RouteLoading layout="compact" label="Loading classes…" />
               ) : (
                 <p role="status" className="px-5 py-6 text-sm text-muted-foreground">
-                  {loading
-                    ? "Loading classes…"
-                    : "No classes yet. Make one to get a code students can join with."}
+                  No classes yet. Make one to get a code students can join with.
                 </p>
               )}
             </CardContent>
@@ -220,11 +221,11 @@ export default function StudentsPage() {
               )}
             </CardHeader>
             <CardContent className="border-t p-0">
-              {loading || students.length === 0 ? (
+              {loading && !students.length ? (
+                <RouteLoading layout="records" label="Loading the roster…" />
+              ) : students.length === 0 ? (
                 <p role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">
-                  {loading
-                    ? "Loading the roster…"
-                    : "No students enrolled yet. Share a class code or import a roster to get started."}
+                  No students enrolled yet. Share a class code or import a roster to get started.
                 </p>
               ) : (
                 <Table aria-label="Class roster">

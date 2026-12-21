@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useState, useEffect, useRef, useCallback } from "react";
 import {
   collection,
@@ -381,13 +382,11 @@ export default function ResourcesPage() {
           </div>
         </CardHeader>
         <CardContent className="border-t p-0">
-          {loading || filteredResources.length === 0 ? (
+          {loading && !resources.length ? (
+            <RouteLoading layout="records" label="Loading resources…" />
+          ) : filteredResources.length === 0 ? (
             <p role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">
-              {loading
-                ? "Loading resources…"
-                : resources.length === 0
-                  ? "No resources yet."
-                  : "No resources match these filters."}
+              {resources.length === 0 ? "No resources yet." : "No resources match these filters."}
             </p>
           ) : (
             <Table aria-label="Resource archive">

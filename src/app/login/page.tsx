@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSkeleton } from "@/components/auth/form-skeleton";
 import { Suspense, useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -25,7 +26,6 @@ import { EyeOffIcon as AnimatedEyeOff } from "@animateicons/react/lucide/eye-off
 import { GraduationCapIcon as AnimatedGraduationCap } from "@animateicons/react/lucide/graduation-cap-icon";
 import { PresentationIcon as AnimatedPresentation } from "@animateicons/react/lucide/presentation-icon";
 import { motion } from "framer-motion";
-import { Skeleton } from "@/components/ui/skeleton";
 import { errorCode, errorMessage } from "@/lib/error-utils";
 
 /** What to tell someone whose sign-in failed. Only a real credential failure blames the password. */
@@ -68,12 +68,7 @@ function LoginShell() {
         Sign in to Scorpio to pick up where you left off.
       </p>
       {/* min-h matches the real form so swapping it in does not shift the layout */}
-      <div className="mt-7 min-h-[300px] space-y-4" aria-busy="true">
-        <Skeleton className="h-9 w-full" />
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-10 w-full" />
-      </div>
+      <FormSkeleton fields={2} label="Loading sign in form…" />
     </AuthSplit>
   );
 }

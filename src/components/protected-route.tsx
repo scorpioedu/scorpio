@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
-import { AppLoader } from "@/components/ui/app-loader";
+import { PortalLoading } from "@/components/portal-loading";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -39,7 +39,7 @@ export function ProtectedRoute({ children, allowedRole }: ProtectedRouteProps) {
 
   // If loading, only show the loader if we don't have enough data to render or redirect
   if (loading && (!user || (allowedRole && !role))) {
-    return <AppLoader />;
+    return <PortalLoading portal={allowedRole ?? "student"} withShell />;
   }
 
   if (!user) {

@@ -1,13 +1,15 @@
-import { cn } from "@/lib/utils"
+import { cn } from "@/lib/utils";
 
-function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
+export function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
+      aria-hidden="true"
       data-slot="skeleton"
-      className={cn("bg-accent animate-pulse rounded-xl", className)}
+      className={cn(
+        "rounded-md bg-foreground/[0.085] dark:bg-foreground/[0.12] motion-safe:animate-[pulse_2s_ease-in-out_2]",
+        className,
+      )}
       {...props}
     />
-  )
+  );
 }
-
-export { Skeleton }

@@ -3,6 +3,7 @@
 // One home per assignment: results, its problems (edit in place) and its settings.
 // Title and due date are edited in the header and save at once; problems and settings are a draft
 // with a save bar. Changing an answer key re-grades handed-in work (see PATCH /api/assignments/{id}).
+import { RouteLoading } from "@/components/route-loading";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -50,7 +51,6 @@ import {
 } from "@/components/ui/select";
 import { Dialog } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { TeacherSummary } from "@/components/teacher/workspace";
 import { InlineTitle } from "@/components/teacher/inline-title";
 import { DueDateChip } from "@/components/teacher/due-date-chip";
@@ -307,7 +307,8 @@ function AssignmentHub({ assignmentId }: { assignmentId: string }) {
     [submissions],
   );
 
-  if (status === "loading") return <LoadingSpinner fullPage />;
+  if (status === "loading")
+    return <RouteLoading layout="editor" label="Loading assignment…" heading />;
   if (status === "missing" || !assignment || !draft || !summary) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
@@ -850,7 +851,7 @@ function AssignmentHubRoute() {
 
 export default function AssignmentPage() {
   return (
-    <Suspense fallback={<LoadingSpinner fullPage />}>
+    <Suspense fallback={<RouteLoading layout="editor" label="Loading assignment…" heading />}>
       <AssignmentHubRoute />
     </Suspense>
   );

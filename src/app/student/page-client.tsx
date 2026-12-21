@@ -1,4 +1,5 @@
 "use client";
+import { RouteLoading } from "@/components/route-loading";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
 import { useRouter } from "next/navigation";
@@ -343,9 +344,7 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
           </CardContent>
         </Card>
       ) : !enrollmentReady ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Checking your enrollment…
-        </p>
+        <RouteLoading layout="study" label="Checking your enrollment…" />
       ) : !courseId ? (
         // Without a class, Study is what there is to do: it comes first, and joining a class is
         // offered below it for students who have a code.
@@ -432,9 +431,7 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
             </CardContent>
           </Card>
         ) : !dataReady ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            Loading your assignments…
-          </p>
+          <RouteLoading layout="compact" label="Loading your assignments…" />
         ) : roadmap && roadmap.units.some((u) => u.assigned > 0) ? (
           // The full unit list is on Study; here it is one small card beside Next up.
           <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">

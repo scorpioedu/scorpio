@@ -1,8 +1,8 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useEffect, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
-import { Loader2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { LearningInsights, type InsightsStudent } from "@/components/teacher/learning-insights";
 import { Card } from "@/components/ui/card";
@@ -113,16 +113,14 @@ export function NetworkStudents({
 
   // With no teachers there is nothing to load.
   const waiting = loading && teacherIds.length > 0;
-  if (waiting || loadFailed) {
+  if (waiting) return <RouteLoading layout="report" label="Loading learning insights…" />;
+  if (loadFailed) {
     return (
       <Card
         className="flex-row items-center justify-center gap-2 px-5 py-10 text-sm text-muted-foreground"
         role="status"
       >
-        {waiting && <Loader2 className="size-4 animate-spin" />}
-        {waiting
-          ? "Loading learning insights…"
-          : "Learning insights couldn’t load. Reopen this tab to try again."}
+        Learning insights couldn’t load. Reopen this tab to try again.
       </Card>
     );
   }

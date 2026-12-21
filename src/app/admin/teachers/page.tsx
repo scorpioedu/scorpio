@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
@@ -360,7 +361,7 @@ export default function AdminTeachersPage() {
               {loading && !data && (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                    Loading…
+                    <RouteLoading layout="rows" label="Loading teachers…" />
                   </td>
                 </tr>
               )}

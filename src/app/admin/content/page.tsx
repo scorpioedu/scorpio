@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "@/lib/toast";
 import { CheckCircle2, Loader2, TriangleAlert, XCircle } from "lucide-react";
@@ -606,10 +607,11 @@ export default function ContentReviewPage() {
     [drafts, selected],
   );
 
+  if (access === "loading") return <RouteLoading layout="list" label="Checking your account…" />;
   if (access !== "admin") {
     return (
       <main className="flex min-h-screen items-center justify-center p-6 text-sm text-muted-foreground">
-        {access === "loading" ? "Checking your account…" : "Administrator access is required."}
+        Administrator access is required.
       </main>
     );
   }
@@ -727,7 +729,7 @@ export default function ContentReviewPage() {
       )}
 
       {showSets ? null : loading ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>
+        <RouteLoading layout="list" label="Loading…" />
       ) : drafts.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">Nothing here.</p>
       ) : (

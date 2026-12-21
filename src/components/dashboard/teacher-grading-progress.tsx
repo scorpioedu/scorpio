@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ClickIcon } from "@/components/ui/click-icon";
@@ -40,31 +41,33 @@ export function TeacherGradingProgress({
         )}
       </CardHeader>
 
-      <CardContent className="space-y-3 p-5">
-        <div className="flex items-baseline justify-between text-xs">
-          <span className="font-medium text-muted-foreground">Grading Turnaround</span>
-          <span className="font-semibold tabular-nums text-foreground">
-            {dataReady && totalSubmissions > 0
-              ? `${gradedPercentage}% graded (${completedSubmissions}/${totalSubmissions})`
-              : "—"}
-          </span>
-        </div>
-        <Progress value={dataReady ? gradedPercentage : 0} className="h-2.5 bg-muted" />
-        <p className="text-xs text-muted-foreground">
-          {!dataReady ? (
-            "Loading review status…"
-          ) : pendingSubmissions > 0 ? (
-            <>
-              <span className="font-medium text-foreground">{pendingSubmissions}</span>{" "}
-              {pendingSubmissions === 1 ? "submission" : "submissions"} waiting for grading.
-            </>
-          ) : totalSubmissions > 0 ? (
-            "All student submissions are graded."
-          ) : (
-            "Nothing turned in yet. Student work shows up here as it comes in."
-          )}
-        </p>
-      </CardContent>
+      {!dataReady ? (
+        <RouteLoading layout="grading" label="Loading review status…" />
+      ) : (
+        <CardContent className="space-y-3 p-5">
+          <div className="flex items-baseline justify-between text-xs">
+            <span className="font-medium text-muted-foreground">Grading Turnaround</span>
+            <span className="font-semibold tabular-nums text-foreground">
+              {totalSubmissions > 0
+                ? `${gradedPercentage}% graded (${completedSubmissions}/${totalSubmissions})`
+                : "—"}
+            </span>
+          </div>
+          <Progress value={gradedPercentage} className="h-2.5 bg-muted" />
+          <p className="text-xs text-muted-foreground">
+            {pendingSubmissions > 0 ? (
+              <>
+                <span className="font-medium text-foreground">{pendingSubmissions}</span>{" "}
+                {pendingSubmissions === 1 ? "submission" : "submissions"} waiting for grading.
+              </>
+            ) : totalSubmissions > 0 ? (
+              "All student submissions are graded."
+            ) : (
+              "Nothing turned in yet. Student work shows up here as it comes in."
+            )}
+          </p>
+        </CardContent>
+      )}
     </Card>
   );
 }

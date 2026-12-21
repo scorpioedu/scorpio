@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useState, useEffect } from "react";
 import { collection, getDocs, query, orderBy, where, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -158,9 +159,7 @@ export default function StudentResourcesPage() {
 
       <div className="overflow-hidden rounded-xl border border-border bg-card">
         {loading ? (
-          <p role="status" className="p-6 text-sm text-muted-foreground">
-            Loading resources…
-          </p>
+          <RouteLoading layout="rows" label="Loading resources…" />
         ) : notInClass ? (
           <JoinClassPrompt what="what your teacher shares" />
         ) : filteredResources.length === 0 ? (

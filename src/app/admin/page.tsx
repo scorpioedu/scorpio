@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { useAdminOverview } from "@/components/admin/admin-data";
@@ -161,7 +162,7 @@ export default function AdminOverviewPage() {
               {loading && !data && (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                    Loading…
+                    <RouteLoading layout="rows" label="Loading organizations…" />
                   </td>
                 </tr>
               )}

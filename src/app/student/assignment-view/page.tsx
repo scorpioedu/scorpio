@@ -1,4 +1,5 @@
 "use client";
+import { RouteLoading } from "@/components/route-loading";
 import { isSubmissionLate, type DueDateLike } from "@/lib/due-date";
 import { celebrateFirst } from "@/lib/first-time";
 import { WorkspaceHeader } from "@/components/ui/workspace";
@@ -57,7 +58,6 @@ import { toast } from "@/lib/toast";
 import { MathInputField } from "@/components/math-input";
 import { NumericUnitHint } from "@/components/student/numeric-unit-hint";
 import "katex/dist/katex.min.css";
-import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { getAssignmentPoints } from "@/lib/assignment-points";
 import {
   ScientificCalculator,
@@ -1159,7 +1159,9 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
   });
 
   if (loading) {
-    return <LoadingSpinner fullPage />;
+    return (
+      <RouteLoading layout="editor" label="Loading assignment…" heading className="p-4 sm:p-6" />
+    );
   }
 
   if (!assignment) {
@@ -1951,7 +1953,11 @@ Text: ${q.text || "[This question has no text description. Refer to the assignme
 
 export default function AssignmentDetailPage() {
   return (
-    <Suspense fallback={<LoadingSpinner fullPage />}>
+    <Suspense
+      fallback={
+        <RouteLoading layout="editor" label="Loading assignment…" heading className="p-4 sm:p-6" />
+      }
+    >
       <AssignmentDetailContent />
     </Suspense>
   );

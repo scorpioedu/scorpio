@@ -1,5 +1,6 @@
 "use client";
 
+import { FormSkeleton } from "@/components/auth/form-skeleton";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { inviteAuthPath, studyNextPath } from "@/lib/onboarding-links";
@@ -10,7 +11,6 @@ import { WaveReveal } from "@/components/motion/wave-reveal";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
@@ -38,10 +38,7 @@ function ForgotPasswordShell() {
       <p className="mt-2 text-sm text-muted-foreground">
         Enter your email and we&apos;ll send you a link to set a new password.
       </p>
-      <div className="mt-7 min-h-[180px] space-y-4" aria-busy="true">
-        <Skeleton className="h-10 w-full" />
-        <Skeleton className="h-10 w-full" />
-      </div>
+      <FormSkeleton fields={1} label="Loading password reset form…" />
     </AuthSplit>
   );
 }

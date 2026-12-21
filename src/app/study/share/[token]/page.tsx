@@ -1,3 +1,5 @@
+import { RouteLoading } from "@/components/route-loading";
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Check } from "lucide-react";
@@ -38,6 +40,27 @@ export default async function SharedProgressPage({ params }: Params) {
   const { token } = await params;
   const share = await resolveShareToken(token);
   if (!share) notFound();
+  return (
+    <Suspense
+      fallback={
+        <RouteLoading
+          layout="report"
+          heading
+          label="Loading shared progress…"
+          className="mx-auto max-w-4xl px-5 pt-14 sm:px-8 sm:pt-20"
+        />
+      }
+    >
+      <SharedProgress share={share} />
+    </Suspense>
+  );
+}
+
+async function SharedProgress({
+  share,
+}: {
+  share: NonNullable<Awaited<ReturnType<typeof resolveShareToken>>>;
+}) {
   const [progress, pool] = await Promise.all([readProgress(share.uid), loadPool()]);
   const summary = await studySummary(pool, progress);
   const readIn = (c: (typeof summary.courses)[number]) => c.units.reduce((n, u) => n + u.read, 0);

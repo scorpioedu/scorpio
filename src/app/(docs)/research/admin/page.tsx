@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -90,17 +91,26 @@ export default function ResearchPage() {
 
   const estimate = estimateStudyCost();
 
+  if (access === "loading") {
+    return (
+      <RouteLoading
+        layout="report"
+        heading
+        label="Checking your account…"
+        className="mx-auto max-w-6xl p-8"
+      />
+    );
+  }
+
   if (access !== "admin") {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen">
         <div className="space-y-4 p-8 border rounded shadow bg-background text-center">
           <h2 className="text-2xl font-bold mb-2">Admin Access</h2>
           <p className="text-muted-foreground">
-            {access === "loading"
-              ? "Checking your account…"
-              : access === "signed-out"
-                ? "Sign in with an administrator account to access the research lab."
-                : "This account does not have administrator access."}
+            {access === "signed-out"
+              ? "Sign in with an administrator account to access the research lab."
+              : "This account does not have administrator access."}
           </p>
           {access === "signed-out" && (
             <Link href="/login" className="btn btn-primary w-full">

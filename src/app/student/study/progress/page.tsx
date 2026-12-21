@@ -3,6 +3,7 @@
 // Study > Progress: every course the student has read or practised in, unit by unit (lessons read
 // and topics strong), the mix-ups they make most, and a read-only link they can hand a teacher (no account needed to open it; it can be
 // replaced or turned off at any time).
+import { RouteLoading } from "@/components/route-loading";
 import { useState } from "react";
 import Link from "next/link";
 import { Link2 } from "lucide-react";
@@ -47,9 +48,7 @@ export default function StudyProgressPage() {
       </WorkspaceHeader>
 
       {state.status === "loading" ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading your progress…
-        </p>
+        <RouteLoading layout="report" label="Loading your progress…" />
       ) : state.status === "error" ? (
         <div role="alert" className="space-y-3 rounded-2xl border border-border p-5">
           <p className="text-sm text-muted-foreground">{state.message}</p>

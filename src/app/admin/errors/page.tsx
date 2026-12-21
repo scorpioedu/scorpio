@@ -1,5 +1,6 @@
 "use client";
 
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useAdminOverview } from "@/components/admin/admin-data";
@@ -182,7 +183,7 @@ export default function ErrorsAdminPage() {
             {f.label}
           </Button>
         ))}
-        {loading && (
+        {loading && shown.length > 0 && (
           <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="Loading" />
         )}
       </div>
@@ -196,6 +197,9 @@ export default function ErrorsAdminPage() {
         </p>
       )}
 
+      {loading && !error && shown.length === 0 && (
+        <RouteLoading layout="list" label="Loading errors…" />
+      )}
       {!loading && !error && shown.length === 0 && (
         <p className="text-sm text-muted-foreground">
           {filter === "open" ? "No open errors." : "Nothing here."}

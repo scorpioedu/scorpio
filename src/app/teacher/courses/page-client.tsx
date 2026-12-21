@@ -3,6 +3,7 @@
 // Courses: a ready-made path through the year for one class. Everything is changed where it is shown:
 // assign a unit or one set, change a due date, skip a set or reorder units right on the roadmap;
 // the Schedule tab moves many dates at once and holds the class's days off.
+import { RouteLoading } from "@/components/route-loading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -527,9 +528,7 @@ export default function CoursesClient() {
 
       {/* What used to be the class card: only the lines that have something to say. */}
       {written && classes === null && (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading your classes…
-        </p>
+        <RouteLoading layout="compact" label="Loading your classes…" />
       )}
       {written && classes?.length === 0 && (
         <p className="text-sm text-muted-foreground">
@@ -765,9 +764,7 @@ export default function CoursesClient() {
             </p>
           ) : published === null || (selected && !data.classLoaded) ? (
             // Wait for the class's assignments too, so the roadmap never flashes "0 of 4 assigned".
-            <p role="status" className="text-sm text-muted-foreground">
-              Loading roadmap…
-            </p>
+            <RouteLoading layout="list" label="Loading roadmap…" />
           ) : editing && selected && follows && plan ? (
             <PlanEditor
               key={selected.id}
