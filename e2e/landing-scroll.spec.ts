@@ -19,7 +19,7 @@ for (const width of [390, 1440]) {
         const track = el.parentElement!;
         return {
           start: track.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(el).top),
-          distance: track.offsetHeight - el.offsetHeight,
+          distance: track.clientHeight - el.clientHeight,
         };
       });
       expect(distance).toBeGreaterThan(0);
@@ -56,5 +56,5 @@ test("short screens and reduced motion skip the pinned walkthrough", async ({ pa
   await expect(stage).toHaveCSS("position", "static");
   await expect(page.locator("#home h1")).toHaveCSS("animation-name", "none");
   await expect(page.locator("#pricing canvas")).toHaveCSS("animation-name", "none");
-  expect(await stage.evaluate((el) => el.parentElement!.offsetHeight - el.offsetHeight)).toBe(0);
+  expect(await stage.evaluate((el) => el.parentElement!.clientHeight - el.clientHeight)).toBe(0);
 });
