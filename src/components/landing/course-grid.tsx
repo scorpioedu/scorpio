@@ -32,7 +32,7 @@ export async function CourseGrid() {
       <ul
         id="lessons"
         role="list"
-        className="mt-16 grid scroll-mt-20 list-none grid-cols-[minmax(0,1fr)] gap-2 sm:mt-20 md:grid-cols-2 xl:grid-cols-4"
+        className="mt-9 grid scroll-mt-20 list-none grid-cols-[minmax(0,1fr)] gap-2 sm:mt-20 md:grid-cols-2 xl:grid-cols-4"
       >
         {CURRICULA.map((c, i) => {
           const units = apUnits(c.apCourse);
@@ -47,7 +47,7 @@ export async function CourseGrid() {
             >
               <Link
                 href={lessonHref.get(c.id) ?? "/lessons"}
-                className={`${card} group row-span-4 grid min-w-0 grid-rows-subgrid gap-y-0 transition-colors duration-300 hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
+                className={`${card} group row-span-4 max-sm:p-5 grid min-w-0 grid-rows-subgrid gap-y-0 transition-colors duration-300 hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
               >
                 <div className="flex items-baseline justify-between gap-4">
                   <h3 className="text-balance text-lg font-medium tracking-tight">
@@ -57,9 +57,9 @@ export async function CourseGrid() {
                   <p className="shrink-0 text-sm text-muted-foreground">{units.length} units</p>
                 </div>
 
-                <p className="mt-6 flex items-baseline gap-2">
+                <p className="mt-2 flex items-baseline gap-2 sm:mt-6">
                   <span
-                    className={`text-[2.1rem] font-medium tabular-nums tracking-tight ${planned ? "text-muted-foreground" : ""}`}
+                    className={`text-[1.75rem] sm:text-[2.1rem] font-medium tabular-nums tracking-tight ${planned ? "text-muted-foreground" : ""}`}
                   >
                     {planned ? "Planned" : sets}
                   </span>
@@ -70,7 +70,7 @@ export async function CourseGrid() {
 
                 <ol
                   role="list"
-                  className={`${reveal.ticks} mt-6 grid list-none grid-cols-[minmax(0,1fr)] gap-2.5 border-t border-border pt-5 text-[15px]`}
+                  className={`${reveal.ticks} mt-3 grid list-none grid-cols-[minmax(0,1fr)] gap-1.5 border-t border-border pt-3 text-[15px] sm:mt-6 sm:gap-2.5 sm:pt-5`}
                 >
                   {units.slice(0, SHOWN_UNITS).map((u) => (
                     <li key={u.unit} className="flex gap-3">
@@ -82,7 +82,7 @@ export async function CourseGrid() {
                   ))}
                 </ol>
 
-                <p className="mt-6 flex items-center justify-between gap-2 text-sm text-muted-foreground transition-colors group-hover:text-foreground">
+                <p className="mt-4 flex items-center justify-between gap-2 text-sm sm:mt-6 text-muted-foreground transition-colors group-hover:text-foreground">
                   Student? Study it free
                   <ArrowRight
                     aria-hidden="true"

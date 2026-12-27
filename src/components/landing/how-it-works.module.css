@@ -63,11 +63,11 @@
     transition-delay: 140ms;
   }
 
-  .panel[data-open] > div > :nth-child(2) {
+  .panel[data-open] > div > :nth-last-child(2) {
     transition-delay: 180ms;
   }
 
-  .panel[data-open] > div > :nth-child(3) {
+  .panel[data-open] > div > :last-child {
     transition-delay: 230ms;
   }
 }
@@ -75,5 +75,36 @@
 @keyframes fill {
   to {
     transform: scaleX(1);
+  }
+}
+
+/* The spacer supplies real scroll distance, with no wheel or touch interception.
+   The positioned track makes the sticky stage's offsetTop its travel within this section. */
+@media (min-height: 44rem) and (prefers-reduced-motion: no-preference) {
+  .track:not([data-oversize]) {
+    position: relative;
+  }
+
+  .track:not([data-oversize])::after {
+    content: "";
+    display: block;
+    height: 136svh;
+  }
+
+  .track:not([data-oversize]) .root {
+    position: sticky;
+    top: max(5rem, (100svh - var(--stage-height, 35rem)) / 2);
+  }
+
+  /* A quick scroll can cross several steps in the time a timed transition takes. */
+  .track:not([data-oversize]) .panel,
+  .track:not([data-oversize]) .panel > div > * {
+    transition-duration: 160ms;
+    transition-delay: 0s;
+  }
+
+  .track:not([data-oversize]) .root .progress {
+    animation: none;
+    transform: scaleX(var(--step-progress, 0));
   }
 }

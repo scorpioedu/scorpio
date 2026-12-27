@@ -74,7 +74,7 @@ export function LandingHero() {
   return (
     <section
       id="home"
-      className="relative isolate flex min-h-svh flex-col justify-center border-b border-border/60 pb-12 pt-24 sm:pb-14 sm:pt-28"
+      className="relative isolate flex min-h-svh flex-col justify-center border-b border-border/60 pb-12 pt-20 sm:pb-14 sm:pt-28"
     >
       <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
         <h1 className="text-[min(clamp(2.15rem,4.2vw,3.5rem),calc((100vw-2.5rem)/13.8))] font-medium leading-[1.12] tracking-[-0.045em] sm:leading-[1.08]">
@@ -93,7 +93,7 @@ export function LandingHero() {
           </span>
         </h1>
 
-        <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:items-center">
+        <div className="mt-5 flex flex-col gap-2 sm:mt-8 sm:gap-3 sm:flex-row sm:items-center">
           <Button
             asChild
             style={at(900)}
@@ -140,7 +140,7 @@ export function LandingHero() {
           </Button>
         </div>
 
-        <div className="mt-10 grid items-center gap-10 sm:mt-12 xl:grid-cols-12 xl:gap-12">
+        <div className="mt-6 grid items-center gap-8 sm:mt-12 sm:gap-10 xl:grid-cols-12 xl:gap-12">
           {/* The window sits on the same contour lines as the docs and sign-in pages. */}
           <div
             style={at(1100)}

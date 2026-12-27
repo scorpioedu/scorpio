@@ -11,7 +11,10 @@ import { LoadingScreen } from "@/components/loading-screen";
 
 export default function Home() {
   return (
-    <div id="home-page" className={`${reveal.scope} relative isolate min-h-screen bg-background`}>
+    <div
+      id="home-page"
+      className={`${reveal.scope} ${reveal.journey} relative isolate min-h-screen bg-background`}
+    >
       <LoadingScreen />
       <HomeHeader />
 

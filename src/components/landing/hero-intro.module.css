@@ -117,3 +117,19 @@
     transform: none;
   }
 }
+
+@supports (animation-timeline: scroll()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .frame > svg {
+      animation: drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100svh;
+    }
+  }
+}
+
+@keyframes drift {
+  to {
+    transform: translateY(16%) scaleX(1.14);
+  }
+}

@@ -438,9 +438,9 @@
   }
 
   /* overflow-x: hidden on both html and body makes body a scroll container, which stops
-     position: sticky. The public lessons need sticky contents, so they clip instead (same look). */
-  html:has([data-lessons-page]),
-  html:has([data-lessons-page]) body {
+     position: sticky. Keep the lesson contents and homepage walkthrough tied to the viewport. */
+  html:has([data-lessons-page], #home-page),
+  html:has([data-lessons-page], #home-page) body {
     overflow-x: clip;
   }
 

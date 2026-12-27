@@ -9,7 +9,7 @@ function InclineDiagram() {
   return (
     <svg
       viewBox="0 0 120 76"
-      className="mx-auto h-28 w-auto text-foreground"
+      className="mx-auto h-20 w-auto text-foreground sm:h-28"
       fill="none"
       stroke="currentColor"
       strokeLinecap="round"
@@ -66,7 +66,7 @@ function Screen({ title, children }: { title: string; children: React.ReactNode 
         </span>
         <span className="ml-2 text-xs text-muted-foreground">{title}</span>
       </div>
-      <div className="p-4">{children}</div>
+      <div className="p-3 sm:p-4">{children}</div>
     </div>
   );
 }
@@ -84,17 +84,18 @@ const reteach = [
 const steps: HowStep[] = [
   {
     who: "You",
+    label: "Plan",
     title: "Pick a course and plan it",
     text: "All four AP Physics courses are written, unit by unit. Put the units on your calendar and move them if you fall behind.",
     preview: (
       <Screen title="Courses">
-        <div className="grid gap-1.5">
+        <div className="grid grid-cols-1 gap-1.5">
           {CURRICULA.filter(hasContent).map((c, i) => (
             <div
               key={c.id}
               className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 ${i === 0 ? "border-primary/50 bg-primary/5 font-semibold text-primary" : "border-border"}`}
             >
-              <span className="truncate">{c.name}</span>
+              <span className="truncate">{c.name.replace("Electricity and Magnetism", "E&M")}</span>
               <span className="shrink-0 text-xs font-normal text-muted-foreground">
                 {apUnits(c.apCourse).length} units
               </span>
@@ -102,14 +103,15 @@ const steps: HowStep[] = [
           ))}
         </div>
         <p className="mt-5 text-xs text-muted-foreground">Your calendar</p>
-        <div className="mt-2 grid grid-cols-[3.5rem_1fr] items-center gap-x-2 gap-y-1.5">
+        <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 sm:grid-cols-[3.5rem_1fr]">
           {plannedUnits.map((u, i) => (
             <div key={u.unit} className="contents">
               <span className="text-xs text-muted-foreground">{planDates[i]}</span>
               <span
-                className={`w-fit max-w-full truncate rounded-md px-2 py-0.5 text-xs font-semibold ${i === 1 ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`}
+                className={`w-fit max-w-full rounded-md px-2 py-0.5 text-xs font-semibold sm:truncate ${i === 1 ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary"}`}
               >
-                Unit {u.unit} · {u.title}
+                <span className="max-sm:sr-only">Unit </span>
+                {u.unit} · {u.title}
               </span>
             </div>
           ))}
@@ -119,19 +121,24 @@ const steps: HowStep[] = [
   },
   {
     who: "You",
+    label: "Assign",
     title: "Assign a problem set",
     text: "Choose a class and a due date. Students join with a class code, so there are no accounts to set up for them.",
     preview: (
       <Screen title="New assignment">
         <p className="text-base font-semibold">Newton’s second law</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">Unit 2 · {physics1.name} · 12 problems</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Unit 2 · {physics1.name} · 12 problems
+        </p>
         <div className="mt-3">
           <Line label="Class" value="Period 3" />
           <Line label="Due" value="Fri, Sep 26" />
           <Line
             label="Class code"
             value={
-              <span className="rounded bg-muted px-1.5 py-0.5 font-mono tracking-wider">K7Q29P</span>
+              <span className="rounded bg-muted px-1.5 py-0.5 font-mono tracking-wider">
+                K7Q29P
+              </span>
             }
           />
         </div>
@@ -143,6 +150,7 @@ const steps: HowStep[] = [
   },
   {
     who: "Scorpio",
+    label: "Mark",
     title: "Marks answers as students work",
     text: "Numeric and multiple-choice answers are marked on submit. A wrong answer is told which idea went wrong, from a list written by people. No AI.",
     preview: (
@@ -157,14 +165,15 @@ const steps: HowStep[] = [
           2.94 m/s² <span className="text-muted-foreground">· not yet</span>
         </p>
         <p className="mt-2 w-fit max-w-[94%] rounded-lg rounded-bl-sm border border-primary/20 bg-primary/5 px-3 py-2">
-          <span className="font-semibold text-primary">Mix-up</span> · Normal force taken as mg. On a
-          ramp the surface pushes back with mg cos θ.
+          <span className="font-semibold text-primary">Mix-up</span> · Normal force taken as mg. On
+          a ramp the surface pushes back with mg cos θ.
         </p>
       </Screen>
     ),
   },
   {
     who: "Scorpio",
+    label: "Reteach",
     title: "Tells you what to reteach",
     text: "The class’s most common mix-ups, by how many students made them, so you know where to start the next lesson.",
     preview: (
@@ -204,7 +213,7 @@ export function WorkflowRows() {
           </p>
         </Split>
       </div>
-      <div data-scroll-reveal className="mt-16 sm:mt-20">
+      <div data-scroll-reveal className="mt-9 sm:mt-20">
         <HowItWorksSteps steps={steps} />
       </div>
     </Section>

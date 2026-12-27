@@ -99,34 +99,131 @@
   }
 }
 
-/* Scroll-linked hero: the sky drifts and the text eases away as you scroll past it. */
-@supports (animation-timeline: scroll()) {
+/* Home only. Keep the timed reveals as the fallback for browsers without view timelines. */
+@supports (animation-timeline: view()) and (animation-range: cover 0% cover 30%) {
   @media (prefers-reduced-motion: no-preference) {
-    .heroOut {
-      animation: hero-out linear both;
+    .journey::before {
+      content: "";
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 51;
+      height: 2px;
+      background: var(--primary);
+      pointer-events: none;
+      transform-origin: left;
+      animation: draw linear both;
       animation-timeline: scroll(root);
-      animation-range: 0 75vh;
     }
 
-    .heroSky {
-      animation: sky-drift linear both;
+    .journey h1 {
+      transform-origin: left center;
+      animation: depart linear both;
       animation-timeline: scroll(root);
-      animation-range: 0 100vh;
+      animation-range: 0 38svh;
+    }
+
+    /* The two columns meet as the heading comes into reading position. */
+    .journey .stagger:has(h2) {
+      opacity: 1;
+    }
+
+    .journey .stagger:has(h2) > * {
+      animation: settle linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 28%;
+      --lift: 2rem;
+    }
+
+    .journey .stagger h2 {
+      animation: align linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 28%;
+    }
+
+    /* Each card has its own timeline so the sequence also works in a single column. */
+    .journey :global(#lessons) > li {
+      --lift: 3rem;
+      animation: settle linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 30%;
+    }
+
+    @media (min-width: 48rem) {
+      .journey :global(#lessons) > li:nth-child(even) { --lift: 5rem; }
+    }
+
+    @media (min-width: 80rem) {
+      .journey :global(#lessons) > li:nth-child(3) { --lift: 7rem; }
+      .journey :global(#lessons) > li:nth-child(4) { --lift: 9rem; }
+    }
+
+    .journey :global(#pricing) canvas {
+      animation: assemble linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 115%;
+    }
+
+    .journey [data-slot="accordion-item"] {
+      --lift: 1.25rem;
+      animation: settle linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 18%;
+    }
+
+    .journey footer [data-scroll-reveal]:last-child > p:last-child {
+      animation: signature linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 100%;
     }
   }
 }
 
-@keyframes hero-out {
+@keyframes depart {
   to {
-    filter: blur(2px);
-    opacity: 0.2;
-    transform: translateY(-56px) scale(0.97);
+    opacity: 0.35;
+    transform: translateY(-3rem) scale(0.94);
   }
 }
 
-@keyframes sky-drift {
+@keyframes settle {
+  from {
+    opacity: 0.25;
+    transform: translateY(var(--lift));
+  }
   to {
-    transform: translateY(80px);
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes align {
+  from { transform: translateX(-1.5rem); }
+  to { transform: none; }
+}
+
+/* Step the mask across the four glyphs, using the gaps in the 34-column pixel grid. */
+@keyframes assemble {
+  from {
+    transform: scale(0.86);
+    clip-path: polygon(0 0, 100% 0, 100% 0, 76% 0, 76% 0, 50% 0, 50% 0, 24% 0, 24% 0, 0 0);
+  }
+  55% {
+    clip-path: polygon(0 0, 100% 0, 100% 32%, 76% 32%, 76% 50%, 50% 50%, 50% 72%, 24% 72%, 24% 100%, 0 100%);
+  }
+  to {
+    transform: none;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 76% 100%, 76% 100%, 50% 100%, 50% 100%, 24% 100%, 24% 100%, 0 100%);
+  }
+}
+
+@keyframes signature {
+  from {
+    clip-path: inset(0 0 100%);
+    transform: translateY(0.4em);
+  }
+  to {
+    clip-path: inset(-0.2em);
+    transform: none;
   }
 }
 
