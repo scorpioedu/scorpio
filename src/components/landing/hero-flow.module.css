@@ -1,0 +1,206 @@
+.card {
+  --ink: color-mix(in oklab, var(--primary) 88%, var(--foreground));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 430px;
+  gap: 10px;
+  padding: 19px 25px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 11%, transparent);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 20px 45px -20px #0005;
+}
+
+:global(.dark) .card {
+  --ink: color-mix(in oklab, var(--primary) 60%, var(--foreground));
+}
+
+.card h2 span,
+.meta svg,
+.meta button {
+  color: var(--ink);
+}
+
+.card button {
+  cursor: pointer;
+  scroll-margin-top: 90px;
+}
+
+.card button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.loop {
+  width: 100%;
+  height: 154px;
+  background: radial-gradient(
+      color-mix(in srgb, var(--foreground) 11%, transparent) 0.8px,
+      transparent 0.95px
+    )
+    center / 16px 16px;
+}
+
+.pair {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 20%, transparent);
+  color: var(--card-foreground);
+  font-size: 17px;
+  font-weight: 550;
+}
+
+.pair > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pair > span + span {
+  border-left: 1px solid var(--border);
+  padding-left: 12px;
+}
+
+.card i {
+  font:
+    italic 1.05em Georgia,
+    serif;
+}
+
+.pair i {
+  color: var(--muted-foreground);
+}
+
+.pair:hover {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.pair[aria-pressed="true"] {
+  color: var(--color-amber-800);
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.pair[data-correct="true"] {
+  color: var(--color-emerald-700);
+}
+
+:global(.dark) .pair[aria-pressed="true"] {
+  color: var(--color-orange-300);
+}
+
+:global(.dark) .pair[data-correct="true"] {
+  color: var(--color-emerald-300);
+}
+
+@container (width < 38rem) {
+  .card {
+    padding: 16px;
+    min-height: 474px;
+    gap: 12px;
+  }
+
+  .loop {
+    height: auto;
+    max-height: 134px;
+  }
+
+  .pair {
+    min-height: 46px;
+    gap: 7px;
+  }
+
+  .pair > span + span {
+    padding-left: 7px;
+  }
+}
+
+@container (width < 19rem) {
+  .card {
+    padding: 13px;
+    gap: 10px;
+  }
+
+  .meta > span svg {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card button {
+    transition:
+      background-color 180ms,
+      color 180ms,
+      border-color 180ms,
+      transform 180ms;
+  }
+
+  .card button:not(.diagram button):hover {
+    transform: translateY(-1px);
+  }
+
+  .card button:not(.diagram button):active {
+    transform: scale(0.975);
+  }
+
+  .card h2 {
+    animation: arrive 260ms ease-out;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0.3;
+    transform: translateY(3px);
+  }
+}
+
+.diagram {
+  position: relative;
+}
+
+.loop[data-playing="true"] {
+  --lap: 2.8s;
+}
+
+.loop[data-playing="true"] .cue {
+  animation: hide-cue var(--lap) ease;
+}
+
+.loop[data-playing="true"] .orbit {
+  animation: lap var(--lap) linear;
+}
+
+.loop[data-playing="true"] .stabilizer {
+  animation: lap var(--lap) linear reverse;
+}
+
+@keyframes lap {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes hide-cue {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  16%,
+  84% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loop[data-playing="true"] {
+    --lap: 1ms;
+  }
+}

@@ -2,7 +2,7 @@
  * The hero's entrance, in order: the headline developing word by word, the button, then the live
  * class window and the pitch beside it. Every step waits while the splash or the role gate is open, so the
  * sequence starts when the page is seen. Each element sets its own start in `--d` (ms); words also
- * set `--i`. The window's own clock (hero-flow.tsx) also waits for the splash.
+ * set `--i`.
  */
 @media (prefers-reduced-motion: no-preference) {
   .word {
@@ -24,76 +24,6 @@
 
   .frame:hover {
     transform: translateY(-2px);
-  }
-
-  /* A piece of the product picture that has just changed comes up out of a soft blur. */
-  .swap {
-    animation: rise 420ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  /* Leaving panel: fade and soften out quickly inside the solid window card, then hide. */
-  .panel {
-    transition:
-      opacity 200ms ease-out,
-      transform 220ms ease-out,
-      filter 200ms ease-out,
-      visibility 0s linear 200ms;
-  }
-
-  .panel:not([data-open]) {
-    transform: translateY(-4px);
-    filter: blur(3px);
-  }
-
-  .panel > * {
-    transition:
-      opacity 180ms ease-out,
-      transform 0s linear 200ms,
-      filter 0s linear 200ms;
-  }
-
-  .panel:not([data-open]) > * {
-    opacity: 0;
-    transform: translateY(8px);
-    filter: blur(4px);
-  }
-
-  /* Arriving panel: a short beat after the outgoing view clears, rows rise in one after another. */
-  .panel[data-open] {
-    transform: none;
-    filter: none;
-    transition:
-      opacity 0s linear 110ms,
-      visibility 0s linear 110ms;
-  }
-
-  .panel[data-open] > * {
-    transition:
-      opacity 360ms cubic-bezier(0.22, 1, 0.36, 1),
-      transform 460ms cubic-bezier(0.22, 1, 0.36, 1),
-      filter 340ms cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .panel[data-open] > :nth-child(1) {
-    transition-delay: 110ms;
-  }
-
-  .panel[data-open] > :nth-child(2) {
-    transition-delay: 155ms;
-  }
-
-  .panel[data-open] > :nth-child(3) {
-    transition-delay: 200ms;
-  }
-
-  /* The caret of text being typed. */
-  .caret {
-    animation: caret 900ms steps(1) infinite;
-  }
-
-  /* The line under the three steps fills for as long as its step lasts. */
-  .stepLine {
-    animation: step-line linear both;
   }
 
   /* The headline's course: the slot glides to each name's width while the names cross in a blur. */
@@ -134,26 +64,6 @@
 
 .nameOut {
   pointer-events: none;
-}
-
-/* All panels share one grid cell inside the stationary window card so height and chrome stay steady. */
-.panel {
-  grid-area: 1 / 1;
-  visibility: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.panel[data-open] {
-  visibility: visible;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-@keyframes fade-in {
-  from {
-    opacity: 0;
-  }
 }
 
 /* A word comes up out of a soft blur, like a print developing. */
@@ -205,17 +115,5 @@
     filter: none;
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes caret {
-  50% {
-    opacity: 0;
-  }
-}
-
-@keyframes step-line {
-  from {
-    transform: scaleX(0);
   }
 }

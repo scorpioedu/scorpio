@@ -1,7 +1,5 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { apUnits } from "@/data/ap";
-import { CURRICULA } from "@/data/curricula";
 import { DocsLines } from "@/components/docs-lines";
 import { COURSE_LIST, CourseRotator } from "@/components/landing/course-rotator";
 import { HeroFlow } from "@/components/landing/hero-flow";
@@ -71,14 +69,6 @@ const schools = [
     shown: false,
   },
 ];
-
-const course = CURRICULA[0];
-const unit = apUnits(course.apCourse).find((u) => u.unit === 2);
-const unitLabel = unit?.title ?? "Dynamics";
-/** The unit's problem sets, by name, for the product picture. */
-const flowSets = course.sets
-  .filter((s) => s.unit === (unit?.unit ?? 2))
-  .map((s) => ({ key: s.key, title: s.title }));
 
 export function LandingHero() {
   return (
@@ -157,12 +147,7 @@ export function LandingHero() {
             className={`${intro.step} ${intro.frame} relative isolate overflow-clip rounded-2xl border border-border bg-muted p-3 sm:p-6 lg:p-8 xl:col-span-8`}
           >
             <DocsLines className="pointer-events-none absolute inset-x-0 -top-[45%] -z-10 h-[190%] w-full text-foreground opacity-35 dark:opacity-55" />
-            <HeroFlow
-              course={course.name}
-              unit={unit?.unit ?? 2}
-              unitTitle={unitLabel}
-              sets={flowSets}
-            />
+            <HeroFlow />
           </div>
 
           <div
