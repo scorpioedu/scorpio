@@ -29,5 +29,10 @@
     "@types/react-dom": "^19.2.3",
     "typescript": "5.9.3"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "htmlparser2": {
+      "domutils": "4.1.2"
+    }
+  }
 }
