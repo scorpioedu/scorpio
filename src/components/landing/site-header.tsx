@@ -98,6 +98,11 @@ const resourcesMenu: Menu = {
       title: "Learn",
       items: [
         {
+          href: "/teachers/resources",
+          label: "Teacher resources",
+          desc: "Project or print five-minute AP Physics 1 warm-ups",
+        },
+        {
           href: "/research",
           label: "Research",
           desc: "How we tested Raise, the optional assistant",
@@ -179,6 +184,7 @@ export function SiteHeader({ activeSection, autoHide = true }: SiteHeaderProps) 
     if (pathname === "/pricing") return "pricing";
     if (
       [
+        "/teachers/resources",
         "/sustainability",
         "/about",
         "/research",

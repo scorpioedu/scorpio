@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Flag } from "lucide-react";
+import { activityPath, warmUps } from "@/data/warm-ups";
+import { Flag, Presentation } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
@@ -115,6 +116,7 @@ export default async function LessonPage({ params }: Params) {
 function TopicLesson({ page }: { page: PublicTopicPage }) {
   const { course, unit, topic, guide, prev, next } = page;
 
+  const warmUp = warmUps.find((item) => item.lesson.split("#")[0] === topic.href);
   const allTopics = course.units.flatMap((u) => u.topics);
   const prerequisites = Object.fromEntries(
     (guide.prerequisites ?? []).flatMap((id) => {
@@ -228,6 +230,15 @@ function TopicLesson({ page }: { page: PublicTopicPage }) {
               <span aria-hidden>·</span>
               <span>{guide.checkYourself.length} questions to check yourself</span>
             </p>
+            {warmUp && (
+              <Link
+                href={activityPath(warmUp)}
+                className="mt-3 inline-flex items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <Presentation aria-hidden className="size-4" />
+                Teaching this topic? Open the 5-minute warm-up
+              </Link>
+            )}
           </header>
 
           <div className="pt-8">

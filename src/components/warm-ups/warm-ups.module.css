@@ -1,0 +1,150 @@
+.resources :is(a, button, input):focus-visible {
+  outline: 2px solid var(--accent-foreground);
+  outline-offset: 3px;
+  transition: none;
+  scroll-margin-block: 5rem;
+}
+
+.figure {
+  display: grid;
+  place-items: center;
+  background-color: color-mix(in oklab, var(--primary) 4%, var(--card));
+  background-image: radial-gradient(
+    color-mix(in oklab, var(--foreground) 13%, transparent) 0.85px,
+    transparent 1px
+  );
+  background-position: center;
+  background-size: 17px 17px;
+  border-radius: 0.9rem;
+  padding: 5%;
+}
+
+.question {
+  display: grid;
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 5rem);
+  font-size: 1.125rem;
+  line-height: 1.45;
+}
+
+@media (min-width: 800px) {
+  .question {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.question h2,
+.solution h2 {
+  font-weight: 550;
+  font-size: 1.55em;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.question p {
+  margin-top: 1em;
+}
+.question ol {
+  margin-top: 0.85em;
+}
+.question li {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding-block: 0.38em;
+  font-size: 1.12em;
+  font-weight: 500;
+}
+
+.question li span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.85em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: 0.78em;
+  font-weight: 600;
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.question ol + p {
+  color: var(--muted-foreground);
+  font-size: 0.95em;
+}
+
+:global(html):has(.screen[open]) {
+  overflow: hidden;
+}
+.screen {
+  inset: 0;
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: var(--background);
+  color: var(--foreground);
+  overscroll-behavior: contain;
+}
+.screen::backdrop {
+  background: var(--background);
+}
+.stage {
+  display: grid;
+  min-height: 100%;
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  gap: 2vh;
+  padding: 3vh 5vw;
+  font-size: clamp(0.875rem, 1.4vw, 1.5rem);
+}
+.stage .question,
+.solution {
+  font-size: clamp(1.1rem, min(2vw, 3.65vh), 4rem);
+}
+.stage .question {
+  gap: 5vw;
+}
+.solution {
+  display: grid;
+  gap: 0.9em;
+  max-width: 46em;
+  margin: auto;
+  line-height: 1.35;
+}
+.solution h2 {
+  color: var(--accent-foreground);
+  font-size: 2em;
+}
+@media (max-width: 799px) {
+  .stage .question {
+    font-size: clamp(1rem, 2.4vh, 1.35rem);
+  }
+  .stage .figure {
+    padding: 1%;
+  }
+  .stage svg[role="img"] {
+    max-height: 21vh;
+  }
+  .stage .question li {
+    padding-block: 0.23em;
+  }
+  .stage .question p {
+    margin-top: 0.65em;
+  }
+}
+@media print {
+  .screen {
+    display: none !important;
+  }
+}
+
+@media (max-width: 380px) and (max-height: 720px) {
+  .stage {
+    padding-block: 1.5vh;
+    gap: 1vh;
+  }
+}

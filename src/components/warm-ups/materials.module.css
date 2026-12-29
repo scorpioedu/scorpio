@@ -1,0 +1,151 @@
+.sheet,
+.printHeading {
+  display: none;
+}
+.guide {
+  line-height: 1.5;
+}
+.guide h3 {
+  margin: 1.5rem 0 0.45rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.guide p + p {
+  margin-top: 0.5em;
+}
+.follow,
+.results {
+  margin: 1em 0;
+  width: 100%;
+}
+.follow > div {
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  gap: 1em;
+  padding: 1em 0;
+  border-bottom: 1px solid var(--border);
+}
+.follow > div:first-child {
+  border-top: 1px solid var(--border);
+}
+.follow dt,
+.results th {
+  font-weight: 600;
+}
+.results {
+  font-size: 0.95em;
+  text-align: left;
+}
+.results :is(th, td) {
+  padding: 0.65em;
+  border: 1px solid var(--border);
+}
+.results thead {
+  background: var(--muted);
+}
+@media screen and (max-width: 540px) {
+  .follow > div {
+    grid-template-columns: 1fr;
+    gap: 0.4em;
+  }
+  .results {
+    font-size: 0.82em;
+  }
+  .results :is(th, td) {
+    padding: 0.3em;
+  }
+}
+
+@media print {
+  /* Only the worksheet prints, even when the guide or the projector is open.
+     The offline export tool substitutes the guide for the worksheet for teacher copies. */
+  :global(body):has(.sheet) :not(:has(.sheet), .sheet, .sheet *) {
+    display: none !important;
+  }
+  :global(body):has(.sheet),
+  :global(body) :has(.sheet) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+    animation: none !important;
+  }
+  .sheet {
+    --background: white;
+    --foreground: black;
+    --primary: #333;
+    --border: #999;
+    display: block;
+    color: #111;
+    font-size: 11.5pt;
+    line-height: 1.32;
+    letter-spacing: normal;
+  }
+  .printHeading {
+    display: block;
+  }
+  .printHeading div,
+  .options {
+    display: flex;
+    justify-content: space-between;
+    font-weight: 600;
+  }
+  .printHeading div {
+    border-bottom: 1.5pt solid black;
+    padding-bottom: 7pt;
+    font-size: 10pt;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .printHeading h1 {
+    font-size: 19pt;
+    font-weight: 650;
+    margin: 12pt 0 6pt;
+    line-height: 1.1;
+  }
+  .sheet > svg {
+    width: 250pt;
+    margin: 0 auto;
+  }
+  .sheet > h2,
+  .sheet h3 {
+    font-weight: 650;
+    font-size: 13pt;
+    margin: 13pt 0 4pt;
+  }
+  .options {
+    padding: 9pt 0;
+    font-size: 11pt;
+  }
+  .line {
+    height: 25pt;
+    border-bottom: 0.7pt solid #999;
+  }
+  .results {
+    margin: 8pt 0;
+  }
+  .results :is(th, td) {
+    padding: 6pt 8pt;
+  }
+  .results tbody tr {
+    height: 30pt;
+  }
+  .guide {
+    font-size: 11pt;
+    line-height: 1.28;
+  }
+  .guide .results tbody tr {
+    height: auto;
+  }
+  .guide .results :is(th, td) {
+    padding: 4pt 6pt;
+  }
+  .follow {
+    margin: 7pt 0;
+  }
+  .follow > div {
+    padding: 5pt 0;
+  }
+}

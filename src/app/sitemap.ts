@@ -1,3 +1,4 @@
+import { activityPath, library, warmUps } from "@/data/warm-ups";
 import type { MetadataRoute } from "next";
 import { publicCourses } from "@/lib/guides/public";
 
@@ -34,6 +35,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${SITE}${p.path === "/" ? "" : p.path}`,
       changeFrequency: p.changeFrequency,
       priority: p.priority,
+    })),
+    ...[library, ...warmUps.map(activityPath)].map((path) => ({
+      url: SITE + path,
+      changeFrequency: "monthly" as const,
+      priority: 0.7,
     })),
     ...courses.flatMap((c) => [
       { url: `${SITE}${c.href}`, changeFrequency: "weekly" as const, priority: 0.8 },

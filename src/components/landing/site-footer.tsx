@@ -17,6 +17,7 @@ const columns: { title: string; links: { label: string; href: string }[] }[] = [
     title: "Learn",
     links: [
       { label: "Free lessons", href: "/lessons" },
+      { label: "Teacher resources", href: "/teachers/resources" },
       { label: "Research", href: "/research" },
     ],
   },
