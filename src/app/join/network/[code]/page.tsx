@@ -11,9 +11,8 @@ export default async function NetworkInvitePage({ params }: { params: Promise<{ 
   const { code } = await params;
   return (
     <InviteCard
-      eyebrow="Department network"
-      title="Join a Scorpio Network"
-      description="Accept your colleague’s invitation to share teaching resources and collaborate."
+      title="Join a teacher network."
+      description="Accept your colleague’s invitation to share teaching resources on Scorpio."
     >
       <InviteActions key={code} kind="network" code={code} />
     </InviteCard>

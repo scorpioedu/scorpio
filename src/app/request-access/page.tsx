@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { AuthSplit } from "@/components/landing/auth-split";
+import { AccountHeading, AuthSplit } from "@/components/landing/auth-split";
 import { Button } from "@/components/ui/button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,8 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import Link from "next/link";
-import { CheckCircle2, Building2, Mail, User, Briefcase, MessageSquare } from "lucide-react";
-import { motion } from "framer-motion";
+import { CheckCircle2, ChevronDown } from "lucide-react";
 
 const ROLES = [
   { value: "high_school_teacher", label: "Physics teacher" },
@@ -121,254 +120,172 @@ export default function RequestAccessPage() {
 
   if (submitted) {
     return (
-      <AuthSplit wide>
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <CheckCircle2 className="mb-5 h-9 w-9 text-primary" />
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-            Teacher access
+      <AuthSplit>
+        <div role="status">
+          <CheckCircle2 aria-hidden="true" className="mb-5 size-9 text-primary" />
+          <AccountHeading>Request received.</AccountHeading>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            We’ll email <strong className="break-all font-medium text-foreground">{email}</strong>{" "}
+            within 1–2 business days. Check your spam folder if the confirmation doesn’t arrive.
           </p>
-          <h1 className="mt-2 font-inter text-3xl font-bold tracking-tight sm:text-4xl">
-            Request received.
-          </h1>
-          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-            Thank you, <span className="font-medium text-foreground">{name}</span>. We read every
-            request ourselves and will email an access code to{" "}
-            <span className="font-medium text-foreground">{email}</span> within 1–2 business days.
-            We&apos;ve sent you a confirmation now; if it isn&apos;t there in a few minutes, check
-            your spam folder.
-          </p>
-          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            While you wait, the lessons and practice for every AP Physics unit are free to look
-            through.
-          </p>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Button asChild className="h-11 sm:flex-1">
-              <Link href="/lessons">Browse the free lessons</Link>
-            </Button>
-            <Button asChild variant="outline" className="h-11 sm:flex-1">
-              <Link href="/">Return home</Link>
-            </Button>
-          </div>
-        </motion.div>
+        </div>
+        <div className="mt-6 grid gap-3">
+          <Button asChild className="h-10">
+            <Link href="/lessons">Browse free lessons</Link>
+          </Button>
+          <Button asChild variant="outline" className="h-10">
+            <Link href="/">Return home</Link>
+          </Button>
+        </div>
       </AuthSplit>
     );
   }
 
   return (
     <AuthSplit wide>
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <div className="mb-5">
-          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-            Teacher access
-          </p>
-          <h1 className="mt-1.5 font-inter text-2xl font-bold tracking-tight sm:text-3xl">
-            Request teacher access.
-          </h1>
-          <p className="mt-1.5 text-sm leading-snug text-muted-foreground">
-            Free for teachers—we&apos;ll email your code within 1–2 business days. Students join
-            with a class code instead.
-          </p>
+      <AccountHeading description="We’ll email your free access code within 1–2 business days.">
+        Request teacher access.
+      </AccountHeading>
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="req-name">Full name</Label>
+            <Input
+              id="req-name"
+              autoComplete="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              className="h-10"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="req-email">School email</Label>
+            <Input
+              id="req-email"
+              type="email"
+              autoComplete="email"
+              placeholder="teacher@school.edu"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className="h-10"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="req-institution">School</Label>
+            <Input
+              id="req-institution"
+              autoComplete="organization"
+              value={institution}
+              onChange={(e) => setInstitution(e.target.value)}
+              required
+              className="h-10"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="req-role">Role</Label>
+            <Select value={role} onValueChange={setRole} required>
+              <SelectTrigger id="req-role" className="w-full data-[size=default]:h-10">
+                <SelectValue placeholder="Select your role" />
+              </SelectTrigger>
+              <SelectContent>
+                {ROLES.map((r) => (
+                  <SelectItem key={r.value} value={r.value}>
+                    {r.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="req-name"
-                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-              >
-                <User className="h-3.5 w-3.5" />
-                Full name
-              </Label>
-              <Input
-                id="req-name"
-                autoComplete="name"
-                placeholder="Alex Rivera"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                className="h-9"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="req-email"
-                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-              >
-                <Mail className="h-3.5 w-3.5" />
-                School email
-              </Label>
-              <Input
-                id="req-email"
-                type="email"
-                autoComplete="email"
-                placeholder="arivera@yourschool.org"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="h-9"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="req-institution"
-                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-              >
-                <Building2 className="h-3.5 w-3.5" />
-                School
-              </Label>
-              <Input
-                id="req-institution"
-                autoComplete="organization"
-                placeholder="Your school's name"
-                value={institution}
-                onChange={(e) => setInstitution(e.target.value)}
-                required
-                className="h-9"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label
-                htmlFor="req-role"
-                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-              >
-                <Briefcase className="h-3.5 w-3.5" />
-                Role
-              </Label>
-              <Select value={role} onValueChange={setRole}>
-                <SelectTrigger id="req-role" className="h-9 w-full">
-                  <SelectValue placeholder="Select your role…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {ROLES.map((r) => (
-                    <SelectItem key={r.value} value={r.value} className="cursor-pointer">
-                      {r.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-medium text-muted-foreground">
-              Courses you teach{" "}
-              <span className="font-normal text-muted-foreground/70">(optional)</span>
-            </legend>
-            <div className="flex flex-wrap gap-1.5">
-              {COURSES.map((course) => {
-                const selected = courses.includes(course);
-                return (
-                  <button
-                    key={course}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => toggleCourse(course, !selected)}
-                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                      selected
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-border bg-background text-muted-foreground hover:border-foreground/30 hover:text-foreground"
-                    }`}
-                  >
-                    {course}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-
-          <div className="flex items-start gap-2.5 rounded-lg border border-border px-3 py-2.5">
-            <Checkbox
-              id="req-pilot"
-              checked={pilotInterest}
-              onCheckedChange={(v) => setPilotChoice(v === true)}
-              className="mt-0.5"
-            />
-            <Label
-              htmlFor="req-pilot"
-              className="cursor-pointer flex-col items-start gap-0.5 text-xs font-medium leading-snug"
-            >
-              I&apos;d like to run a pilot with my department
-              <span className="font-normal text-muted-foreground">
-                We&apos;ll help you set up classes for one unit, then you decide.
-              </span>
-            </Label>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label
-              htmlFor="req-message"
-              className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              Anything else?{" "}
-              <span className="font-normal text-muted-foreground/70">(optional)</span>
-            </Label>
-            <Textarea
-              id="req-message"
-              rows={2}
-              placeholder="How you'd like to use Scorpio with your classes"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              className="min-h-[60px] resize-none text-sm"
-            />
-          </div>
-
-          {error && (
-            <motion.div
-              role="alert"
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-xs font-semibold text-destructive"
-            >
-              {error}
-            </motion.div>
-          )}
-
-          <StatefulButton
-            type="submit"
-            className="h-10 w-full rounded-full text-sm font-semibold"
-            disabled={loading}
-            state={busyState(loading)}
-            loadingText="Sending…"
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id="req-pilot"
+            checked={pilotInterest}
+            onCheckedChange={(v) => setPilotChoice(v === true)}
+            className="mt-0.5"
+          />
+          <Label
+            htmlFor="req-pilot"
+            className="cursor-pointer flex-col items-start gap-1 leading-snug"
           >
-            Request access
-          </StatefulButton>
-
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-            <span>
-              Have a code?{" "}
-              <Link
-                href="/signup?role=teacher"
-                className="font-medium text-primary hover:underline"
-              >
-                Create your account
-              </Link>
+            I’d like to try Scorpio with my department
+            <span className="text-xs font-normal text-muted-foreground">
+              We’ll help you set up a one-unit pilot.
             </span>
-            <span>·</span>
-            <span>
-              A student?{" "}
-              <Link
-                href="/signup?role=student"
-                className="font-medium text-primary hover:underline"
-              >
-                Join with a class code
-              </Link>
-            </span>
+          </Label>
+        </div>
+        <details className="group">
+          <summary className="flex cursor-pointer list-none items-center gap-2 py-1 text-sm font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+            <ChevronDown
+              size={16}
+              aria-hidden="true"
+              className="motion-safe:transition-transform group-open:rotate-180"
+            />
+            Courses and notes (optional)
+          </summary>
+          <div className="mt-4 space-y-4">
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Courses you teach</legend>
+              <div className="flex flex-wrap gap-2">
+                {COURSES.map((course) => {
+                  const selected = courses.includes(course);
+                  return (
+                    <Button
+                      key={course}
+                      type="button"
+                      variant={selected ? "default" : "outline"}
+                      size="sm"
+                      aria-pressed={selected}
+                      onClick={() => toggleCourse(course, !selected)}
+                    >
+                      {course}
+                    </Button>
+                  );
+                })}
+              </div>
+            </fieldset>
+            <div className="space-y-2">
+              <Label htmlFor="req-message">Anything else?</Label>
+              <Textarea
+                id="req-message"
+                rows={2}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+              />
+            </div>
           </div>
-        </form>
-      </motion.div>
+        </details>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <StatefulButton
+          type="submit"
+          className="h-10 w-full"
+          disabled={loading}
+          state={busyState(loading)}
+          loadingText="Sending request…"
+        >
+          Request access
+        </StatefulButton>
+      </form>
+      <div className="mt-6 space-y-2 text-center text-sm text-muted-foreground">
+        <p>
+          Already have a code?{" "}
+          <Link href="/signup?role=teacher" className="font-medium text-primary hover:underline">
+            Create your account
+          </Link>
+        </p>
+        <p>
+          Student?{" "}
+          <Link href="/join" className="font-medium text-primary hover:underline">
+            Join a class
+          </Link>
+        </p>
+      </div>
     </AuthSplit>
   );
 }

@@ -1,5 +1,5 @@
+import { HalftoneFree } from "./reaching-hands";
 import reveal from "./home-reveal.module.css";
-import { PixelFree } from "./pixel-free";
 import { freeMonthly } from "./plan-cards";
 import { CircleLink, PrimaryPill, SecondaryPill, Split, statement } from "./split-kit";
 
@@ -94,24 +94,39 @@ export function FreeForever() {
 
 const blurb = "mt-3 flex-1 text-pretty text-[15px] leading-[1.6] text-muted-foreground";
 
-/** "For every teacher, Scorpio is" over the pixel "free" and the three plain facts. Home and /pricing. */
+/** "For every teacher, Scorpio is" over the halftone "free" and the three plain facts. Home and /pricing. */
 export function FreeWord({ className = "" }: { className?: string }) {
   return (
-    <div data-scroll-reveal className={className}>
-      <p className="text-center text-[clamp(1.6rem,3.4vw,2.6rem)] font-medium tracking-[-0.04em]">
+    <div className={className}>
+      <p
+        data-scroll-reveal
+        className="mx-auto w-fit text-balance text-center text-[clamp(1.35rem,3vw,2rem)] font-medium tracking-[-0.04em]"
+      >
         For every teacher, Scorpio is<span className="sr-only"> free</span>
       </p>
-      <PixelFree className="mx-auto mt-8 max-w-4xl sm:mt-10" />
+      <div className="mx-auto mt-6 max-w-3xl sm:mt-8">
+        <HalftoneFree />
+      </div>
       <ul
+        data-scroll-reveal
         role="list"
-        className="mt-10 flex list-none flex-wrap justify-center gap-x-8 gap-y-3 text-[clamp(1rem,1.5vw,1.2rem)]"
+        className="mx-auto mt-8 flex w-fit list-none flex-col gap-3 text-base sm:mt-12 md:flex-row md:items-center md:gap-6 lg:text-lg"
       >
-        {["$0, no card needed", "Every course, no trial timer", "No per-student fees"].map((t) => (
-          <li key={t} className="flex items-center gap-2.5">
-            <span aria-hidden="true" className="size-2 rounded-[2px] bg-primary" />
-            {t}
-          </li>
-        ))}
+        {["$0, no card needed", "Every course, no trial timer", "No per-student fees"].map(
+          (t, i) => (
+            <li key={t} className="flex items-center gap-3 md:gap-6">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 24"
+                fill="currentColor"
+                className={`h-3.5 w-3 ${i === 0 ? "md:hidden" : ""}`}
+              >
+                <path d="M10 0C11.3 9 12 10.6 20 12C12 13.4 11.3 15 10 24C8.7 15 8 13.4 0 12C8 10.6 8.7 9 10 0Z" />
+              </svg>
+              {t}
+            </li>
+          ),
+        )}
       </ul>
     </div>
   );

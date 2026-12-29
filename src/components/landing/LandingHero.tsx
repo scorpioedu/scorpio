@@ -1,18 +1,16 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { DocsLines } from "@/components/docs-lines";
-import { COURSE_LIST, CourseRotator } from "@/components/landing/course-rotator";
+import { CURRICULA } from "@/data/curricula";
 import { HeroFlow } from "@/components/landing/hero-flow";
 import { Button } from "@/components/ui/button";
 import intro from "./hero-intro.module.css";
 
 const at = (ms: number) => ({ "--d": ms }) as React.CSSProperties;
 
-/** Line one ends in the rotating course name, which enters as its last word. */
-const LINE_ONE = ["Assign", "AP", "Physics"];
-const LINE_TWO = ["A", "problem", "set", "for", "every", "unit."];
+const LINE_ONE = ["Assign", "AP", "Physics", "problems."];
+const LINE_TWO = ["See", "what", "to", "reteach."];
 /** Line two starts after line one's last word has begun to settle. */
-const LINE_TWO_AT = 120 + (LINE_ONE.length + 1) * 55 + 160;
+const LINE_TWO_AT = 120 + LINE_ONE.length * 55 + 160;
 
 function Words({ words, start }: { words: string[]; start: number }) {
   return words.map((word, i) => (
@@ -77,23 +75,16 @@ export function LandingHero() {
       className="relative isolate flex min-h-svh flex-col justify-center border-b border-border/60 pb-12 pt-20 sm:pb-14 sm:pt-28"
     >
       <div className="mx-auto w-full max-w-6xl px-5 sm:px-8">
-        <h1 className="text-[min(clamp(2.15rem,4.2vw,3.5rem),calc((100vw-2.5rem)/13.8))] font-medium leading-[1.12] tracking-[-0.045em] sm:leading-[1.08]">
-          {/* Screen readers get every course at once; the rotating line is for the eye only. */}
-          <span className="sr-only">Assign AP Physics {COURSE_LIST}.</span>
-          <span aria-hidden="true" className="block whitespace-nowrap motion-reduce:hidden">
-            <Words words={LINE_ONE} start={120} />{" "}
-            <CourseRotator start={120} index={LINE_ONE.length} />
+        <h1 className="text-[min(clamp(2.15rem,4.2vw,3.5rem),calc((100vw-2.5rem)/13.8))] font-medium leading-[1.12] tracking-[-0.045em] sm:text-[clamp(2.5rem,5.4vw,3.5rem)] sm:leading-[1.14] sm:tracking-[-0.035em] xl:leading-[1.08]">
+          <span className="block text-balance">
+            <Words words={LINE_ONE} start={120} />
           </span>
-          {/* Reduced motion: nothing rotates, so the line names every course. */}
-          <span aria-hidden="true" className="hidden max-w-[24ch] text-balance motion-reduce:block">
-            Assign AP Physics {COURSE_LIST}
-          </span>
-          <span className="block whitespace-nowrap text-muted-foreground">
+          <span className="block text-balance text-muted-foreground">
             <Words words={LINE_TWO} start={LINE_TWO_AT} />
           </span>
         </h1>
 
-        <div className="mt-5 flex flex-col gap-2 sm:mt-8 sm:gap-3 sm:flex-row sm:items-center">
+        <div className="mt-5 flex flex-col gap-2 sm:mt-8 sm:gap-3 sm:flex-row sm:flex-wrap sm:items-center">
           <Button
             asChild
             style={at(900)}
@@ -140,13 +131,8 @@ export function LandingHero() {
           </Button>
         </div>
 
-        <div className="mt-6 grid items-center gap-8 sm:mt-12 sm:gap-10 xl:grid-cols-12 xl:gap-12">
-          {/* The window sits on the same contour lines as the docs and sign-in pages. */}
-          <div
-            style={at(1100)}
-            className={`${intro.step} ${intro.frame} relative isolate overflow-clip rounded-2xl border border-border bg-muted p-3 sm:p-6 lg:p-8 xl:col-span-8`}
-          >
-            <DocsLines className="pointer-events-none absolute inset-x-0 -top-[45%] -z-10 h-[190%] w-full text-foreground opacity-35 dark:opacity-55" />
+        <div className="mt-6 grid items-center gap-8 sm:mt-12 sm:gap-20 xl:grid-cols-12 xl:gap-12">
+          <div style={at(1100)} className={`${intro.step} ${intro.frame} xl:col-span-8`}>
             <HeroFlow />
           </div>
 
@@ -154,16 +140,26 @@ export function LandingHero() {
             style={at(1240)}
             className={`${intro.step} gap-10 sm:grid sm:grid-cols-2 xl:col-span-4 xl:block`}
           >
-            <p className="text-pretty text-[clamp(1.4rem,2.2vw,1.85rem)] font-medium leading-[1.2] tracking-[-0.03em]">
-              Assign a unit today.{" "}
-              <span className="text-muted-foreground">
-                Marked as students work, with a list of what to reteach.
-              </span>
-            </p>
+            <div className="space-y-3">
+              <p className="text-pretty text-[clamp(1.55rem,2.25vw,2rem)] font-medium leading-[1.2] tracking-[-0.03em]">
+                All four courses.
+                <span className="block text-muted-foreground">Free to teach with.</span>
+              </p>
+              <ul
+                role="list"
+                className="grid list-none grid-cols-2 gap-x-3 gap-y-1.5 text-sm text-muted-foreground"
+              >
+                {CURRICULA.map((course) => (
+                  <li key={course.id} aria-label={course.name}>
+                    {course.name.replace("Electricity and Magnetism", "E&M")}
+                  </li>
+                ))}
+              </ul>
+            </div>
             {/* Sage Ridge was the first school, on an early version built before the AP courses.
                 Never call it an AP Physics 1 pilot or name a course for it. */}
-            <div className="mt-8 border-t border-border pt-6 sm:mt-0 sm:border-t-0 sm:pt-0 xl:mt-8 xl:border-t xl:pt-6">
-              <p className="text-sm text-muted-foreground">To reason is human · Not for profit</p>
+            <div className="mt-6 border-t border-border pt-6 sm:mt-0 sm:border-t-0 sm:pt-0 xl:mt-6 xl:border-t xl:pt-6">
+              <p className="text-sm text-muted-foreground">Not for profit</p>
               <p className="mt-2 text-pretty text-[15px] leading-relaxed">
                 Built by a high school junior, and used in physics classes at these schools.
               </p>

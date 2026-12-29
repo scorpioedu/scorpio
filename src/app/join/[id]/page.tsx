@@ -5,11 +5,10 @@ import { InviteCard } from "../invite-card";
 export default function LegacyNetworkInvitePage() {
   return (
     <InviteCard
-      eyebrow="Invite link updated"
-      title="This Network link has changed"
-      description="Ask the Network owner to open their Network page and create a fresh colleague invite."
+      title="This invite has changed."
+      description="Ask the network owner for a new invitation."
     >
-      <Button asChild variant="outline" className="h-12 rounded-full px-6 text-[15px] font-medium">
+      <Button asChild variant="outline" className="h-10 w-full">
         <Link href="/teacher/network">Go to Network</Link>
       </Button>
     </InviteCard>

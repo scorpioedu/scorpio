@@ -161,7 +161,9 @@ export function HowItWorksSteps({ steps }: { steps: HowStep[] }) {
                       }
                     />
                   )}
-                  <span className="text-sm font-medium lg:hidden">{s.label}</span>
+                  <span className="block text-sm font-medium motion-safe:pb-1 lg:hidden">
+                    {s.label}
+                  </span>
                   <span className="hidden items-center gap-4 lg:flex">
                     <span
                       aria-hidden="true"
@@ -179,7 +181,7 @@ export function HowItWorksSteps({ steps }: { steps: HowStep[] }) {
                   {open && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-4 bottom-0 h-0.5 overflow-hidden rounded-full bg-border lg:inset-x-5"
+                      className="absolute inset-x-0 bottom-1.5 mx-auto h-0.5 w-1/2 max-w-16 overflow-hidden rounded-full bg-border motion-reduce:hidden lg:inset-x-16 lg:bottom-2 lg:w-auto lg:max-w-none"
                     >
                       <span
                         key={cycle}

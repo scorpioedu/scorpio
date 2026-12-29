@@ -1,11 +1,10 @@
-import { RouteLoading } from "@/components/route-loading";
+import { InviteActionsSkeleton } from "@/components/auth/form-skeleton";
+import { InviteCard } from "../../invite-card";
 
 export default function Loading() {
   return (
-    <RouteLoading
-      layout="invite"
-      label="Loading invitation…"
-      className="flex min-h-dvh items-center justify-center p-6"
-    />
+    <InviteCard title="Finding your class…">
+      <InviteActionsSkeleton />
+    </InviteCard>
   );
 }

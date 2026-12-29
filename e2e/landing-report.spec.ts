@@ -54,12 +54,40 @@ test("hover runs one lap, then the diagram can replay without changing the repor
   const hero = page.locator("#home");
   const report = hero.getByRole("heading", { name: /8 of 22 students/ });
   const loop = hero.getByRole("img", { name: /satellite orbits Earth clockwise/ });
+  // The antennas face right at the marked point and left on the far side.
+  const antennaDirection = () =>
+    loop.locator("[data-satellite]").evaluate((satellite: SVGGElement) => satellite.getCTM()!.a);
+  expect(await antennaDirection()).toBeGreaterThan(0);
   await report.hover();
   await expect(loop).toHaveAttribute("data-playing", "true");
+  await expect.poll(antennaDirection).toBeLessThan(0);
   await expect(loop).toHaveAttribute("data-playing", "false");
+  expect(await antennaDirection()).toBeGreaterThan(0);
   await expect(report).toBeVisible();
   await hero.getByRole("button", { name: "Replay satellite orbit" }).press("Enter");
   await expect(loop).toHaveAttribute("data-playing", "true");
+});
+
+test("Earth rotates independently of satellite replay and respects reduced motion", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/#home");
+  const hero = page.locator("#home");
+  const grid = hero.locator("[data-earth] path").first();
+  const replay = hero.getByRole("button", { name: "Replay satellite orbit" });
+  const initial = await grid.getAttribute("d");
+  await expect.poll(() => grid.getAttribute("d")).not.toBe(initial);
+  await expect(hero.getByRole("button", { name: /Earth rotation/ })).toHaveCount(0);
+  const beforeReplay = await grid.getAttribute("d");
+  await replay.press("Enter");
+  await expect(hero.locator("svg[data-playing]")).toHaveAttribute("data-playing", "true");
+  await expect.poll(() => grid.getAttribute("d")).not.toBe(beforeReplay);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(replay).toBeHidden();
+  const still = await grid.getAttribute("d");
+  await hero.getByRole("button", { name: "See the question" }).click();
+  await expect(grid).toHaveAttribute("d", still!);
 });
 
 test.describe("touchscreen", () => {

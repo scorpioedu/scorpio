@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./hero-flow.module.css";
+import { OrbitEarth } from "./orbit-earth";
 
 // This sample summarizes only the acceleration part of the vector question.
 const CLASS_SIZE = 22;
@@ -43,94 +44,109 @@ type DiagramProps = {
   onFinish: () => void;
 };
 
+// Sample the lit hemisphere once. Larger halftone dots face the light at upper left.
+const satelliteDots = Array.from({ length: 121 }, (_, i) => {
+  const x = (i % 11) - 5;
+  const y = Math.floor(i / 11) - 5;
+  const distanceSquared = x * x + y * y;
+  if (distanceSquared > 25) return null;
+  const z = Math.sqrt(27 - distanceSquared);
+  const light = Math.max(0, (0.7 * z - 0.51 * x - 0.47 * y) / 5);
+  return <circle key={i} cx={x * 2.26} cy={y * 2.26} r={(0.32 + 0.78 * light).toFixed(2)} />;
+});
+
+function Sputnik() {
+  return (
+    <g data-satellite="" transform="rotate(-19)" stroke="var(--foreground)">
+      <path d="M3 -7L20 -14M7 -3L24 -5M7 3L24 5M3 7L20 14" strokeWidth="1.35" />
+      <circle r="12.2" fill="var(--card)" strokeWidth="1.3" />
+      <g fill="var(--foreground)" stroke="none">
+        {satelliteDots}
+      </g>
+      <path d="M2 -11.5Q12 0 2 11.5" strokeWidth="1.2" />
+    </g>
+  );
+}
+
 function SatelliteOrbit({ showVectors, playing, onFinish }: DiagramProps) {
-  const globe = useId();
+  const id = useId();
   return (
     <svg
-      viewBox="30 0 380 158"
+      viewBox="-14 -5 428 216"
       className={styles.loop}
       data-playing={playing}
       role="img"
       aria-label="A satellite orbits Earth clockwise at constant speed. The marked point is at the far right of the orbit."
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
     >
       <defs>
-        <clipPath id={globe}>
-          <circle r="39" />
-        </clipPath>
+        <linearGradient id={`${id}-track`} x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="currentColor" stopOpacity=".19" />
+          <stop offset="1" stopColor="currentColor" stopOpacity=".74" />
+        </linearGradient>
+        <linearGradient
+          id={`${id}-trail`}
+          gradientUnits="userSpaceOnUse"
+          x1="86"
+          y1="-149"
+          x2="172"
+          y2="0"
+        >
+          <stop stopColor="currentColor" stopOpacity="0" />
+          <stop offset="1" stopColor="currentColor" />
+        </linearGradient>
       </defs>
-      <g stroke="var(--foreground)" strokeWidth="1.6" opacity=".48">
-        <path d="M34 38h10m-5-5v10m356 74h8m-4-4v8M108 140h6m-3-3v6M369 15h6m-3-3v6" />
-        <circle cx="150" cy="65" r="1" />
-        <circle cx="282" cy="106" r="1" />
-      </g>
-      <ellipse cx="220" cy="79" rx="140" ry="56" strokeDasharray="4 6" opacity=".64" />
+
+      <ellipse
+        cx="200"
+        cy="103"
+        rx="172"
+        ry="77.4"
+        stroke={`url(#${id}-track)`}
+        strokeWidth="1.5"
+      />
       <path
         className={styles.cue}
-        d="M100 108A140 56 0 0 1 95 54m-1 13 1-13-13 3"
-        strokeWidth="3.2"
+        d="M38.4 129.5A172 77.4 0 0 1 38.4 76.5m-10 3 10-3 1 11"
+        strokeWidth="2.5"
       />
-      <g transform="translate(220 79) scale(.91)">
-        <circle r="44" opacity=".2" strokeWidth="1.5" />
-        <circle r="39" fill="var(--card)" />
-        <g clipPath={`url(#${globe})`} stroke="none" fill="currentColor">
-          <circle r="39" opacity=".16" />
-          {/* The Americas, with Greenland and the Atlantic in view. */}
-          <path d="M-41-26L-20-38 -8-34 -4-30 -11-24 -4-21 1-27 11-20 8-13 1-12 -6-6 -5-1 -10-4 -14 0 -8 6 -3 7 -2 11 -8 9 -17 3 -24-5 -26-12 -37-14Z" />
-          <path d="M-6 7L3 4 10 9 20 12 17 20 11 23 7 31 -1 39 -4 33 -3 24 -10 16Z" />
-          <path d="M6-36L23-35 19-28 11-24Z M38-13L30-10 26-2 32 5 32 18 42 12Z" />
-          <path d="M-16-39C14-21 19 17 -8 40H44V-39Z" fill="var(--card)" opacity=".42" />
-        </g>
-        <circle r="39" strokeWidth="1.6" />
-      </g>
-      <circle cx="360" cy="79" r="4" fill="currentColor" stroke="var(--card)" />
-      {/* Project uniform circular motion into an ellipse. The inverse transforms keep
-          the satellite at its original proportions and orientation. */}
-      <g transform="translate(220 79) scale(1 .4)">
+
+      <OrbitEarth />
+      <circle cx="200" cy="103" r="51" opacity=".6" strokeWidth="1.25" />
+
+      <circle cx="372" cy="103" r="3.5" fill="currentColor" stroke="var(--card)" />
+      <g transform="translate(200 103)">
+        {playing && (
+          <g transform="scale(1 .45)">
+            <path
+              className={styles.trail}
+              d="M86-148.96A172 172 0 0 1 172 0"
+              stroke={`url(#${id}-trail)`}
+              strokeWidth="2.5"
+              vectorEffect="non-scaling-stroke"
+            />
+          </g>
+        )}
         <g
-          className={styles.orbit}
+          className={styles.satellite}
           onAnimationEnd={(event) => {
             if (event.target === event.currentTarget) onFinish();
           }}
         >
-          <g transform="translate(140 0)">
-            <g className={styles.stabilizer}>
-              <g transform="scale(1 2.5) rotate(-20) scale(.94)">
-                <path d="M-15 0h30" strokeWidth="4" />
-                {[-34, 13].map((x) => (
-                  <g key={x} transform={`translate(${x} -7)`}>
-                    <rect width="21" height="14" rx="2" fill="currentColor" />
-                    <path d="M7 0v14m7-14v14M0 7h21" stroke="var(--card)" strokeWidth="1.2" />
-                  </g>
-                ))}
-                <rect
-                  x="-8"
-                  y="-10"
-                  width="16"
-                  height="20"
-                  rx="3"
-                  fill="var(--card)"
-                  stroke="var(--foreground)"
-                />
-                <path d="M-4-5h8M-4 0h8M0 10v4" stroke="var(--foreground)" />
-                <path d="M-7 18Q0 9 7 18Z" fill="currentColor" />
-              </g>
-            </g>
-          </g>
+          <Sputnik />
         </g>
       </g>
       {showVectors && !playing && (
-        <g className="text-emerald-700 dark:text-emerald-300" strokeWidth="3.5">
-          <path d="M317 79h-46m8-8-8 8 8 8M360 106v42m-8-8 8 8 8-8" />
+        <g className="text-emerald-700 dark:text-emerald-300" strokeWidth="3">
+          <path d="M348 103H274m8-8-8 8 8 8M372 141v45m-8-8 8 8 8-8" />
           <g fill="currentColor" stroke="none" fontStyle="italic" fontSize="22">
-            <text x="285" y="68">
+            <text x="304" y="92">
               a
             </text>
-            <text x="371" y="134">
+            <text x="383" y="162">
               v
             </text>
           </g>
@@ -148,24 +164,24 @@ function Report({ onOpen }: { onOpen: () => void }) {
           {Array.from({ length: CLASS_SIZE }, (_, index) => (
             <span
               key={index}
-              className={`h-[15px] flex-1 rounded-[3px] ${index < MISSED_ACCELERATION ? "bg-current" : "bg-foreground/24"}`}
+              className={`h-1.5 flex-1 rounded-full @min-[38rem]:h-2 ${index < MISSED_ACCELERATION ? "bg-current" : "bg-foreground/20"}`}
             />
           ))}
         </div>
-        <div className="mt-1.5 flex justify-between text-xs font-medium @xs:text-[13px] @min-[38rem]:text-sm">
+        <div className="mt-2 flex justify-between text-xs font-medium @xs:text-[13px] @min-[38rem]:text-sm">
           <span>{MISSED_ACCELERATION} chose zero</span>
           <span className="text-muted-foreground">
             {CLASS_SIZE - MISSED_ACCELERATION} chose inward
           </span>
         </div>
       </div>
-      <div className="flex flex-col gap-3 border-t border-border pt-3 @min-[38rem]:flex-row @min-[38rem]:items-center @min-[38rem]:justify-between @min-[38rem]:gap-4">
+      <div className="flex flex-col gap-3 border-t border-border pt-4 @min-[38rem]:flex-row @min-[38rem]:items-center @min-[38rem]:justify-between @min-[38rem]:gap-4">
         <p className="max-w-[40ch] text-pretty text-[15px] leading-snug text-muted-foreground">
           How can a satellite accelerate without speeding up?
         </p>
         <button
           type="button"
-          className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border border-current/40 bg-primary/10 px-4 text-sm font-semibold hover:bg-primary/20"
+          className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-primary/10 px-5 text-sm font-semibold hover:bg-primary/20"
           onClick={onOpen}
         >
           See the question <ArrowRight size={17} aria-hidden="true" />
@@ -269,6 +285,8 @@ export function HeroFlow() {
 
   function switchView() {
     interacted.current = true;
+    // Start the question at the marked point even if the hover lap is still running.
+    setPlaying(false);
     setAnswer(null);
     setQuestion(!question);
   }
@@ -277,6 +295,7 @@ export function HeroFlow() {
     <div className="@container">
       <div
         className={styles.card}
+        data-question={question}
         onPointerEnter={(event) => {
           if (event.pointerType === "mouse") play();
         }}

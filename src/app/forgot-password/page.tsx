@@ -5,41 +5,31 @@ import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { inviteAuthPath, studyNextPath } from "@/lib/onboarding-links";
 import { resetPassword } from "@/lib/firebase";
-import { AuthSplit } from "@/components/landing/auth-split";
+import { AccountHeading, AuthSplit } from "@/components/landing/auth-split";
 import { Button } from "@/components/ui/button";
-import { WaveReveal } from "@/components/motion/wave-reveal";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
-import { ClickIcon } from "@/components/ui/click-icon";
-import { SendIcon as AnimatedSend } from "@animateicons/react/lucide/send-icon";
-import { motion } from "framer-motion";
 import { errorCode } from "@/lib/error-utils";
 
 export default function ForgotPasswordPage() {
   return (
-    <Suspense fallback={<ForgotPasswordShell />}>
-      <ForgotPasswordForm />
-    </Suspense>
+    <AuthSplit>
+      <Suspense fallback={<ForgotPasswordShell />}>
+        <ForgotPasswordForm />
+      </Suspense>
+    </AuthSplit>
   );
 }
 
 function ForgotPasswordShell() {
   return (
-    <AuthSplit>
-      <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-        Password reset
-      </p>
-      <h1 className="mt-2 font-inter text-3xl font-bold tracking-tight sm:text-4xl">
-        Reset password.
-      </h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Enter your email and we&apos;ll send you a link to set a new password.
-      </p>
+    <>
+      <ResetHeading />
       <FormSkeleton fields={1} label="Loading password reset form…" />
-    </AuthSplit>
+    </>
   );
 }
 
@@ -89,108 +79,71 @@ function ForgotPasswordForm() {
     }
   };
 
-  return (
-    <AuthSplit>
-      <motion.div
-        initial={{ y: 10, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-          Password reset
+  return success ? (
+    <>
+      <div role="status">
+        <CheckCircle2 aria-hidden="true" className="mb-5 size-9 text-primary" />
+        <AccountHeading>Check your email.</AccountHeading>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          We sent a reset link to{" "}
+          <strong className="break-all font-medium text-foreground">{email}</strong>.
         </p>
-        <h1 className="mt-2 font-inter text-3xl font-bold tracking-tight sm:text-4xl">
-          Forgot password?
-        </h1>
-        <p className="mt-2 mb-6 text-sm text-muted-foreground">
-          Enter your email and we&apos;ll send you a link to set a new password.
-        </p>
-
-        {/* Sending turns the form into "Check your email" on a wave from the button. */}
-        <WaveReveal
-          revealed={success}
-          className="-m-2 rounded-2xl"
-          revealedContent={
-            <div className="p-2">
-              <div className="space-y-5 rounded-xl border border-border bg-muted/20 p-5">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary/20 bg-primary/10">
-                    <CheckCircle2 className="h-5 w-5 text-primary" />
-                  </div>
-                  <div className="space-y-1">
-                    <h2 className="text-base font-semibold">Check your email</h2>
-                    <p className="text-sm text-muted-foreground">
-                      We&apos;ve sent a password reset link to{" "}
-                      <span className="font-medium text-foreground">{email}</span>.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2.5 sm:flex-row">
-                  <Button
-                    variant="outline"
-                    className="h-10 sm:flex-1"
-                    onClick={() => setSuccess(false)}
-                  >
-                    Try another email
-                  </Button>
-                  <Button asChild className="h-10 sm:flex-1">
-                    <Link href={loginPath}>Return to sign in</Link>
-                  </Button>
-                </div>
-              </div>
-            </div>
-          }
-        >
-          <div className="p-2">
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="name@school.edu"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="h-10"
-                  disabled={loading}
-                />
-              </div>
-
-              {error && (
-                <motion.p
-                  role="alert"
-                  initial={{ opacity: 0, scale: 0.98 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
-                >
-                  {error}
-                </motion.p>
-              )}
-
-              <StatefulButton
-                type="submit"
-                className="h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                disabled={loading}
-                state={busyState(loading)}
-                loadingText="Sending…"
-                icon={<ClickIcon icon={AnimatedSend} className="size-4" />}
-              >
-                Send Reset Link
-              </StatefulButton>
-            </form>
-          </div>
-        </WaveReveal>
-
-        <div className="mt-6 border-t border-border/60 pt-5 text-center text-sm text-muted-foreground">
-          Remembered your password?{" "}
-          <Link href={loginPath} className="font-medium text-primary hover:underline">
-            Back to sign in
-          </Link>
+      </div>
+      <div className="mt-6 grid gap-3">
+        <Button asChild className="h-10">
+          <Link href={loginPath}>Back to sign in</Link>
+        </Button>
+        <Button type="button" variant="outline" className="h-10" onClick={() => setSuccess(false)}>
+          Try another email
+        </Button>
+      </div>
+    </>
+  ) : (
+    <>
+      <ResetHeading />
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="name@school.edu"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="h-10"
+            disabled={loading}
+          />
         </div>
-      </motion.div>
-    </AuthSplit>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <StatefulButton
+          type="submit"
+          className="h-10 w-full"
+          disabled={loading}
+          state={busyState(loading)}
+          loadingText="Sending link…"
+        >
+          Send reset link
+        </StatefulButton>
+      </form>
+      <p className="mt-6 text-center text-sm">
+        <Link href={loginPath} className="font-medium text-primary hover:underline">
+          Back to sign in
+        </Link>
+      </p>
+    </>
+  );
+}
+
+function ResetHeading() {
+  return (
+    <AccountHeading description="Enter your email and we’ll send you a reset link.">
+      Forgot password?
+    </AccountHeading>
   );
 }

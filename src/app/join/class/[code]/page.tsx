@@ -14,11 +14,13 @@ export default async function ClassInvitePage({ params }: { params: Promise<{ co
   if (!course) {
     return (
       <InviteCard
-        eyebrow="Invite unavailable"
-        title="Class unavailable"
-        description="Ask your teacher for a current invite link or class code."
+        title="Class unavailable."
+        description="Check the code or ask your teacher for a new invitation."
       >
-        <Button asChild className="h-12 rounded-full px-6 text-[15px] font-medium">
+        <Button asChild className="h-10 w-full">
+          <Link href="/join">Try another code</Link>
+        </Button>
+        <Button asChild variant="ghost" className="h-10 w-full">
           <Link href="/student">Go to student dashboard</Link>
         </Button>
       </InviteCard>
@@ -33,7 +35,7 @@ export default async function ClassInvitePage({ params }: { params: Promise<{ co
         title={`${course.name} works on paper`}
         description="There is nothing to join online for this class. Ask your teacher if you think this is a mistake."
       >
-        <Button asChild className="h-12 rounded-full px-6 text-[15px] font-medium">
+        <Button asChild className="h-10 w-full">
           <Link href="/student">Go to student dashboard</Link>
         </Button>
       </InviteCard>

@@ -1,0 +1,82 @@
+.artwork {
+  position: relative;
+  pointer-events: none;
+}
+
+.hands {
+  aspect-ratio: 164 / 54;
+  --art: url("/landing/hands.svg");
+}
+
+.freeWord {
+  aspect-ratio: 114 / 47;
+  --art: url("/landing/free.svg");
+}
+
+.ink,
+.ink::before {
+  position: absolute;
+  inset: 0;
+}
+
+.ink::before {
+  content: "";
+  background: var(--foreground);
+  mask: var(--art) center / 100% 100% no-repeat;
+}
+
+.star {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  translate: -50% -50%;
+  width: clamp(8px, 1.7%, 24px);
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .artwork[data-state="waiting"] {
+    opacity: 0;
+  }
+
+  /* Two soft edges travel inward, leaving the SVG mask on the layer below. */
+  .artwork[data-state="visible"] .ink {
+    mask-image:
+      linear-gradient(to right, black 35%, transparent 50%),
+      linear-gradient(to left, black 35%, transparent 50%);
+    mask-size: 150% 100%;
+    mask-position:
+      0 0,
+      100% 0;
+    mask-repeat: no-repeat;
+    animation: resolve 950ms cubic-bezier(0.33, 0, 0.18, 1) backwards;
+  }
+
+  .artwork[data-state="visible"] .star {
+    animation: arrive 380ms 590ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+
+@keyframes resolve {
+  from {
+    mask-position:
+      150% 0,
+      -50% 0;
+  }
+  to {
+    mask-position:
+      0 0,
+      100% 0;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}

@@ -1,8 +1,7 @@
 "use client";
 
-import { RouteLoading } from "@/components/route-loading";
+import { InviteActionsSkeleton } from "@/components/auth/form-skeleton";
 import { useEffect, useState } from "react";
-import { ArrowRight } from "lucide-react";
 import { confettiOnArrival } from "@/lib/confetti";
 import Link from "next/link";
 import { doc, getDoc } from "firebase/firestore";
@@ -47,29 +46,16 @@ export function InviteActions({
   }, [otherCourseId]);
 
   if (loading) {
-    return <RouteLoading layout="actions" label="Checking your account…" />;
+    return <InviteActionsSkeleton />;
   }
 
   if (!user) {
     return (
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Button
-          asChild
-          className="group h-12 flex-1 gap-2 rounded-full px-6 text-[15px] font-medium shadow-sm shadow-primary/20"
-        >
-          <Link href={inviteAuthPath("signup", kind, code)}>
-            Create account and join
-            <ArrowRight
-              aria-hidden="true"
-              className="size-4 transition-transform group-hover:translate-x-0.5"
-            />
-          </Link>
+      <div className="grid gap-3">
+        <Button asChild className="h-10 w-full">
+          <Link href={inviteAuthPath("signup", kind, code)}>Create account and join</Link>
         </Button>
-        <Button
-          asChild
-          variant="outline"
-          className="h-12 rounded-full px-6 text-[15px] font-medium"
-        >
+        <Button asChild variant="outline" className="h-10 w-full">
           <Link href={inviteAuthPath("login", kind, code)}>Sign in and join</Link>
         </Button>
       </div>
@@ -82,13 +68,13 @@ export function InviteActions({
         <p className="text-sm text-muted-foreground">
           Finish setting up your account to use this invite.
         </p>
-        <div className="flex flex-wrap gap-3">
-          <Button asChild className="h-12 rounded-full px-6 text-[15px] font-medium">
+        <div className="grid gap-3">
+          <Button asChild className="h-10 w-full">
             <Link href={inviteAuthPath("login", kind, code)}>Finish sign-up</Link>
           </Button>
           <Button
             variant="outline"
-            className="h-12 rounded-full px-6 text-[15px] font-medium"
+            className="h-10 w-full"
             onClick={() => logout().catch(() => {})}
           >
             Sign out
@@ -105,19 +91,15 @@ export function InviteActions({
         <p className="text-sm text-muted-foreground">
           Sign in with a {studentInvite ? "student" : "teacher"} account to use this invite.
         </p>
-        <div className="flex flex-wrap gap-3">
+        <div className="grid gap-3">
           <Button
             variant="outline"
-            className="h-12 rounded-full px-6 text-[15px] font-medium"
+            className="h-10 w-full"
             onClick={() => logout().catch(() => {})}
           >
             Sign out &amp; switch account
           </Button>
-          <Button
-            asChild
-            variant="ghost"
-            className="h-12 rounded-full px-6 text-[15px] font-medium"
-          >
+          <Button asChild variant="ghost" className="h-10 w-full">
             <Link href={currentDashboard}>Go to dashboard</Link>
           </Button>
         </div>
@@ -152,7 +134,7 @@ export function InviteActions({
     return (
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">You’re already enrolled in this class.</p>
-        <Button asChild className="h-12 rounded-full px-6 text-[15px] font-medium">
+        <Button asChild className="h-10 w-full">
           <Link href="/student">Go to dashboard</Link>
         </Button>
       </div>
@@ -186,16 +168,12 @@ export function InviteActions({
               rejoin later with their class code.
             </p>
             <div className="flex flex-wrap gap-2.5">
-              <Button
-                className="h-11 rounded-full px-5"
-                onClick={() => join("switch")}
-                disabled={joining}
-              >
+              <Button className="h-10" onClick={() => join("switch")} disabled={joining}>
                 {joining ? "Switching…" : "Switch classes"}
               </Button>
               <Button
                 variant="outline"
-                className="h-11 rounded-full px-5"
+                className="h-10"
                 onClick={() => setConfirmSwitch(false)}
                 disabled={joining}
               >
@@ -204,18 +182,11 @@ export function InviteActions({
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap gap-3">
-            <Button
-              className="h-12 rounded-full px-6 text-[15px] font-medium"
-              onClick={() => setConfirmSwitch(true)}
-            >
-              Leave {current} and join this class
+          <div className="grid gap-3">
+            <Button className="h-10 w-full" onClick={() => setConfirmSwitch(true)}>
+              Switch to this class
             </Button>
-            <Button
-              asChild
-              variant="outline"
-              className="h-12 rounded-full px-6 text-[15px] font-medium"
-            >
+            <Button asChild variant="outline" className="h-10 w-full">
               <Link href="/student">Stay and go to dashboard</Link>
             </Button>
           </div>
@@ -231,9 +202,9 @@ export function InviteActions({
           {error}
         </p>
       )}
-      <div className="flex flex-wrap gap-3">
+      <div className="grid gap-3">
         <StatefulButton
-          className="h-12 rounded-full px-6 text-[15px] font-medium shadow-sm shadow-primary/20"
+          className="h-10 w-full"
           onClick={() => join()}
           disabled={joining}
           state={busyState(joining)}
@@ -241,11 +212,7 @@ export function InviteActions({
         >
           {studentInvite ? "Join class" : "Join Network"}
         </StatefulButton>
-        <Button
-          asChild
-          variant="outline"
-          className="h-12 rounded-full px-6 text-[15px] font-medium"
-        >
+        <Button asChild variant="outline" className="h-10 w-full">
           <Link href={destination}>
             {studentInvite ? "Go to dashboard" : "Manage your Network"}
           </Link>

@@ -23,7 +23,7 @@ import {
 import { FreeWord } from "@/components/landing/split-sections";
 
 /*
- * Pricing, in the home page's format: three sections. Free (the pixel "free" and the two plan
+ * Pricing, in the home page's format: three sections. Free (the halftone "free" and the two plan
  * cards), AI at cost (three plain facts, the rates table and the referral), then the questions.
  * Every number comes from plan-cards.tsx, so this page and the home page never disagree.
  */

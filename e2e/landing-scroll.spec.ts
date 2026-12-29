@@ -14,6 +14,8 @@ for (const width of [390, 1440]) {
       );
       const stage = tabs.locator("..");
       await expect(stage).toHaveCSS("position", "sticky");
+      // On mobile, the server already renders horizontal tabs before scroll handling is ready.
+      await expect(stage).toHaveCSS("--step-progress", /.+/);
       await page.evaluate(() => document.fonts.ready);
       const { start, distance } = await stage.evaluate((el) => {
         const track = el.parentElement!;
@@ -55,6 +57,9 @@ test("short screens and reduced motion skip the pinned walkthrough", async ({ pa
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(stage).toHaveCSS("position", "static");
   await expect(page.locator("#home h1")).toHaveCSS("animation-name", "none");
-  await expect(page.locator("#pricing canvas")).toHaveCSS("animation-name", "none");
+  const free = page.locator('#pricing [data-halftone="free"]');
+  await free.scrollIntoViewIfNeeded();
+  await expect(free).toHaveCSS("opacity", "1");
+  await expect(free.locator("> div")).toHaveCSS("animation-name", "none");
   expect(await stage.evaluate((el) => el.parentElement!.clientHeight - el.clientHeight)).toBe(0);
 });
