@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { ago } from "@/lib/admin/format";
 import { AdminHeader, StatTile } from "@/components/admin/admin-shell";
+import { Person } from "@/components/admin/user-parts";
 import { Button } from "@/components/ui/button";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,6 +17,7 @@ interface TeacherRow {
   uid: string;
   name: string;
   email: string;
+  avatar: string | null;
   organizationId: string | null;
   networkName: string | null;
   isOwner: boolean;
@@ -308,12 +310,12 @@ export default function AdminTeachersPage() {
               {rows.map((t) => (
                 <tr key={t.uid} className="hover:bg-muted/20">
                   <td className="px-4 py-2">
-                    <div className="font-medium">{t.name || "(no name)"}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {t.email}
-                      {t.disabled && " · disabled"}
-                      {!t.hasAuthAccount && " · no login account"}
-                    </div>
+                    <Person
+                      user={t}
+                      status={
+                        !t.hasAuthAccount ? "no login account" : t.disabled ? "disabled" : undefined
+                      }
+                    />
                   </td>
                   <td className="px-4 py-2">
                     {t.networkName ?? <span className="text-amber-600">No network</span>}

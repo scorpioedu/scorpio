@@ -23,6 +23,7 @@ async function handleUsers(_req: NextRequest, { requestId }: AuthorizedContext) 
           "displayName",
           "name",
           "email",
+          "avatar",
           "createdAt",
           "lastLoginAt",
         )

@@ -12,15 +12,22 @@ jest.mock("../src/lib/firebase-admin", () => ({
   },
   adminDb: {
     collection: (name: string) => {
+      let fields: string[] | undefined;
       const col = {
         add: async (d: Record<string, unknown>) => {
           if (name === "admin_audit") audits.push(d);
           return { id: "x" };
         },
         doc: () => ({ get: async () => ({ data: () => ({}) }) }),
-        select: () => col,
+        select: (...selected: string[]) => {
+          fields = selected;
+          return col;
+        },
         get: async () => ({
-          docs: (collections[name] ?? []).map((d) => ({ id: d.id, data: () => d.data })),
+          docs: (collections[name] ?? []).map(({ id, data }) => ({
+            id,
+            data: () => (fields ? Object.fromEntries(fields.map((key) => [key, data[key]])) : data),
+          })),
         }),
       };
       return col;
@@ -88,7 +95,6 @@ const users = buildDirectory(
       "t1",
       account({
         email: "dana@school.test",
-        photoURL: "https://example.test/dana.png",
         lastActiveAt: at(3),
         isAdmin: true,
       }),
@@ -98,7 +104,6 @@ const users = buildDirectory(
       account({
         email: "solo@x.test",
         name: "Solo",
-        photoURL: "https://example.test/solo.png",
         disabled: true,
         lastActiveAt: at(6),
       }),
@@ -127,15 +132,13 @@ describe("buildDirectory", () => {
     expect(by("new")).toMatchObject({ role: "incomplete", joinedAt: at(0) });
     expect(by("x").role).toBe("other");
   });
-  it("excludes pending_invite roster placeholders, uses legacy name, prefers Auth email & teacher org, and keeps photoURL for admins only", () => {
+  it("excludes pending invites, uses legacy name and prefers Auth email and teacher org", () => {
     expect(users.find((u) => u.uid === "csv1")).toBeUndefined();
     expect(by("s3")).toMatchObject({
       name: "Legacy Name",
       email: "new@x.test",
       networkName: "Lincoln HS",
     });
-    expect(by("t1").photoURL).toBe("https://example.test/dana.png");
-    expect(by("s2").photoURL).toBeNull();
   });
 });
 
@@ -192,6 +195,30 @@ describe("GET /api/admin/users", () => {
     verifyIdToken.mockResolvedValue({ uid: "t1" });
     expect((await get()).status).toBe(403);
     expect(listUsers).not.toHaveBeenCalled();
+  });
+  it("returns Scorpio avatar choices and never exposes Auth photos, even for admins", async () => {
+    verifyIdToken.mockResolvedValue({ uid: "root", admin: true });
+    collections.users = [
+      { id: "s1", data: { role: "student", avatar: "pixel-04" } },
+      { id: "t1", data: { role: "teacher", avatar: "initials" } },
+      { id: "root", data: { role: "teacher" } },
+    ];
+    listUsers.mockResolvedValue({
+      users: ["root", "incomplete"].map((uid) => ({
+        uid,
+        metadata: {},
+        customClaims: { admin: true },
+        photoURL: "https://example.test/photo.png",
+      })),
+    });
+    const { users } = await (await get()).json();
+    expect(users).toMatchObject([
+      { uid: "s1", avatar: "pixel-04" },
+      { uid: "t1", avatar: "initials" },
+      { uid: "root", avatar: null },
+      { uid: "incomplete", avatar: null },
+    ]);
+    for (const user of users) expect(user).not.toHaveProperty("photoURL");
   });
   it("reads every page of Auth accounts for an admin, and audits the call", async () => {
     verifyIdToken.mockResolvedValue({ uid: "root", admin: true });

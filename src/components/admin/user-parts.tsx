@@ -8,44 +8,47 @@ import { cn } from "@/lib/utils";
 
 const HOUR = 60 * 60 * 1000;
 
-const ROLE: Record<DirectoryRole, { label: string; badge: string; avatar: string }> = {
+const ROLE: Record<DirectoryRole, { label: string; badge: string }> = {
   teacher: {
     label: "Teacher",
     badge: "bg-primary/10 text-primary dark:text-accent-foreground",
-    avatar: "border-primary/25 bg-primary/10 text-primary dark:text-accent-foreground",
   },
   student: {
     label: "Student",
     badge: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-    avatar: "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   },
   incomplete: {
     label: "No profile",
     badge: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-    avatar: "border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-400",
   },
   other: {
     label: "Other",
     badge: "bg-muted text-muted-foreground",
-    avatar: "border-border bg-muted text-muted-foreground",
   },
 };
 
 const isActiveNow = (iso: string | null) => !!iso && Date.now() - Date.parse(iso) < HOUR;
 
 /** Avatar (with a green dot if active in the last hour), name and email. */
-export function Person({ user }: { user: DirectoryUser }) {
+export function Person({
+  user,
+  status,
+}: {
+  user: Pick<DirectoryUser, "uid" | "avatar" | "name" | "email" | "lastActiveAt">;
+  status?: string;
+}) {
   const activeNow = isActiveNow(user.lastActiveAt);
+  const details = [user.name && user.email, status].filter(Boolean).join(" · ");
   return (
     <div className="flex min-w-0 items-center gap-3">
       <span className="relative shrink-0">
         <UserAvatar
           avatar={user.avatar}
+          uid={user.uid}
           name={user.name}
           email={user.email}
           fallback={user.uid}
-          photoURL={user.photoURL}
-          className={cn("rounded-xl border font-bold", ROLE[user.role].avatar)}
+          className="rounded-xl"
         />
         {activeNow && (
           <span
@@ -58,9 +61,7 @@ export function Person({ user }: { user: DirectoryUser }) {
       </span>
       <div className="min-w-0">
         <div className="truncate font-medium">{user.name || user.email || "(no name)"}</div>
-        {user.name && user.email && (
-          <div className="truncate text-xs text-muted-foreground">{user.email}</div>
-        )}
+        {details && <div className="truncate text-xs text-muted-foreground">{details}</div>}
       </div>
     </div>
   );

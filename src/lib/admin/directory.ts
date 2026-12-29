@@ -7,7 +7,6 @@ import { toMillis, type OrgRow, type UserRow } from "@/lib/admin/summaries";
 export interface AuthAccount {
   email: string;
   name: string;
-  photoURL?: string | null;
   createdAt: string | null;
   lastSignInAt: string | null;
   lastActiveAt: string | null;
@@ -22,7 +21,6 @@ export interface DirectoryUser {
   uid: string;
   name: string;
   email: string;
-  photoURL?: string | null;
   role: DirectoryRole;
   /** Id of the profile picture they picked, if any (src/lib/avatars.ts). */
   avatar: string | null;
@@ -71,8 +69,6 @@ export function buildDirectory(
       uid: p.id,
       name: nameOf(p),
       email: emailOf(p),
-      // Google photos are deprecated: only admin accounts keep theirs.
-      photoURL: a?.isAdmin ? (a.photoURL ?? null) : null,
       role: p.role === "teacher" || p.role === "student" ? p.role : "other",
       avatar: str(p.avatar) || null,
       isAdmin: a?.isAdmin ?? false,
@@ -91,7 +87,6 @@ export function buildDirectory(
       uid,
       name: a.name,
       email: a.email,
-      photoURL: a.isAdmin ? (a.photoURL ?? null) : null,
       role: "incomplete",
       avatar: null,
       isAdmin: a.isAdmin,

@@ -6,14 +6,21 @@ const getUserByEmail = jest.fn();
 const collections: Record<string, Array<{ id: string; data: Record<string, unknown> }>> = {};
 
 function makeQuery(name: string) {
+  let fields: string[] | undefined;
   const q: Record<string, unknown> = {
-    select: () => q,
+    select: (...selected: string[]) => {
+      fields = selected;
+      return q;
+    },
     where: () => q,
     orderBy: () => q,
     limit: () => q,
     get: async () => ({
       size: (collections[name] ?? []).length,
-      docs: (collections[name] ?? []).map((d) => ({ id: d.id, data: () => d.data })),
+      docs: (collections[name] ?? []).map(({ id, data }) => ({
+        id,
+        data: () => (fields ? Object.fromEntries(fields.map((key) => [key, data[key]])) : data),
+      })),
     }),
     doc: (id: string) => ({
       get: async () => {
@@ -72,6 +79,7 @@ describe("admin profile routes", () => {
         data: {
           role: "teacher",
           displayName: "Active Teacher",
+          avatar: "pixel-07",
           organizationId: "o1",
           lastLoginAt: recent,
         },
@@ -93,6 +101,8 @@ describe("admin profile routes", () => {
     const body = await res.json();
     expect(body.teachers.map((t: { uid: string }) => t.uid)).toEqual(["t2", "t1"]);
     expect(body.teachers[1].name).toBe("Dormant Teacher");
+    expect(body.teachers[1].avatar).toBeNull();
+    expect(body.teachers[0].avatar).toBe("pixel-07");
     expect(body.teachers[1].students).toBe(0);
     expect(body.teachers[0].students).toBe(1);
     expect(body.incomplete).toEqual([]);
