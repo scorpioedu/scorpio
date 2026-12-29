@@ -1,5 +1,9 @@
 # Scorpio
 
+[Open the teacher demo](https://scorpioedu.org/demos/teacher) · [Watch the tour](https://scorpioedu.org/demos)
+
+Explore a sample gradebook without signing in. Reload the page to reset the class.
+
 [![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat&logo=next.js)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue?style=flat&logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.0-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
