@@ -313,7 +313,7 @@ Scorpio includes a research dashboard for monitoring how well the constraint arc
 1. **Clone and install.** The root and `functions/` have separate lockfiles, and both are required; otherwise `npm run typecheck` fails with TS2307 in `functions/`.
 
    ```bash
-   git clone https://github.com/RushilMahadevu/scorpio.git
+   git clone https://github.com/scorpioedu/scorpio.git
    cd scorpio
    nvm install && nvm use
    npm install -g npm@11
@@ -331,12 +331,22 @@ Scorpio includes a research dashboard for monitoring how well the constraint arc
 
    `.env.example` lists every variable the app reads, with comments. Fill in values in `.env.local`, which is git-ignored. To develop without real services, use the demo values in [`docs/quality-audit/remediation/EMULATOR-DEV.md`](docs/quality-audit/remediation/EMULATOR-DEV.md). Server-side features validate their variables on first use (`src/lib/env.ts`) and report missing variable names, never values.
 
-3. **Run against local emulators.** No production access is required.
+3. **Run against local emulators.** No production access is required. In a first terminal, run just one of these alternatives:
+
+   **Alternative 1 (default ports):**
 
    ```bash
-   npm run dev:emulators        # Auth 9099, Firestore 8080, Storage 9199, UI 4001
-   npm run dev:emulators:alt    # same, on 19099 / 18080 / 19199 / 14001 if the defaults are taken
-   npm run dev                  # in a second terminal
+   npm run dev:emulators  # Auth 9099, Firestore 8080, Storage 9199, UI 4001
+   ```
+   **Alternative 2 (alternate ports):**
+
+   ```bash
+   npm run dev:emulators:alt  # same, on 19099 / 18080 / 19199 / 14001 if the defaults are taken
+   ```
+   In a second terminal, run:
+
+   ```bash
+   npm run dev
    ```
 
    Gemini, Polar billing and Resend email are not emulated. See EMULATOR-DEV.md for the `.env.local` values and the alternate-port variables.
