@@ -1,0 +1,15 @@
+<svg class="drawing crate" viewBox="0 0 400 240" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><style>svg{color:#e8e8ee;font-family:Arial,sans-serif}.ink,.label{fill:currentColor}.label{stroke:none}.paper{fill:#26262c}.reverse{stroke:#26262c}.accent{color:#c0a8ff}</style><defs>
+<pattern id="crate1" width="3.4" height="3.4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".75" fill="currentColor" stroke="none"/></pattern>
+<pattern id="crate2" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V5" stroke-width="2.7"/></pattern>
+<pattern id="crate3" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".55" fill="currentColor" stroke="none"/></pattern></defs>
+<path d="M15 194H383M15 197h368"/><path d="M15 197H383V211H15" fill="url(#crate2)" stroke="none"/>
+<path d="M76 110H202V193H76Z" fill="url(#crate3)"/>
+<path d="M83 117H195V186H83ZM85 118l109 67M194 118L85 185" stroke-width="2"/>
+<path d="M202 110l20 -11H96L76 110M202 193l20 -11v-83" class="paper"/>
+<path d="M202 193l20 -11v-83l-20 11Z" fill="url(#crate1)"/>
+<rect x="108" y="137" width="60" height="29" rx="1" class="paper"/>
+<text class="label" x="138" y="157" font-size="17" text-anchor="middle">14 kg</text>
+<path d="M213 147h139" stroke-dasharray="3 4"/>
+<path d="M264 147A51 51 0 0 0 254.8 117.75"/>
+<text class="label" x="272" y="133" font-size="17">35°</text>
+<g class="accent"><path d="M213 147L350 51" stroke-width="2.6"/><path class="ink" d="M360 44l-16 5 6 9z"/><text class="label" x="282" y="57" font-size="19">65 N</text></g><circle cx="213" cy="147" class="ink" r="3"/></svg>

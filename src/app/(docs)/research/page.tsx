@@ -12,8 +12,11 @@ import CostComparisonChart from "@/components/admin/cost-comparison-chart";
 import { DocHeader, DocSection, DocList, docLink } from "@/components/docs-prose";
 import { LayerStack } from "@/components/docs-figures";
 import { activeProviderInfo, usd } from "@/lib/ai/provider-info";
+import { freeMonthly, minimumTopUp } from "@/lib/public-pricing";
+import { publicPageMetadata } from "@/lib/public-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
+  path: "/research",
   title: "Research & Methodology",
   description:
     "Explore Scorpio: A verifiable framework for enforcing Socratic scaffolding in physics LLMs beyond fine-tuning. Results from our 125-response expert-validated ablation study.",
@@ -25,7 +28,7 @@ export const metadata: Metadata = {
     "Physics LLM",
     "Expert Validation",
   ],
-};
+});
 
 const aiProvider = activeProviderInfo();
 
@@ -168,6 +171,7 @@ export default function ResearchPage() {
   return (
     <article className="w-full pb-20">
       <DocHeader
+        illustration="microscope"
         title="Research & Methodology"
         summary="Scorpio: A Verifiable Framework for Enforcing Socratic Scaffolding in Physics LLMs Beyond Fine-Tuning. Our research formalizes a four-layer architecture that structures verifiable AI behavior at inference time, achieving a 0% Direct Answer Rate and significant pedagogical gains."
         meta="Paper updated February 16, 2026"
@@ -326,21 +330,21 @@ export default function ResearchPage() {
         </ul>
       </DocSection>
 
-      <DocSection number={7} title="Cost transparency and scaling">
+      <DocSection id="costs" number={7} title="Cost transparency and scaling">
         <p>
-          We charge zero markup on AI costs. Most EdTech companies mark up API costs 300–500%; we
-          charge exactly what {aiProvider.company} charges us.
+          Scorpio charges for AI usage at {aiProvider.company}’s token rates, with no markup.
+          The examples below show how the number and length of requests affect monthly costs.
         </p>
         <DocList
           items={[
             {
-              term: "Infrastructure",
+              term: "Network credit",
               description:
-                "Scorpio is free for every teacher, including department sharing, auto-grading and the class misconception report. AI runs on a prepaid balance: every network gets $1 of AI free each month, and teachers can top up from $5.",
+                `Teaching tools are free. Each network gets ${freeMonthly} in monthly AI credit. Teachers can top up the prepaid balance from ${minimumTopUp}.`,
             },
             { term: "Zero markup", description: zeroMarkupRates },
             {
-              term: "Enterprise scale",
+              term: "School accounts",
               description:
                 "Schools and districts can pay by invoice. Custom SSO and dedicated infrastructure are not built.",
             },

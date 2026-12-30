@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Investment Tracker • Scorpio",
+  title: "Monthly AI cost estimator",
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

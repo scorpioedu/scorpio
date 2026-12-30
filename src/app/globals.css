@@ -514,29 +514,14 @@
   }
 }
 
-/* Page change: each page fades in from a soft blur (app/teacher and app/student template.tsx).
-   Only the starting frame is filled ("backwards"), so once it ends the page has no filter or
-   transform left on it: fixed-position children (save bars, menus) behave normally. */
+/* Keep sticky headers, fixed controls and text in place across portal routes. */
 @keyframes page-enter {
-  from {
-    opacity: 0;
-    filter: blur(6px);
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    filter: none;
-    transform: none;
-  }
+  from { opacity: 0; }
 }
 
-.page-enter {
-  animation: page-enter 380ms cubic-bezier(0.2, 0, 0, 1) backwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
   .page-enter {
-    animation: none;
+    animation: page-enter 140ms ease-out backwards;
   }
 }
 
@@ -559,10 +544,10 @@
 .reveal-surface[data-side="left"][data-align="start"] { --reveal-from: inset(0 0 92% 92% round 16px); }
 .reveal-surface[data-side="left"][data-align="end"] { --reveal-from: inset(92% 0 0 92% round 16px); }
 .reveal-surface[data-state="open"] {
-  animation: reveal-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: reveal-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .reveal-surface[data-state="closed"] {
-  animation: reveal-out 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: reveal-out 140ms ease-in forwards;
   pointer-events: none;
 }
 @keyframes reveal-in {
@@ -576,27 +561,26 @@
   to { clip-path: var(--reveal-from); opacity: 0; }
 }
 
-/* Options drop in one after another. Past the eighth they share a delay, so a long list is quick. */
+/* All options finish by the time their panel opens, regardless of the list length. */
 .reveal-item {
-  animation: reveal-item 200ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  animation-delay: 230ms;
+  animation: reveal-item 120ms ease-out 60ms backwards;
 }
-.reveal-item:nth-of-type(1) { animation-delay: 20ms; }
-.reveal-item:nth-of-type(2) { animation-delay: 50ms; }
-.reveal-item:nth-of-type(3) { animation-delay: 80ms; }
-.reveal-item:nth-of-type(4) { animation-delay: 110ms; }
-.reveal-item:nth-of-type(5) { animation-delay: 140ms; }
-.reveal-item:nth-of-type(6) { animation-delay: 170ms; }
-.reveal-item:nth-of-type(7) { animation-delay: 200ms; }
+.reveal-item:nth-of-type(1) { animation-delay: 0ms; }
+.reveal-item:nth-of-type(2) { animation-delay: 20ms; }
+.reveal-item:nth-of-type(3) { animation-delay: 40ms; }
 /* Opened with a key: the options are there at once. */
 [data-opened-by="key"] .reveal-item { animation: none; }
 @keyframes reveal-item {
-  from { opacity: 0; transform: translateY(-6px); filter: blur(3px); }
+  from { opacity: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal-surface { --reveal-from: none; --reveal-to: none; }
-  .reveal-surface[data-state] { animation-duration: 120ms; }
+  .reveal-surface[data-state],
+  [data-slot="sheet-overlay"],
+  [data-slot="sheet-content"],
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-content"],
+  [data-slot="tooltip-content"],
   .reveal-item { animation: none; }
 }
 
@@ -755,6 +739,10 @@ html {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .app-loader {
+    opacity: 0.6;
+    animation: none;
+  }
   .app-loader-spin {
     animation: none;
   }

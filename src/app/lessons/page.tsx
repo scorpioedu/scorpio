@@ -24,6 +24,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
+    images: OG_IMAGE,
     title: "Free AP Physics lessons and practice • Scorpio",
     description:
       "Every unit of AP Physics 1, 2 and C, topic by topic: a lesson, worked examples, and practice problems checked as you answer. No account needed.",

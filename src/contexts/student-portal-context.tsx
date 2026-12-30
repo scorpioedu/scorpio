@@ -14,6 +14,7 @@ import { usePathname } from "next/navigation";
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
+import type { VaultSettings } from "@/lib/formula-vault";
 import { classStudentAiOn } from "@/lib/student-ai";
 import {
   fetchCached,
@@ -27,7 +28,7 @@ import {
 const LIST_STALE_TIME_MS = 60_000;
 const TEACHER_INFO_STALE_TIME_MS = 5 * 60_000;
 
-export interface StudentCourseData {
+export interface StudentCourseData extends VaultSettings {
   id: string;
   name: string | null;
   code: string | null;
@@ -167,6 +168,7 @@ export function routeNeedsPortalData(pathname: string | null): boolean {
     pathname.startsWith("/student/grades") ||
     pathname.startsWith("/student/assignment-view") ||
     pathname === "/student/study" ||
+    pathname === "/student/study/progress" ||
     pathname.startsWith("/student/courses/")
   );
 }
@@ -335,6 +337,8 @@ export function StudentPortalProvider({ children }: { children: ReactNode }) {
             curriculumId: typeof d.curriculumId === "string" ? d.curriculumId : null,
             curriculumPlan: d.curriculumPlan ?? null,
             studentAi: classStudentAiOn(d),
+            restrictedFormulaIds: d.restrictedFormulaIds,
+            customFormulas: d.customFormulas,
           },
         });
       },

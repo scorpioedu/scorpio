@@ -260,7 +260,7 @@ export default function StudentDetailsPage() {
                       )}
                     </TableCell>
                     <TableCell className="text-right pr-4 sm:pr-5">
-                      <Button asChild variant={submission.graded ? "ghost" : "outline"} size="sm">
+                      <Button asChild variant={submission.graded ? "ghost" : "default"} size="sm">
                         <Link href={`/teacher/submission/grade?id=${submission.id}`}>
                           {submission.graded ? "Review" : "Grade"}{" "}
                           <ClickIcon icon={AnimatedChevronRight} />

@@ -195,7 +195,9 @@ export function renderLevels(doc: Doc, errs: DgError[], warns: DgError[] = []): 
       [x, t.a.y],
       [x, t.b.y],
     ];
+    cv.add(`<g data-dg-part="transition-${i}">`);
     cv.arrow(a, b, ACCENT, 2, 9);
+    cv.add("</g>");
     cv.reserve(x - 5, a[1], x + 5, b[1]);
     if (t.text) {
       // beside the arrow, in the widest gap between the levels it passes

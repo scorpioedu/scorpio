@@ -1,19 +1,21 @@
 import type { ReactNode } from "react";
+import { HalftoneIllustration } from "@/components/halftone-illustration";
 
-/** Plain document header: optional eyebrow, title, one-line summary, and a small metadata line. */
 export function DocHeader({
   eyebrow,
   title,
   summary,
   meta,
+  illustration,
 }: {
   eyebrow?: string;
   title: string;
   summary?: string;
   meta?: string;
+  illustration?: "microscope" | "book" | "plane" | "sprout";
 }) {
-  return (
-    <header className="mb-10 border-b border-border/60 pb-8">
+  const heading = (
+    <>
       {eyebrow && (
         <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground">{eyebrow}</p>
       )}
@@ -22,6 +24,22 @@ export function DocHeader({
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">{summary}</p>
       )}
       {meta && <p className="mt-4 text-xs text-muted-foreground/80">{meta}</p>}
+    </>
+  );
+
+  return (
+    <header className="@container mb-10 border-b border-border/60 pb-8">
+      {illustration ? (
+        <div className="flex flex-col items-start gap-6 @min-[36rem]:flex-row @min-[36rem]:items-center @min-[36rem]:gap-10">
+          <div>{heading}</div>
+          <HalftoneIllustration
+            kind={illustration}
+            className="mx-auto w-32 @min-[36rem]:mr-0 @min-[36rem]:w-1/4"
+          />
+        </div>
+      ) : (
+        heading
+      )}
     </header>
   );
 }

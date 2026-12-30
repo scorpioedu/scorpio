@@ -22,17 +22,22 @@ export function ClassPicker({
   onBeforeChange?: (change: () => void) => void;
   className?: string;
 }) {
-  const { classes, classId, setClassId } = useSelectedClass({ allowAll });
+  const { classes, classesError, classId, setClassId } = useSelectedClass({ allowAll });
+  const change = (id: string) =>
+    onBeforeChange ? onBeforeChange(() => setClassId(id)) : setClassId(id);
+  if (!classes && classesError)
+    return <span className="text-sm text-muted-foreground">Classes unavailable</span>;
   if (!classes) return <Skeleton className={cn("h-9 w-56 max-w-full rounded-full", className)} />;
   if (classes.length === 0) return null;
   return (
-    <Select
-      value={classId}
-      onValueChange={(id) =>
-        onBeforeChange ? onBeforeChange(() => setClassId(id)) : setClassId(id)
-      }
-    >
-      <SelectTrigger aria-label="Class" className={cn("w-56 max-w-full", className)}>
+    <Select value={classId} onValueChange={change}>
+      <SelectTrigger
+        aria-label="Class"
+        className={cn(
+          "w-56 min-w-0 max-w-full cursor-pointer *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate",
+          className,
+        )}
+      >
         <SelectValue placeholder="Choose a class" />
       </SelectTrigger>
       <SelectContent>

@@ -1,9 +1,12 @@
 "use client";
 
 import { RouteLoading } from "@/components/route-loading";
-import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Lightbulb } from "lucide-react";
+import { QuestionExample } from "./question-example";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { Filter, Lightbulb } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { useAuth } from "@/contexts/auth-context";
@@ -27,7 +30,6 @@ import { ApUnitSelectItems } from "@/components/ap-unit-select-items";
 import type { GroupRow, InsightsReport, TagRow } from "@/lib/insights";
 
 interface InsightsResponse extends InsightsReport {
-  classes: { id: string; name: string }[];
   assignments: {
     id: string;
     title: string;
@@ -36,6 +38,7 @@ interface InsightsResponse extends InsightsReport {
     apUnit: number | null;
   }[];
   truncated: boolean;
+  scopeLimited?: boolean;
   error?: string;
 }
 
@@ -45,14 +48,26 @@ function pct(share: number) {
   return `${Math.round(share * 100)}%`;
 }
 
-function TagCard({ row, rank, denominator }: { row: TagRow; rank: number; denominator: number }) {
+function TagCard({
+  row,
+  rank,
+  denominator,
+  query,
+}: {
+  query: string;
+  row: TagRow;
+  rank: number;
+  denominator: number;
+}) {
   const [open, setOpen] = useState(false);
+  const [assignment, setAssignment] = useState(row.assignments[0]);
+  const share = denominator ? row.studentCount / denominator : 0;
   const id = `tag-${row.tag}`;
   return (
     <li className="rounded-xl border border-border bg-card">
       <button
         type="button"
-        className="flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left sm:px-5"
+        className="flex w-full cursor-pointer items-start gap-3 rounded-xl px-4 py-3 text-left hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-ring sm:px-5"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((o) => !o)}
@@ -70,19 +85,18 @@ function TagCard({ row, rank, denominator }: { row: TagRow; rank: number; denomi
             )}
           </span>
           <span className="flex items-center gap-3">
-            <span
-              className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
-              role="img"
-              aria-label={`${row.studentCount} of ${denominator} students`}
-            >
+            <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
               <span
                 className="block h-full rounded-full bg-primary"
-                style={{ width: `${Math.max(4, row.studentShare * 100)}%` }}
+                style={{ width: `${share * 100}%` }}
               />
             </span>
             <span className="shrink-0 text-sm tabular-nums text-muted-foreground">
-              <strong className="font-semibold text-foreground">{row.studentCount}</strong>{" "}
-              {row.studentCount === 1 ? "student" : "students"} · {pct(row.studentShare)}
+              <strong className="font-semibold text-foreground">
+                {row.studentCount} of {denominator}
+                <span className="sr-only"> students</span>
+              </strong>{" "}
+              · {share > 0 && share < 0.01 ? "<1%" : pct(share)}
             </span>
           </span>
         </span>
@@ -94,6 +108,9 @@ function TagCard({ row, rank, denominator }: { row: TagRow; rank: number; denomi
       </button>
       <div id={id} hidden={!open} className="space-y-4 border-t px-4 py-4 text-sm sm:px-5 sm:pl-14">
         {row.description && <p className="text-muted-foreground">{row.description}</p>}
+        {open && assignment && (
+          <QuestionExample key={assignment.id} row={row} assignment={assignment} query={query} />
+        )}
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
             <h4 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -124,7 +141,15 @@ function TagCard({ row, rank, denominator }: { row: TagRow; rank: number; denomi
             <ul className="space-y-0.5">
               {row.assignments.map((a) => (
                 <li key={a.id} className="flex justify-between gap-2">
-                  <span className="min-w-0 break-words">{a.title}</span>
+                  <button
+                    type="button"
+                    className="min-w-0 cursor-pointer break-words text-left hover:underline aria-pressed:font-medium aria-pressed:text-accent-foreground"
+                    aria-label={`Show example from ${a.title}`}
+                    aria-pressed={assignment?.id === a.id}
+                    onClick={() => setAssignment(a)}
+                  >
+                    {a.title}
+                  </button>
                   <span className="tabular-nums text-muted-foreground">{a.studentCount}</span>
                 </li>
               ))}
@@ -192,20 +217,44 @@ function GroupCard({ title, rows, empty }: { title: string; rows: GroupRow[]; em
 export default function TeacherInsightsPage() {
   const { user } = useAuth();
   // The class is shared with the other teacher pages (remembered, and in the URL as ?class=).
-  const { classId, setClassId: setCourseId } = useSelectedClass({ allowAll: true });
-  const courseId = classId || ALL;
+  const {
+    classId: courseId,
+    setClassId: setCourseId,
+    classes,
+    classesError,
+    refreshClasses,
+  } = useSelectedClass({ allowAll: true });
+  const uid = user?.uid;
+  const classNames = new Map(
+    (classes ?? []).map((course) => [
+      course.id,
+      [course.name, course.period].filter(Boolean).join(" · "),
+    ]),
+  );
   const [assignmentId, setAssignmentId] = useState(ALL);
   const [apUnit, setApUnit] = useState(ALL);
+  const changeClass = (v: string) => {
+    setCourseId(v);
+    setApUnit(ALL);
+    setAssignmentId(ALL);
+  };
   const [includePending, setIncludePending] = useState(true);
   const [showProcedural, setShowProcedural] = useState(true);
-  const [data, setData] = useState<InsightsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const mobile = useIsMobile();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [result, setResult] = useState<{
+    uid: string;
+    query: string;
+    refresh: number;
+    assignments: InsightsResponse["assignments"];
+    data?: InsightsResponse;
+    error?: string;
+  }>();
 
-  const load = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    setError(null);
+  const query = useMemo(() => {
+    // An unresolved URL or remembered choice is not a request for all classes.
+    if (!courseId) return null;
     const params = new URLSearchParams();
     if (courseId !== ALL) params.set("courseId", courseId);
     if (assignmentId !== ALL) params.set("assignmentId", assignmentId);
@@ -216,27 +265,46 @@ export default function TeacherInsightsPage() {
       if (unit.course !== "physics-1") params.set("apCourse", unit.course);
     }
     if (!includePending) params.set("pending", "0");
-    try {
-      const res = await authenticatedFetch(`/api/teacher/insights?${params}`);
-      const body = (await res.json()) as InsightsResponse;
-      if (!res.ok) throw new Error(body.error || "Could not load the report");
-      setData(body);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load the report");
-    } finally {
-      setLoading(false);
-    }
-  }, [user, courseId, assignmentId, apUnit, includePending]);
+    return params.toString();
+  }, [courseId, assignmentId, apUnit, includePending]);
 
   useEffect(() => {
-    // Reloads the report whenever a filter changes.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
+    if (!uid || query === null) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const request = { uid, query, refresh };
+    async function load() {
+      try {
+        const res = await authenticatedFetch(`/api/teacher/insights?${query}`, { signal });
+        const body = (await res.json()) as InsightsResponse;
+        if (!res.ok) throw new Error(body.error || "Could not load the report");
+        if (!signal.aborted) setResult({ ...request, data: body, assignments: body.assignments });
+      } catch (e) {
+        if (!signal.aborted) {
+          setResult((last) => ({
+            ...request,
+            assignments: last?.uid === request.uid ? last.assignments : [],
+            error: e instanceof Error ? e.message : "Could not load the report",
+          }));
+        }
+      }
+    }
+    void load();
+    return () => controller.abort();
+  }, [uid, query, refresh]);
 
+  // Assignment choices cover every class, but the totals and rows belong to one query only.
+  const previous = result?.uid === uid ? result : undefined;
+  const current = previous?.query === query ? previous : undefined;
+  const data = current?.data;
+  const classFailed = classes === null && classesError;
+  const loading = !classFailed && current?.refresh !== refresh;
+  const error = classFailed
+    ? "Could not load classes. Try refreshing."
+    : !loading && current?.error;
   const assignments = useMemo(
     () =>
-      (data?.assignments || []).filter((a) => {
+      (previous?.assignments ?? []).filter((a) => {
         const unit = apUnit === ALL ? null : parseApUnitKey(apUnit);
         return (
           (courseId === ALL || a.courseId === courseId) &&
@@ -245,16 +313,23 @@ export default function TeacherInsightsPage() {
             (a.apUnit === unit.unit && apCourseOf(a.apCourse) === unit.course))
         );
       }),
-    [data, courseId, apUnit],
+    [previous?.assignments, courseId, apUnit],
   );
   const rows = (data?.top || []).filter((r) => showProcedural || r.category === "conceptual");
+  const filterCount =
+    Number(apUnit !== ALL) +
+    Number(assignmentId !== ALL) +
+    Number(!includePending) +
+    Number(!showProcedural);
   const denominator = data?.totals.studentsInScope ?? 0;
 
   return (
     <div className="space-y-6">
       <TeacherPageHeader
         title="Misconceptions"
-        description="The wrong ideas showing up in your students' graded work, ranked by how many students show each one. Use it to pick what to reteach."
+        description={
+          !mobile && "See which mistakes came up most often. Open a row to review student work."
+        }
       >
         <Button variant="outline" size="sm" asChild>
           <Link href="/teacher/courses">By unit in Course</Link>
@@ -263,13 +338,16 @@ export default function TeacherInsightsPage() {
           variant="ghost"
           loading={loading}
           failed={!!error}
-          onClick={() => void load()}
+          onClick={() => {
+            if (classFailed) void refreshClasses().catch(() => {});
+            else setRefresh((n) => n + 1);
+          }}
         />
       </TeacherPageHeader>
 
       <Card className="min-w-0 gap-0 py-0">
         <CardHeader className="flex flex-wrap items-end gap-4 px-4 py-4 sm:px-5">
-          <div className="grid w-full gap-3 sm:grid-cols-3">
+          <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-end gap-3 md:grid-cols-3">
             <div className="min-w-0 space-y-1.5">
               <label
                 htmlFor="insights-class"
@@ -277,27 +355,34 @@ export default function TeacherInsightsPage() {
               >
                 Class
               </label>
-              <Select
-                value={courseId}
-                onValueChange={(v) => {
-                  setCourseId(v);
-                  setAssignmentId(ALL);
-                }}
-              >
+              <Select value={courseId} disabled={classes === null} onValueChange={changeClass}>
                 <SelectTrigger id="insights-class" className="w-full min-w-0 cursor-pointer">
-                  <SelectValue placeholder="All classes" />
+                  <SelectValue
+                    placeholder={classFailed ? "Classes unavailable" : "Loading classes…"}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={ALL}>All classes</SelectItem>
-                  {(data?.classes || []).map((c) => (
+                  {(classes ?? []).map((c) => (
                     <SelectItem key={c.id} value={c.id}>
-                      {c.name}
+                      {classNames.get(c.id)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-            <div className="min-w-0 space-y-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 md:hidden"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((open) => !open)}
+            >
+              <Filter aria-hidden /> Filters{filterCount > 0 && ` (${filterCount})`}
+            </Button>
+            <div
+              className={`min-w-0 space-y-1.5 max-md:col-span-full ${filtersOpen ? "" : "max-md:hidden"}`}
+            >
               <label
                 htmlFor="insights-unit"
                 className="block text-xs font-medium text-muted-foreground"
@@ -320,7 +405,9 @@ export default function TeacherInsightsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="min-w-0 space-y-1.5">
+            <div
+              className={`min-w-0 space-y-1.5 max-md:col-span-full ${filtersOpen ? "" : "max-md:hidden"}`}
+            >
               <label
                 htmlFor="insights-assignment"
                 className="block text-xs font-medium text-muted-foreground"
@@ -336,13 +423,16 @@ export default function TeacherInsightsPage() {
                   {assignments.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
                       {a.title}
+                      {courseId === ALL && a.courseId && classNames.has(a.courseId)
+                        ? ` · ${classNames.get(a.courseId)}`
+                        : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
-          <div className="flex flex-wrap gap-4 text-sm">
+          <div className={`flex flex-wrap gap-4 text-sm ${filtersOpen ? "" : "max-md:hidden"}`}>
             <label className="flex cursor-pointer items-center gap-2">
               <Checkbox
                 checked={includePending}
@@ -361,6 +451,13 @@ export default function TeacherInsightsPage() {
         </CardHeader>
       </Card>
 
+      {data && (data.truncated || data.scopeLimited) && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Partial report. {data.truncated && "Only 20,000 records were read before filtering. "}
+          {data.scopeLimited &&
+            "Counts cover the 90 newest matching assignments. Filter by class, unit or assignment to narrow the scope."}
+        </p>
+      )}
       {error ? (
         <p
           role="alert"
@@ -391,12 +488,15 @@ export default function TeacherInsightsPage() {
             label="Report summary"
             items={[
               {
-                label: "Students with a misconception",
+                label: mobile ? "Students flagged" : "Students with a misconception",
                 value: `${data.totals.students} of ${data.totals.studentsInScope}`,
               },
               { label: "Submissions", value: data.totals.submissions },
               { label: "Answers flagged", value: data.totals.answers },
-              { label: "Different misconceptions", value: data.totals.tags },
+              {
+                label: mobile ? "Misconceptions" : "Different misconceptions",
+                value: data.totals.tags,
+              },
             ]}
           />
           <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -404,22 +504,33 @@ export default function TeacherInsightsPage() {
               <div>
                 <h2 id="top-heading" className="text-lg font-semibold">
                   Top misconceptions
+                  <span className="ml-3 hidden text-[13px] font-normal text-muted-foreground md:inline">
+                    {courseId === ALL ? "All classes" : classNames.get(courseId)}
+                  </span>
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Percentages are out of students with graded work in this view. Open a row to see
-                  who and where.
+                  <span className="max-md:sr-only">
+                    Each student counts once per misconception.{" "}
+                  </span>
+                  {includePending ? "Includes work awaiting review." : "Graded work only."}
                 </p>
               </div>
-              <ol className="space-y-2">
-                {rows.map((row, i) => (
-                  <TagCard key={row.tag} row={row} rank={i + 1} denominator={denominator} />
-                ))}
-              </ol>
-              {data.truncated && (
-                <p className="text-xs text-muted-foreground">
-                  Showing the most recent 20,000 records. Filter by class or unit for a full count.
+              {!rows.length && (
+                <p className="text-sm text-muted-foreground">
+                  Only procedural slips were recorded. Turn on “Show procedural slips” to view them.
                 </p>
               )}
+              <ol className="space-y-2">
+                {rows.map((row, i) => (
+                  <TagCard
+                    key={JSON.stringify([uid, query, current?.refresh, row.tag])}
+                    query={query ?? ""}
+                    row={row}
+                    rank={i + 1}
+                    denominator={denominator}
+                  />
+                ))}
+              </ol>
             </section>
             <aside className="min-w-0 space-y-6">
               <GroupCard

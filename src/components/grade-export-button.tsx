@@ -4,51 +4,23 @@ import { Button } from "@/components/ui/button";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { DownloadIcon as AnimatedDownload } from "@animateicons/react/lucide/download-icon";
 
-interface GradeData {
-  studentName: string;
-  studentEmail: string;
-  assignmentTitle: string;
-  score: number;
-  totalPoints: number;
-  submittedAt: string;
-}
+import { gradeCsv, type GradeData, type GradeSheetData } from "@/lib/grade-csv";
 
 interface GradeExportButtonProps {
-  data: GradeData[];
+  data: GradeData[] | GradeSheetData;
   filename?: string;
+  compactOnMobile?: boolean;
 }
 
 export function GradeExportButton({
   data,
+  compactOnMobile,
   filename = "scorpio-grades.csv",
 }: GradeExportButtonProps) {
+  const empty = Array.isArray(data) ? !data.length : !data.students.length;
   const exportToCsv = () => {
-    if (data.length === 0) return;
-
-    // CSV Headers
-    const headers = [
-      "Student Name",
-      "Email",
-      "Assignment",
-      "Score",
-      "Total Points",
-      "Percentage",
-      "Date",
-    ];
-
-    // CSV Rows
-    const rows = data.map((item) => [
-      `"${item.studentName}"`,
-      `"${item.studentEmail}"`,
-      `"${item.assignmentTitle}"`,
-      item.score,
-      item.totalPoints,
-      ((item.score / item.totalPoints) * 100).toFixed(2) + "%",
-      `"${item.submittedAt}"`,
-    ]);
-
-    const csvContent = [headers.join(","), ...rows.map((row) => row.join(","))].join("\n");
-
+    if (empty) return;
+    const csvContent = gradeCsv(data);
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -58,18 +30,20 @@ export function GradeExportButton({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      onClick={exportToCsv}
-      disabled={data.length === 0}
-      className="gap-2"
-    >
+    <Button variant="outline" size="sm" onClick={exportToCsv} disabled={empty} className="gap-2">
       <ClickIcon icon={AnimatedDownload} className="size-4" />
-      Export Grades (.CSV)
+      {compactOnMobile ? (
+        <>
+          <span className="sm:hidden">Export</span>
+          <span className="hidden sm:inline">Export Grades (.CSV)</span>
+        </>
+      ) : (
+        "Export Grades (.CSV)"
+      )}
     </Button>
   );
 }

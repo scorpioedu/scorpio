@@ -6,6 +6,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { SiteHeader } from "@/components/landing/site-header";
 import { PrimaryPill } from "@/components/landing/split-kit";
+import { shareImages } from "@/lib/public-metadata";
 import { cn } from "@/lib/utils";
 import { VisitorOnly } from "./student-gate";
 
@@ -124,7 +125,7 @@ export function AccountBand({ next, className }: { next: string; className?: str
                 prefetch={false}
                 className="font-medium text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
               >
-                Log in
+                Sign in
               </Link>
             </p>
           </div>
@@ -184,4 +185,4 @@ export function JsonLd({ data }: { data: unknown }) {
 export const SITE = "https://scorpioedu.org";
 
 /** A page's own openGraph replaces the root's, so the lessons name the site's share image again. */
-export const OG_IMAGE = [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Scorpio" }];
+export const OG_IMAGE = shareImages;

@@ -7,7 +7,7 @@ import { AppSidebar, type AppSidebarProps, type NavSection } from "./app-sidebar
 
 const prefetchTeachingPages = process.env.NEXT_PUBLIC_PORTAL_FRONTLOADING === "on" || undefined;
 
-// Five pages for the teaching loop; Raise and Department sit at the bottom (Sustainability lives in Settings).
+// Teaching pages; Raise and Department sit at the bottom (Sustainability lives in Settings).
 // `match` lists the routes each page groups, so the item stays active on them
 // (the in-page tabs for those groups live in components/teacher/section-tabs.tsx).
 export const teacherNavSections: NavSection[] = [
@@ -29,7 +29,7 @@ export const teacherNavSections: NavSection[] = [
       },
       {
         href: "/teacher/grades",
-        label: "Grading",
+        label: "Gradebook",
         icon: NAV_ANIMATED_ICONS.grading,
         prefetch: prefetchTeachingPages,
         match: ["/teacher/insights", "/teacher/submission"],

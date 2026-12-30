@@ -21,6 +21,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 const PAGE = 50;
+const SORT_LABELS = {
+  name: "Person",
+  joinedAt: "Joined",
+  lastActiveAt: "Last active",
+} satisfies Record<SortKey, string>;
 
 export function AllUsers() {
   const { data, loading, error, reload } = useAdminUsers();
@@ -42,7 +47,11 @@ export function AllUsers() {
     [found, role, sort],
   );
 
-  const header = (key: SortKey, label: string) => {
+  const sortBy = (key: SortKey) => {
+    setSort({ key, reversed: sort.key === key ? !sort.reversed : false });
+    setShown(PAGE);
+  };
+  const header = (key: SortKey) => {
     const on = sort.key === key;
     const ascending = (key === "name") !== sort.reversed;
     const Arrow = ascending ? ArrowUp : ArrowDown;
@@ -53,24 +62,23 @@ export function AllUsers() {
       >
         <button
           type="button"
-          className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded hover:text-foreground"
-          onClick={() => {
-            setSort({ key, reversed: on ? !sort.reversed : false });
-            setShown(PAGE);
-          }}
+          className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => sortBy(key)}
         >
-          {label}
+          {SORT_LABELS[key]}
           {on && <Arrow className="size-3" aria-hidden="true" />}
         </button>
       </th>
     );
   };
 
+  const ascending = (sort.key === "name") !== sort.reversed;
+  const SortIcon = ascending ? ArrowUp : ArrowDown;
   return (
     <>
       <AdminHeader
         title="All users"
-        description="Everyone with a Scorpio account: teachers, students, and people who never finished signing up."
+        description="Find teachers, students and people who haven’t finished signing up."
         actions={<RefreshButton loading={loading} failed={!!error} onClick={reload} />}
       />
       <LoadError error={error} onRetry={reload} />
@@ -97,45 +105,80 @@ export function AllUsers() {
             }}
             placeholder="Name, email, network or teacher"
             aria-label="Search users"
-            className="h-9 bg-card pl-9 text-sm"
+            className="h-11 bg-card pl-9 text-base sm:h-9 sm:text-sm"
           />
         </div>
       </div>
 
+      <div className="mb-3 flex items-center gap-2 lg:hidden">
+        <label htmlFor="directory-sort" className="text-sm text-muted-foreground">
+          Sort by
+        </label>
+        <select
+          id="directory-sort"
+          className="h-11 min-w-0 flex-1 rounded-full border bg-card px-3 text-base focus-visible:ring-2 focus-visible:ring-ring"
+          value={sort.key}
+          onChange={(event) => sortBy(event.currentTarget.value as SortKey)}
+        >
+          {Object.entries(SORT_LABELS).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <Button
+          size="icon"
+          variant="outline"
+          className="size-11"
+          aria-label={ascending ? "Sort descending" : "Sort ascending"}
+          onClick={() => sortBy(sort.key)}
+        >
+          <SortIcon />
+        </Button>
+      </div>
+
       <div className={`${ADMIN_PANEL} overflow-x-auto`}>
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+        <table aria-label="All users" className="w-full text-sm max-lg:block">
+          <thead className="bg-muted/40 text-left text-xs text-muted-foreground max-lg:hidden">
             <tr>
-              {header("name", "Person")}
+              {header("name")}
               <th className="px-4 py-2 font-medium">Role</th>
               <th className="px-4 py-2 font-medium">Belongs to</th>
-              {header("joinedAt", "Joined")}
-              {header("lastActiveAt", "Last active")}
+              {header("joinedAt")}
+              {header("lastActiveAt")}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/60">
+          <tbody className="divide-y divide-border/60 max-lg:block">
             {rows.slice(0, shown).map((u) => (
-              <tr key={u.uid} className="transition-colors hover:bg-muted/40">
-                <td className="max-w-72 px-4 py-2.5">
+              <tr
+                key={u.uid}
+                className="transition-colors hover:bg-muted/40 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-4 max-lg:gap-y-2 max-lg:p-4"
+              >
+                <td className="min-w-0 max-lg:basis-44 max-lg:grow lg:max-w-72 lg:px-4 lg:py-2.5">
                   <Person user={u} />
                 </td>
-                <td className="px-4 py-2.5">
+                <td className="lg:px-4 lg:py-2.5">
                   <RoleBadges user={u} />
                 </td>
-                <td className="max-w-64 truncate px-4 py-2.5 text-muted-foreground">
+                <td className="text-muted-foreground max-lg:basis-full max-lg:[overflow-wrap:anywhere] lg:max-w-64 lg:truncate lg:px-4 lg:py-2.5">
                   {belongsTo(u)}
                 </td>
-                <td className="px-4 py-2.5">
+                <td className="max-lg:text-xs lg:px-4 lg:py-2.5">
+                  <span className="lg:hidden">Joined </span>
                   <When iso={u.joinedAt} />
                 </td>
-                <td className="px-4 py-2.5">
+                <td className="max-lg:text-xs lg:px-4 lg:py-2.5">
+                  <span className="lg:hidden">Last active </span>
                   <When iso={u.lastActiveAt} />
                 </td>
               </tr>
             ))}
             {rows.length === 0 && !error && (
-              <tr>
-                <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
+              <tr className="max-lg:block">
+                <td
+                  colSpan={5}
+                  className="px-4 py-10 text-center text-muted-foreground max-lg:block"
+                >
                   {loading && !data ? (
                     <RouteLoading layout="rows" label="Loading users…" />
                   ) : (
@@ -156,7 +199,12 @@ export function AllUsers() {
             {new Date(data.generatedAt).toLocaleTimeString()}.
           </span>
           {rows.length > shown && (
-            <Button variant="outline" size="sm" onClick={() => setShown(shown + PAGE)}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="max-md:h-11"
+              onClick={() => setShown(shown + PAGE)}
+            >
               Show {Math.min(PAGE, rows.length - shown)} more
             </Button>
           )}

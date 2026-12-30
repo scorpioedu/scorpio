@@ -7,7 +7,17 @@ import "katex/dist/katex.min.css";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { cn } from "@/lib/utils";
 import { ClassicMathInputField } from "@/components/math-input-classic";
-import { Bold, Italic, List, ListOrdered, MoreHorizontal } from "lucide-react";
+import {
+  Bold,
+  Italic,
+  List,
+  ListOrdered,
+  MoreHorizontal,
+  Keyboard,
+  Delete,
+  ArrowLeft,
+  ArrowRight,
+} from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { EyeIcon as AnimatedEye } from "@animateicons/react/lucide/eye-icon";
 import { MathModel, SYM_GLYPH } from "@/lib/math-editor/model";
@@ -223,6 +233,8 @@ interface MathInputFieldProps {
   rows?: number;
   compact?: boolean;
   defaultPreviewOpen?: boolean;
+  docked?: boolean;
+  numeric?: boolean;
 }
 
 function MathEditorField({
@@ -234,6 +246,8 @@ function MathEditorField({
   rows = 4,
   compact = false,
   defaultPreviewOpen = true,
+  docked = false,
+  numeric = false,
 }: MathInputFieldProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const lastExtracted = useRef("");
@@ -246,6 +260,7 @@ function MathEditorField({
   const [activeTab, setActiveTab] = useState<Tab>("symbols");
   const [showPreview, setShowPreview] = useState(defaultPreviewOpen);
   const [focused, setFocused] = useState(false);
+  const [keypad, setKeypad] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const floatRef = useRef<HTMLDivElement>(null);
   const [floatPos, setFloatPos] = useState<{ left: number; top: number; above: boolean } | null>(
@@ -257,7 +272,7 @@ function MathEditorField({
   // The toolbar floats in a portal, pinned under the box, so a card with overflow-hidden can't
   // cut it off and nothing on the page moves when it appears. It flips above when there's no room.
   useEffect(() => {
-    if (!focused) return;
+    if (!focused || docked) return;
     let frame = 0;
     const place = () => {
       cancelAnimationFrame(frame);
@@ -289,7 +304,7 @@ function MathEditorField({
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
     };
-  }, [focused, showPanel, activeTab]);
+  }, [focused, showPanel, activeTab, docked]);
 
   // Sync external value → DOM (only when the change came from outside).
   useEffect(() => {
@@ -659,6 +674,35 @@ function MathEditorField({
     [disabled, syncValue],
   );
 
+  const renderTools = (tools: React.ReactNode) =>
+    docked ? tools : createPortal(tools, document.body);
+  function padKey(key: string) {
+    const div = editorRef.current;
+    if (!div) return;
+    if (key === "Units") {
+      setActiveTab("units");
+      setShowPanel(true);
+      setKeypad(false);
+      return;
+    }
+    const island = islandRef.current;
+    if (island?.isActive) {
+      island.apply((m) => {
+        if (key === "Delete") m.backspace();
+        else if (key === "Left") m.left();
+        else if (key === "Right") m.right();
+        else m.type(key);
+      });
+      return;
+    }
+    if (key === "Delete" || key === "Left" || key === "Right") {
+      div.focus({ preventScroll: true });
+      if (key === "Delete") document.execCommand("delete");
+      else
+        window.getSelection()?.modify("move", key === "Left" ? "backward" : "forward", "character");
+      syncValue();
+    } else textAction(key);
+  }
   const keep = (e: React.MouseEvent) => e.preventDefault();
 
   const iconBtn = cn(
@@ -677,12 +721,14 @@ function MathEditorField({
         if (next && (e.currentTarget.contains(next) || floatRef.current?.contains(next))) return;
         setFocused(false);
         setShowPanel(false);
+        setKeypad(false);
       }}
     >
       {/* ── The answer box ── */}
       <div ref={boxRef} className="relative">
         <div
           ref={editorRef}
+          inputMode={keypad ? "none" : undefined}
           contentEditable={!disabled}
           role="textbox"
           aria-label={ariaLabel}
@@ -701,7 +747,9 @@ function MathEditorField({
             "focus:ring-2 focus:ring-ring/50 focus:border-ring",
             islandActive && "ring-2 ring-ring/50 border-ring",
             "[&_strong]:font-bold [&_em]:italic",
-            disabled && "opacity-50 cursor-not-allowed pointer-events-none",
+            docked && "text-[17px] md:text-[17px] bg-card px-4 py-3 rounded-t-2xl shadow-none",
+            docked && !disabled && "rounded-b-none focus:ring-0",
+            disabled && "cursor-default",
           )}
           style={{ minHeight: `calc(${rows * 2}rem + 1.25rem + 2px)` }}
         />
@@ -712,25 +760,34 @@ function MathEditorField({
         )}
         {/* ── Math toolbar: floats under the box while it is in use, so nothing below moves ── */}
         {!disabled &&
-          focused &&
-          createPortal(
+          (docked || focused) &&
+          renderTools(
             <div
               ref={floatRef}
               onMouseDown={keep}
-              style={{
-                position: "fixed",
-                left: floatPos?.left ?? -9999,
-                top: floatPos?.top ?? -9999,
-              }}
+              style={
+                docked
+                  ? undefined
+                  : {
+                      position: "fixed",
+                      left: floatPos?.left ?? -9999,
+                      top: floatPos?.top ?? -9999,
+                    }
+              }
               className={cn(
                 "z-50 flex gap-1.5 items-start",
-                floatPos?.above ? "flex-col-reverse" : "flex-col",
+                !docked && floatPos?.above ? "flex-col-reverse" : "flex-col",
+                docked && "w-full gap-0",
               )}
             >
               <div
                 role="toolbar"
                 aria-label="Math"
-                className="flex w-max max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+                className={
+                  docked
+                    ? "flex w-full flex-wrap items-center rounded-b-2xl border border-t-0 bg-muted/35 p-1 [&>button]:min-h-9 [&>button]:flex-1"
+                    : "flex w-max max-w-full flex-wrap items-center gap-0.5 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+                }
               >
                 {QUICK.map((q) => (
                   <button
@@ -771,16 +828,108 @@ function MathEditorField({
                   aria-label="More: Greek letters, units, symbols, formatting"
                   aria-expanded={showPanel}
                   onMouseDown={keep}
-                  onClick={() => setShowPanel((v) => !v)}
+                  onClick={() => {
+                    setKeypad(false);
+                    setShowPanel((v) => !v);
+                  }}
                   className={cn(iconBtn, showPanel && "bg-primary/15 text-primary")}
                 >
                   <MoreHorizontal className="h-4 w-4" />
                 </button>
+                {docked && numeric && (
+                  <button
+                    type="button"
+                    aria-label="Math keyboard"
+                    aria-expanded={keypad}
+                    onMouseDown={keep}
+                    className={iconBtn}
+                    onClick={() => {
+                      const div = editorRef.current;
+                      if (div) {
+                        div.blur();
+                        div.inputMode = keypad ? "text" : "none";
+                        div.focus({ preventScroll: true });
+                      }
+                      setKeypad(!keypad);
+                      setShowPanel(false);
+                      if (!keypad)
+                        requestAnimationFrame(() =>
+                          boxRef.current?.scrollIntoView({ block: "nearest" }),
+                        );
+                    }}
+                  >
+                    <Keyboard className="size-4" />
+                  </button>
+                )}
               </div>
+              {keypad && (
+                <div className="mt-2 w-full rounded-2xl bg-muted p-2">
+                  <div className="flex items-center justify-between px-2 pb-2 text-sm">
+                    <span>Math keyboard</span>
+                    <button
+                      type="button"
+                      className="text-primary"
+                      onClick={() => {
+                        setKeypad(false);
+                        editorRef.current?.blur();
+                      }}
+                    >
+                      Done
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {[
+                      "7",
+                      "8",
+                      "9",
+                      "/",
+                      "Delete",
+                      "4",
+                      "5",
+                      "6",
+                      "*",
+                      "Left",
+                      "1",
+                      "2",
+                      "3",
+                      "-",
+                      "Right",
+                      "0",
+                      ".",
+                      "e",
+                      "+",
+                      "Units",
+                    ].map((key) => (
+                      <button
+                        type="button"
+                        key={key}
+                        aria-label={key}
+                        onMouseDown={keep}
+                        onClick={() => padKey(key)}
+                        className="grid h-11 place-items-center rounded-lg bg-card text-base shadow-xs hover:text-primary active:bg-primary/10"
+                      >
+                        {key === "Delete" ? (
+                          <Delete size={18} />
+                        ) : key === "Left" ? (
+                          <ArrowLeft size={18} />
+                        ) : key === "Right" ? (
+                          <ArrowRight size={18} />
+                        ) : key === "*" ? (
+                          "×"
+                        ) : key === "/" ? (
+                          "÷"
+                        ) : (
+                          key
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               {/* Symbols panel */}
               {showPanel && (
-                <div className="w-[min(26rem,calc(100vw-2rem))] rounded-xl border border-border bg-popover text-popover-foreground shadow-lg overflow-hidden">
-                  <div className="flex border-b border-border px-1" role="tablist">
+                <div className="w-[min(26rem,calc(100vw-2rem))] max-w-full rounded-xl border border-border bg-popover text-popover-foreground shadow-lg overflow-hidden">
+                  <div className="flex flex-wrap border-b border-border px-1" role="tablist">
                     {(
                       [
                         { id: "symbols", label: "Symbols" },
@@ -794,10 +943,8 @@ function MathEditorField({
                         type="button"
                         role="tab"
                         aria-selected={activeTab === tab.id}
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          setActiveTab(tab.id);
-                        }}
+                        onMouseDown={keep}
+                        onClick={() => setActiveTab(tab.id)}
                         className={cn(
                           "-mb-px border-b-2 px-3 py-2 text-xs font-medium transition-colors cursor-pointer",
                           activeTab === tab.id
@@ -933,7 +1080,6 @@ function MathEditorField({
                 </div>
               )}
             </div>,
-            document.body,
           )}
       </div>
 

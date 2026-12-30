@@ -118,7 +118,6 @@ async function firstPendingSubmissions(chunks: string[][], wanted: number): Prom
       const base = [
         collection(db, "submissions"),
         where("assignmentId", "in", ids),
-        where("graded", "==", false),
       ] as const;
       const snap = await getDocs(
         cursor
@@ -127,7 +126,7 @@ async function firstPendingSubmissions(chunks: string[][], wanted: number): Prom
       ).catch(() => emptySnapshot);
       for (const d of snap.docs) {
         const sub = { id: d.id, ...d.data() } as Submission;
-        if (sub.status !== "draft" && found.length < wanted) found.push(sub);
+        if (sub.graded !== true && sub.status !== "draft" && found.length < wanted) found.push(sub);
       }
       if (snap.docs.length < pageSize) break;
       cursor = snap.docs[snap.docs.length - 1] as QueryDocumentSnapshot;
@@ -618,7 +617,7 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
           action: (
             <div className="flex items-center gap-2">
               {stats.pendingSubmissions > 0 && (
-                <span className="text-xs font-medium tabular-nums text-muted-foreground">
+                <span className="text-xs font-semibold tabular-nums text-muted-foreground">
                   {stats.pendingSubmissions} waiting
                 </span>
               )}
@@ -626,10 +625,10 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
                 variant="ghost"
                 size="sm"
                 asChild
-                className="h-7 text-xs text-muted-foreground hover:text-foreground"
+                className="h-7 text-xs text-muted-foreground"
               >
-                <Link href="/teacher/grades">
-                  Gradebook <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
+                <Link href="/teacher/grades?class=all&pending=1">
+                  View in Gradebook <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
                 </Link>
               </Button>
             </div>
@@ -647,7 +646,7 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
                   {submission.studentName || "Student submission"}
                 </p>
               </div>
-              <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+              <Button asChild size="sm" className="h-8 text-xs">
                 <Link
                   href={`/teacher/submission/grade?id=${submission.id}`}
                   aria-label={`Grade ${submission.assignmentTitle}`}

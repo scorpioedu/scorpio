@@ -11,6 +11,7 @@ import {
 } from "next/font/google";
 import "./globals.css";
 import { Analytics } from "@vercel/analytics/next";
+import { shareImages } from "@/lib/public-metadata";
 import { Providers } from "@/components/providers";
 
 // Default font for the whole app (the font-figtree class and font-sans); other fonts are opt-in in Settings.
@@ -139,14 +140,7 @@ export const metadata: Metadata = {
       "Ready-made AP Physics 1, 2, C: Mechanics and C: E&M problem sets, checked by a person and marked as students work. No AI for students unless their teacher turns it on. Run not for profit.",
     url: "https://scorpioedu.org",
     siteName: "Scorpio",
-    images: [
-      {
-        url: "/og-image.jpg",
-        width: 1200,
-        height: 630,
-        alt: "Scorpio",
-      },
-    ],
+    images: shareImages,
     locale: "en_US",
     type: "website",
   },
@@ -156,7 +150,7 @@ export const metadata: Metadata = {
     title: "Scorpio • AP Physics",
     description:
       "Ready-made AP Physics 1, 2, C: Mechanics and C: E&M problem sets, checked by a person and marked as students work. Run not for profit.",
-    images: ["/og-image.jpg"],
+    images: shareImages,
   },
   other: {
     language: "en",

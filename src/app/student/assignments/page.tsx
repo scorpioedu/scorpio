@@ -1,7 +1,9 @@
 "use client";
+import { gradeReleased } from "@/components/student/grade-state";
 
+import { HalftoneIllustration } from "@/components/halftone-illustration";
 import { RouteLoading } from "@/components/route-loading";
-import { Suspense, useCallback, useMemo, useState } from "react";
+import { useEffect, Suspense, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRefreshStudentPortalOnOpen, useStudentPortal } from "@/contexts/student-portal-context";
@@ -18,10 +20,20 @@ import {
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { groupByUnit, sortByDueThenCourse } from "@/lib/student-grouping";
-import { TONE, pillClass, scoreTone, type Tone } from "@/components/student/tones";
+import { buildStudentRoadmap } from "@/lib/student-roadmap";
+import { useAuth } from "@/contexts/auth-context";
+import {
+  localDraftKey,
+  readLocalDraft,
+  pickStartingAnswers,
+  toMillis,
+  type Answers,
+} from "@/lib/answer-draft";
+import { CircleCheck, ArrowRight } from "lucide-react";
+import { FigureImage, problemFigure } from "@/components/student/problem-figure";
 import { normalisePlan } from "@/lib/curriculum-plan";
 import { getCurriculum } from "@/data/curricula";
-import type { ApCourseId } from "@/data/ap";
+import { apCourseName, isApCourseId, type ApCourseId } from "@/data/ap";
 
 /** A stored due date (Timestamp, ISO string or epoch ms) as a Date, or null when there is none. */
 function toDueDate(v: unknown): Date | null {
@@ -37,9 +49,11 @@ interface Assignment {
   description: string;
   /** null when the teacher set no due date (shown as "No due date", never past due). */
   dueDate: Date | null;
-  questions?: unknown[];
+  questions?: { id: string; text?: string }[];
   courseId: string;
   teacherId: string;
+  curriculumId?: string;
+  apCourse?: ApCourseId;
   curriculumSetKey?: string;
   curriculumSequence?: number;
 }
@@ -47,21 +61,38 @@ interface Assignment {
 interface SubmissionSummary {
   graded: boolean;
   score: number | null;
+  time: number | null;
 }
 
 const VALID_FILTERS = new Set(["all", "pending", "submitted", "pastDue"]);
 const VALID_SORTS = new Set(["dueDateAsc", "dueDateDesc", "titleAsc", "titleDesc"]);
 
 export default function StudentAssignmentsPage() {
+  const uid = useAuth().user?.uid;
   return (
     <Suspense fallback={<RouteLoading layout="list" label="Loading assignments…" heading />}>
-      <StudentAssignmentsInner />
+      <StudentAssignmentsInner key={uid} uid={uid} />
     </Suspense>
   );
 }
 
-function StudentAssignmentsInner() {
+function StudentAssignmentsInner({ uid }: { uid?: string }) {
   const router = useRouter();
+  const [receipt] = useState(() => {
+    try {
+      return uid ? sessionStorage.getItem("scorpio:receipt:" + uid) : null;
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    if (uid && receipt)
+      try {
+        sessionStorage.removeItem("scorpio:receipt:" + uid);
+      } catch {
+        /* Optional storage. */
+      }
+  }, [uid, receipt]);
   const searchParams = useSearchParams();
   const {
     notInClass,
@@ -84,8 +115,6 @@ function StudentAssignmentsInner() {
   const paramSort = searchParams?.get("sort");
   const [view, setViewState] = useState<"todo" | "all">(paramView === "all" ? "all" : "todo");
   const [showSubmitted, setShowSubmittedState] = useState(searchParams?.get("submitted") === "1");
-  // When the page opened, for "due this week" (render must not read the clock).
-  const [openedAt] = useState(() => Date.now());
   const [filter, setFilterState] = useState<string>(
     paramFilter && VALID_FILTERS.has(paramFilter) ? paramFilter : "all",
   );
@@ -160,83 +189,56 @@ function StudentAssignmentsInner() {
     [rawAssignments],
   );
 
-  const { submissions, draftIds } = useMemo(() => {
+  const { submissions, drafts } = useMemo(() => {
     const submittedMap = new Map<string, SubmissionSummary>();
-    const drafts = new Set<string>();
+    const drafts = new Map<string, Answers>();
     for (const s of rawSubmissions) {
       if (typeof s.assignmentId !== "string" || !s.assignmentId) continue;
       if (s.status === "draft") {
-        drafts.add(s.assignmentId);
+        const answers: Answers = {};
+        for (const item of s.answers ?? []) {
+          const a = item as { questionId?: string; answer?: string };
+          if (a?.questionId && typeof a.answer === "string") answers[a.questionId] = a.answer;
+        }
+        drafts.set(
+          s.assignmentId,
+          pickStartingAnswers(
+            answers,
+            toMillis(s.updatedAt),
+            uid ? readLocalDraft(localDraftKey(s.assignmentId, uid)) : null,
+          ).answers,
+        );
       } else {
         const existing = submittedMap.get(s.assignmentId);
-        const graded = Boolean(s.graded);
+        const graded = gradeReleased(s);
         const score = typeof s.score === "number" ? s.score : null;
         if (!existing || (!existing.graded && graded)) {
-          submittedMap.set(s.assignmentId, { graded, score });
+          submittedMap.set(s.assignmentId, { graded, score, time: toMillis(s.submittedAt) });
         }
       }
     }
-    return { submissions: submittedMap, draftIds: drafts };
-  }, [rawSubmissions]);
-
-  const isPastDue = (date: Date | null) => !!date && new Date(date) < new Date();
-
-  function formatDueDate(dueDate: Date | null | undefined, isSubmitted: boolean) {
-    if (!dueDate || isNaN(new Date(dueDate).getTime())) {
-      return {
-        formattedDate: "No due date",
-        relativeText: isSubmitted ? "Submitted" : "Open",
-        urgency: "normal" as const,
-        tone: "quiet" as Tone,
-      };
-    }
-
-    const now = new Date();
-    const due = new Date(dueDate);
-
-    // Strip time for day comparison
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const dueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate());
-    const diffDays = Math.round((dueDay.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-
-    const formattedDate = due.toLocaleDateString(undefined, {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      year: due.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-    });
-
-    let relativeText = "";
-    let urgency: "normal" | "urgent" | "past" | "submitted" = "normal";
-
-    if (isSubmitted) {
-      relativeText = "Submitted";
-      urgency = "submitted";
-    } else if (due < now) {
-      const daysAgo = Math.abs(diffDays);
-      relativeText =
-        diffDays < 0 ? (daysAgo === 1 ? "1 day overdue" : `${daysAgo} days overdue`) : "Overdue";
-      urgency = "past";
-    } else if (diffDays === 0) {
-      relativeText = "Due today";
-      urgency = "urgent";
-    } else if (diffDays === 1) {
-      relativeText = "Due tomorrow";
-      urgency = "urgent";
-    } else if (diffDays <= 7) {
-      relativeText = `In ${diffDays} days`;
-      urgency = "normal";
-    } else {
-      relativeText = `${Math.ceil(diffDays / 7)} weeks left`;
-      urgency = "normal";
-    }
-
-    // Overdue in the destructive colour, due within a week in the brand colour, the rest quiet.
-    const tone: Tone =
-      urgency === "past" ? "alert" : urgency !== "submitted" && diffDays <= 7 ? "accent" : "quiet";
-    return { formattedDate, relativeText, urgency, tone };
+    if (uid)
+      for (const a of assignments) {
+        if (submittedMap.has(a.id) || drafts.has(a.id)) continue;
+        const local = readLocalDraft(localDraftKey(a.id, uid));
+        if (local && Object.values(local.answers).some((value) => value.trim()))
+          drafts.set(a.id, local.answers);
+      }
+    return { submissions: submittedMap, drafts };
+  }, [rawSubmissions, assignments, uid]);
+  const isPastDue = (date: Date | null) => !!date && date < new Date();
+  function deadline(date: Date | null) {
+    if (!date) return "No due date";
+    return (
+      (isPastDue(date) ? "Overdue · " : "Due ") +
+      date.toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    );
   }
-
   // Filtering
   let filteredAssignments = assignments.filter((assignment) => {
     const isSubmitted = submissions.has(assignment.id);
@@ -258,21 +260,29 @@ function StudentAssignmentsInner() {
     assignments.filter((a) => !submissions.has(a.id)),
     setOrder,
   );
-  const handedIn = sortByDueThenCourse(
-    assignments.filter((a) => submissions.has(a.id)),
-    setOrder,
-    -1,
+  const handedIn = assignments
+    .filter((a) => submissions.has(a.id))
+    .sort((a, b) => (submissions.get(b.id)?.time ?? 0) - (submissions.get(a.id)?.time ?? 0));
+  const received = receipt ? handedIn.find((a) => a.id === receipt) : undefined;
+  const receivedTime = received && submissions.get(received.id)?.time;
+  const roadmap = buildStudentRoadmap(
+    classCurriculum,
+    courseData?.curriculumPlan,
+    assignments,
+    rawSubmissions.flatMap((s) => (s.assignmentId ? [{ ...s, assignmentId: s.assignmentId }] : [])),
   );
-
-  const weekAhead = openedAt + 7 * 86_400_000;
-  const dueBuckets = {
-    overdue: toDo.filter((a) => isPastDue(a.dueDate)).length,
-    week: toDo.filter(
-      (a) => a.dueDate && !isPastDue(a.dueDate) && new Date(a.dueDate).getTime() <= weekAhead,
-    ).length,
-    later: toDo.filter((a) => !a.dueDate || new Date(a.dueDate).getTime() > weekAhead).length,
-  };
-
+  // Keep imminent deadlines first. Otherwise surface the earliest unfinished draft.
+  const [openedAt] = useState(() => Date.now());
+  const lead =
+    toDo[0]?.dueDate && toDo[0].dueDate.getTime() <= openedAt + 86400000
+      ? toDo[0]
+      : (toDo.find((a) => drafts.has(a.id)) ?? toDo[0]);
+  const draft = lead && drafts.get(lead.id);
+  const problems = lead?.questions ?? [];
+  const firstBlank = problems.findIndex((q) => !draft?.[q.id]?.trim());
+  const count = problems.filter((q) => draft?.[q.id]?.trim()).length;
+  const image = problemFigure(problems[Math.max(0, firstBlank)]?.text ?? "");
+  const remaining = toDo.filter((a) => a !== lead);
   // Sorting
   filteredAssignments = filteredAssignments.sort((a, b) => {
     if (sort === "dueDateAsc") {
@@ -290,68 +300,68 @@ function StudentAssignmentsInner() {
   const renderItem = (assignment: Assignment) => {
     const submission = submissions.get(assignment.id);
     const isSubmitted = !!submission;
-    const hasDraft = !isSubmitted && draftIds.has(assignment.id);
-    const dateInfo = formatDueDate(assignment.dueDate, isSubmitted);
-    const ctaLabel = isSubmitted ? "View" : hasDraft ? "Resume" : "Start";
+    const hasDraft = !isSubmitted && drafts.has(assignment.id);
+    const ctaLabel = submission?.graded
+      ? "Review"
+      : isSubmitted
+        ? "View"
+        : hasDraft
+          ? "Resume"
+          : "Start";
+    const sourceCourse = getCurriculum(assignment.curriculumId)?.apCourse ?? assignment.apCourse;
+    const otherCourseName =
+      apCourse && isApCourseId(sourceCourse) && apCourse !== sourceCourse
+        ? apCourseName(sourceCourse)
+        : undefined;
 
     return (
       <li
         key={assignment.id}
-        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-l-4 px-5 py-4 transition-colors hover:bg-muted/20 ${TONE[dateInfo.tone].bar}`}
+        className="flex items-center justify-between gap-3 px-4 py-4 transition-colors hover:bg-muted/20 sm:px-6"
       >
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="break-words text-sm font-semibold text-foreground">
-              {assignment.title}
-            </h2>
-            {isSubmitted ? (
-              submission.graded && submission.score !== null ? (
-                <span className={`${pillClass(scoreTone(submission.score))} tabular-nums`}>
-                  {submission.score}%
-                </span>
-              ) : (
-                <span className={pillClass("quiet")}>Awaiting grade</span>
-              )
-            ) : hasDraft ? (
-              <span className={pillClass("accent")}>In progress</span>
-            ) : null}
-          </div>
-          {assignment.description && (
-            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-              {assignment.description}
-            </p>
+        <div className="min-w-0 space-y-1">
+          <h2 className="break-words text-base font-medium">{assignment.title}</h2>
+          {otherCourseName && (
+            <p className="text-xs text-muted-foreground">From {otherCourseName}</p>
           )}
-          <p className="text-xs text-muted-foreground/80">
-            {assignment.questions?.length || 0}{" "}
-            {assignment.questions?.length === 1 ? "question" : "questions"}
+          {view === "all" && assignment.description && (
+            <p className="line-clamp-2 text-sm text-muted-foreground">{assignment.description}</p>
+          )}
+          <p className="text-sm text-muted-foreground">
+            {assignment.questions?.length ?? 0}{" "}
+            {assignment.questions?.length === 1 ? "question" : "questions"} ·{" "}
+            <span
+              className={!submission && isPastDue(assignment.dueDate) ? "text-destructive" : ""}
+            >
+              {submission?.time
+                ? "Submitted " + new Date(submission.time).toLocaleDateString()
+                : deadline(assignment.dueDate)}
+            </span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {submission?.graded
+              ? "Graded"
+              : submission
+                ? "Submitted"
+                : hasDraft
+                  ? "In progress"
+                  : "Not started"}
+            {submission?.graded && submission.score !== null ? ` · ${submission.score}%` : ""}
           </p>
         </div>
-
-        <div className="flex items-center justify-between sm:justify-end gap-5 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-border/60">
-          <div className="text-left sm:text-right space-y-0.5 min-w-[110px]">
-            <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-              Due Date
-            </p>
-            <p className="text-sm font-semibold tabular-nums text-foreground">
-              {dateInfo.formattedDate}
-            </p>
-            <p className={`${pillClass(dateInfo.tone)} tabular-nums`}>{dateInfo.relativeText}</p>
-          </div>
-
-          <Button
-            asChild
-            size="sm"
-            variant={isSubmitted ? "outline" : "default"}
-            className="shrink-0 h-9 px-4 text-xs font-medium"
+        <Button
+          asChild
+          variant={isSubmitted ? "ghost" : "outline"}
+          className="shrink-0 rounded-full"
+        >
+          <Link
+            href={`/student/assignment-view?id=${encodeURIComponent(assignment.id)}`}
+            aria-label={`${ctaLabel} ${assignment.title}`}
           >
-            <Link
-              href={`/student/assignment-view?id=${encodeURIComponent(assignment.id)}`}
-              aria-label={`${ctaLabel} ${assignment.title}`}
-            >
-              {ctaLabel}
-            </Link>
-          </Button>
-        </div>
+            {ctaLabel}
+            <ArrowRight />
+          </Link>
+        </Button>
       </li>
     );
   };
@@ -362,7 +372,7 @@ function StudentAssignmentsInner() {
 
   return (
     <div className="space-y-6">
-      <WorkspaceHeader title="Assignments" description="Open coursework and check what’s due." />
+      <WorkspaceHeader title="Assignments" />
       {loadError && (
         <div
           role="alert"
@@ -374,111 +384,180 @@ function StudentAssignmentsInner() {
           </Button>
         </div>
       )}
-      <div
-        role="tablist"
-        aria-label="Assignments view"
-        className="inline-flex rounded-lg border border-border bg-muted/40 p-1"
-      >
-        {(
-          [
-            ["todo", `To do${loading ? "" : ` (${toDo.length})`}`],
-            ["all", "All coursework"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={view === id}
-            onClick={() => setView(id)}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-              view === id
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {received && (
+        <div
+          role="status"
+          className="grid grid-cols-[auto_1fr] items-center gap-3 rounded-2xl border bg-card p-5 sm:flex"
+        >
+          <CircleCheck className="size-6 text-emerald-600" />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-semibold">Assignment submitted</h2>
+            <p className="text-sm text-muted-foreground">
+              {received.title}
+              {receivedTime
+                ? " · " +
+                  new Date(receivedTime).toLocaleString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })
+                : ""}
+            </p>
+          </div>
+          <Button asChild variant="outline" className="col-start-2 w-fit">
+            <Link href={`/student/assignment-view?id=${encodeURIComponent(received.id)}`}>
+              View submission <ArrowRight />
+            </Link>
+          </Button>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label="Assignments view"
+          className="inline-flex rounded-lg border border-border bg-muted/40 p-1"
+        >
+          {(
+            [
+              ["todo", `To do${loading ? "" : ` (${toDo.length})`}`],
+              ["all", "All coursework"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={view === id}
+              onClick={() => setView(id)}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                view === id
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
 
+        {roadmap && roadmap.planned > 0 && (
+          <span className="text-xs text-muted-foreground sm:text-sm">
+            {roadmap.done} of {roadmap.planned} course sets submitted
+          </span>
+        )}
+      </div>
       {view === "todo" ? (
         <div className="space-y-4">
-          {!loading && toDo.length > 0 && (
-            <div className="grid grid-cols-3 gap-3" aria-label="What is left">
-              {(
-                [
-                  ["alert", "Overdue", dueBuckets.overdue],
-                  ["accent", "Due this week", dueBuckets.week],
-                  ["quiet", "Later", dueBuckets.later],
-                ] as const
-              ).map(([tone, label, n]) => (
-                <div key={label} className="rounded-xl border border-border bg-card p-3 sm:p-4">
-                  <p className="text-xs font-medium text-muted-foreground">{label}</p>
-                  <p
-                    className={`text-2xl font-semibold tabular-nums ${n > 0 && tone !== "quiet" ? TONE[tone].text : "text-foreground"}`}
-                  >
-                    {n}
+          {!loading && !notInClass && lead && (
+            <section className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-4 rounded-2xl border bg-card p-5 sm:gap-x-8 sm:px-7 sm:py-6">
+              <div className="col-span-2 min-w-0 space-y-2 sm:col-span-1">
+                <p className="text-sm text-muted-foreground">
+                  <span className="font-medium text-primary">
+                    {draft ? "In progress" : "Not started"}
+                  </span>{" "}
+                  ·{" "}
+                  <span className={isPastDue(lead.dueDate) ? "text-destructive" : ""}>
+                    {deadline(lead.dueDate)}
+                  </span>
+                </p>
+                <h2 className="break-words text-xl font-semibold tracking-tight sm:text-2xl">
+                  {lead.title}
+                </h2>
+                {lead.description && (
+                  <p className="line-clamp-2 max-w-prose text-sm text-muted-foreground">
+                    {lead.description}
                   </p>
-                </div>
-              ))}
+                )}
+              </div>
+              <div className="col-start-1 row-start-2 flex flex-wrap items-center gap-4">
+                {!!problems.length && (
+                  <div className="order-last flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                    <div className="hidden w-20 gap-1 sm:flex" aria-hidden>
+                      {problems.length <= 15 ? (
+                        problems.map((q) => (
+                          <span
+                            key={q.id}
+                            className={`h-1.5 flex-1 rounded-full ${draft?.[q.id]?.trim() ? "bg-primary" : "bg-muted"}`}
+                          />
+                        ))
+                      ) : (
+                        <span className="h-1.5 w-full rounded-full bg-muted">
+                          <span
+                            style={{ width: (count / problems.length) * 100 + "%" }}
+                            className="block h-full rounded-full bg-primary"
+                          />
+                        </span>
+                      )}
+                    </div>
+                    {count} of {problems.length} answered
+                  </div>
+                )}
+                <Button asChild className="rounded-full">
+                  <Link
+                    href={`/student/assignment-view?id=${encodeURIComponent(lead.id)}`}
+                    aria-label={`${draft ? "Resume" : "Start"} ${lead.title}`}
+                  >
+                    {draft
+                      ? firstBlank >= 0
+                        ? `Resume question ${firstBlank + 1}`
+                        : "Resume"
+                      : "Start"}
+                    <ArrowRight />
+                  </Link>
+                </Button>
+              </div>
+              {image && (
+                <FigureImage
+                  kind={image}
+                  className="pointer-events-none col-start-2 row-start-2 h-16 w-24 select-none max-[375px]:hidden sm:row-span-2 sm:row-start-1 sm:h-32 sm:w-[clamp(10rem,24vw,18rem)]"
+                />
+              )}
+            </section>
+          )}
+          {!!remaining.length && <h2 className="pt-3 text-lg font-semibold">Up next</h2>}
+          {(!lead || loading || notInClass || !!remaining.length) && (
+            <div className="overflow-hidden rounded-2xl border bg-card">
+              {loading ? (
+                <RouteLoading layout="rows" label="Loading assignments…" />
+              ) : notInClass ? (
+                <JoinClassPrompt what="your assignments" />
+              ) : toDo.length === 0 ? (
+                <p className="p-6 text-center text-sm text-muted-foreground">
+                  {handedIn.length > 0 ? (
+                    <HalftoneIllustration kind="laurel" className="mx-auto mb-3 w-20" />
+                  ) : (
+                    <HalftoneIllustration kind="pencil" className="mx-auto mb-3 w-28" />
+                  )}
+                  {assignments.length === 0
+                    ? "No coursework assigned yet."
+                    : "You’re all caught up. Nothing is left to hand in."}
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">{remaining.map(renderItem)}</ul>
+              )}
             </div>
           )}
-          <div className="overflow-hidden rounded-xl border border-border bg-card">
-            <div className="flex items-center justify-between border-b border-border/80 bg-muted/40 px-5 py-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                To do ({toDo.length})
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {followsCourse ? "By due date, then course order" : "Earliest due first"}
-              </span>
-            </div>
-            {loading ? (
-              <RouteLoading layout="rows" label="Loading assignments…" />
-            ) : notInClass ? (
-              <JoinClassPrompt what="your assignments" />
-            ) : toDo.length === 0 ? (
-              <p className="p-6 text-sm text-muted-foreground">
-                {assignments.length === 0
-                  ? "No coursework assigned yet."
-                  : "You’re all caught up. Nothing is left to hand in."}
-              </p>
-            ) : (
-              <ul className="divide-y divide-border">{toDo.map(renderItem)}</ul>
-            )}
-          </div>
-
           {!loading && handedIn.length > 0 && (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                aria-expanded={showSubmitted}
-                aria-controls="past-submissions"
-                onClick={toggleSubmitted}
-              >
-                {showSubmitted
-                  ? "Hide past submissions"
-                  : `Show past submissions (${handedIn.length})`}
-                <ClickIcon
-                  icon={AnimatedChevronDown}
-                  className={`ml-1.5 size-3.5 opacity-60 transition-transform ${showSubmitted ? "rotate-180" : ""}`}
-                />
-              </Button>
-              {showSubmitted && (
-                <div
-                  id="past-submissions"
-                  className="overflow-hidden rounded-xl border border-border bg-card"
-                >
-                  <div className="flex items-center justify-between border-b border-border/80 bg-muted/40 px-5 py-3">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Past submissions ({handedIn.length})
-                    </span>
-                    <span className="text-xs text-muted-foreground">Latest due first</span>
-                  </div>
-                  <ul className="divide-y divide-border">{handedIn.map(renderItem)}</ul>
-                </div>
-              )}
+              <div className="flex items-center justify-between gap-2 pt-4">
+                <h2 className="text-lg font-semibold">Recent submissions</h2>
+                {handedIn.length > 2 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-expanded={showSubmitted}
+                    aria-controls="past-submissions"
+                    onClick={toggleSubmitted}
+                  >
+                    {showSubmitted ? "Show fewer" : `All (${handedIn.length})`}
+                    <ClickIcon icon={AnimatedChevronDown} />
+                  </Button>
+                )}
+              </div>
+              <ul className="divide-y rounded-2xl border bg-card" id="past-submissions">
+                {(showSubmitted ? handedIn : handedIn.slice(0, 2)).map(renderItem)}
+              </ul>
             </>
           )}
         </div>

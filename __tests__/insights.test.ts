@@ -239,6 +239,33 @@ describe("GET /api/teacher/insights", () => {
     expect(unit2.top[0].students).toEqual([{ id: "st4", name: "Student" }]);
   });
 
+  test("uses the same assignment window for tagged events and the class denominator", async () => {
+    mockStore.assignments.unshift(
+      ...Array.from({ length: 90 }, (_, i) => ({
+        id: `new-${i}`,
+        data: { teacherId: "t1", courseId: "c1", createdAt: { toMillis: () => 1 } },
+      })),
+    );
+    const partial = await (await call("?courseId=c1")).json();
+    expect(partial.scopeLimited).toBe(true);
+    expect(partial.totals.studentsInScope).toBe(0);
+    expect(partial.top).toEqual([]);
+    const focused = await (await call("?assignmentId=a1")).json();
+    expect(focused.scopeLimited).toBe(false);
+    expect(focused.top[0].studentCount).toBe(3);
+  });
+
+  test("does not name students who have moved to another teacher", async () => {
+    mockStore.users[0].data.teacherId = "t2";
+    mockStore.users[1].data.courseId = "c9";
+    const report = await (await call("?courseId=c1")).json();
+    expect(report.top[0].students.map((s: { name: string }) => s.name)).toEqual([
+      "Student",
+      "Student",
+      "Student",
+    ]);
+  });
+
   test("rejects malformed filters", async () => {
     for (const q of [
       "?apUnit=9",
@@ -323,5 +350,79 @@ describe("GET /api/teacher/insights with more than one AP course", () => {
       "?apCourse=x",
     ])
       expect((await call(q)).status).toBe(400);
+  });
+});
+
+describe("GET /api/teacher/insights question examples", () => {
+  const query = "?courseId=c1&assignmentId=a1&example=momentum-not-vector";
+  beforeEach(() => {
+    mockStore.assignments[0].data.questions = [
+      { id: "q1", text: "Total momentum?", type: "multiple-choice", options: ["0", "2"] },
+      { id: "q2", text: "Explain.", type: "free-response" },
+    ];
+    mockStore.assignment_keys = [
+      { id: "a1", data: { teacherId: "t1", answers: { q1: "0", q2: "private rubric" } } },
+    ];
+    mockStore.users = ["Ana", "Ben", "Cal", "Dee", "Eve", "Fran", "Gina"].map((name, i) => ({
+      id: `st${i + 1}`,
+      data: { role: "student", displayName: name, courseId: "c1", teacherId: "t1" },
+    }));
+    mockStore.submissions = mockStore.users.map(({ id }, i) => ({
+      id: `s${i + 1}`,
+      data: {
+        assignmentId: "a1",
+        teacherId: "t1",
+        studentId: id,
+        courseId: "c1",
+        status: i === 2 ? "pending_review" : i === 6 ? "draft" : "graded",
+        answers: [
+          { questionId: "q1", answer: i === 5 ? "" : i === 4 ? "0" : "2" },
+          { questionId: "q2", answer: "private reasoning", reasoning: "grader notes" },
+        ],
+      },
+    }));
+  });
+
+  test("separates respondents, exact choices and flagged students, keeping written work private", async () => {
+    const res = await call(query);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    const { examples } = await res.json();
+    expect(examples[0]).toMatchObject({
+      number: 1,
+      text: "Total momentum?",
+      correct: "0",
+      respondents: 5,
+      choice: "2",
+      choiceCount: 4,
+      students: [
+        { name: "Ana", submissionId: "s1", pending: false },
+        { name: "Ben", submissionId: "s2", pending: false },
+        { name: "Cal", submissionId: "s3", pending: true },
+      ],
+    });
+    expect(examples[1]).toMatchObject({ number: 2, respondents: 6, choice: null, correct: null });
+    expect(JSON.stringify(examples)).not.toMatch(/private|grader notes|Dee|Gina/);
+    const graded = await (await call(query + "&pending=0")).json();
+    expect(graded.examples[0]).toMatchObject({ respondents: 4, choiceCount: 3 });
+    expect(graded.examples[0].students).toHaveLength(2);
+    expect((await (await call(query + "&apUnit=2")).json()).examples).toEqual([]);
+  });
+
+  test("withholds mismatched classes, owners and unknown tags", async () => {
+    expect((await call(query.replace("c1", "c2"))).status).toBe(404);
+    expect((await call("?example=momentum-not-vector")).status).toBe(400);
+    expect((await call(query.replace("momentum-not-vector", "unknown"))).status).toBe(400);
+    mockStore.courses[0].data.teacherId = "t2";
+    expect((await call(query)).status).toBe(404);
+    mockStore.courses[0].data.teacherId = "t1";
+    mockCaller = { uid: "t2" };
+    expect((await call(query)).status).toBe(404);
+  });
+
+  test("ignores moved students, replaced work and mismatched submission owners", async () => {
+    mockStore.users[0].data.courseId = "c2";
+    mockStore.submissions[1].data.studentId = "st4";
+    mockStore.submissions[2].data.teacherId = "t2";
+    expect((await (await call(query)).json()).examples).toEqual([]);
   });
 });

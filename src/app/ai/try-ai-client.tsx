@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo, useId } from "react";
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from "framer-motion";
-import { CornerDownLeft, Shapes } from "lucide-react";
+import { ArrowUpRight, CornerDownLeft } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
 import { ArrowUpIcon as AnimatedArrowUp } from "@animateicons/react/lucide/arrow-up-icon";
@@ -16,13 +16,13 @@ import { RaiseImpactNotice } from "@/components/raise/raise-impact-notice";
 import {
   MESSAGE_POP_UP,
   RaiseAvatar,
-  RaiseContourBackdrop,
   RaiseThinking,
   RaiseUserBubble,
 } from "@/components/raise/raise-primitives";
 import { EASE_OUT, SPRING_PRESS, SPRING_SWAP } from "@/lib/ease";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { render } from "@/lib/diagram";
+import { scopeDiagram } from "@/lib/diagram/ink";
 import { isSafeSvg } from "@/lib/diagram/safe";
 import { hideOpenDiagramBlock } from "@/lib/diagram/blocks";
 import { TRY_AI_STARTERS, withoutDiagrams, type TryAiStarter } from "@/lib/ai/try-ai-starters";
@@ -118,6 +118,7 @@ function clearSession() {
 
 /** A starter's diagram, drawn small for its card. Draws nothing if it cannot be drawn. */
 function DiagramThumb({ source }: { source: string }) {
+  const id = useId();
   const svg = useMemo(() => {
     const r = render(source);
     return r.ok && r.svg && isSafeSvg(r.svg) ? r.svg : null;
@@ -131,59 +132,42 @@ function DiagramThumb({ source }: { source: string }) {
         "[--dg-accent:var(--primary)] [--dg-bg:var(--background)]",
         "[&_svg]:max-h-full [&_svg]:w-auto [&_svg]:max-w-full",
       )}
-      dangerouslySetInnerHTML={{ __html: svg }}
+      dangerouslySetInnerHTML={{ __html: scopeDiagram(svg, id) }}
     />
   );
 }
 
-function StarterCard({
+function StarterRow({
   starter,
-  index,
   diagrams,
+  disabled,
   onPick,
 }: {
   starter: TryAiStarter;
-  index: number;
   diagrams: boolean;
+  disabled: boolean;
   onPick: () => void;
 }) {
-  const reduced = useReducedMotion();
-
   return (
-    <motion.button
+    <button
       type="button"
+      disabled={disabled}
       onClick={onPick}
-      initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      whileHover={reduced ? undefined : { y: -1.5 }}
-      whileTap={reduced ? undefined : { scale: 0.985 }}
-      transition={{ duration: 0.3, delay: reduced ? 0 : 0.06 + index * 0.04, ease: EASE_OUT }}
-      className={cn(
-        "group flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card/50 text-left cursor-pointer",
-        "transition-colors duration-200",
-        "hover:border-primary/40 hover:bg-primary/[0.04]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-      )}
+      aria-describedby="example-note"
+      title={starter.prompt}
+      className="group flex min-h-14 items-center gap-3 border-t py-2 text-left font-medium transition-colors duration-150 enabled:cursor-pointer enabled:hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 sm:gap-4 sm:py-3"
     >
       {diagrams && (
-        <div className="h-[148px] border-b border-border/60 bg-background/60 px-6 py-4">
+        <div className="h-[70px] w-20 shrink-0 sm:h-24 sm:w-[110px]">
           <DiagramThumb source={starter.diagram} />
         </div>
       )}
-      <div className="flex flex-1 flex-col gap-1.5 px-4 py-3.5">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[13.5px] font-semibold text-foreground">{starter.label}</span>
-          {diagrams && (
-            <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
-              {starter.kind}
-            </span>
-          )}
-        </div>
-        <p className="text-[13px] leading-snug text-muted-foreground line-clamp-2 group-hover:text-foreground/85 transition-colors">
-          {starter.prompt}
-        </p>
-      </div>
-    </motion.button>
+      <span className="flex-1 text-[15px] leading-snug sm:text-base">{starter.label}</span>
+      <ArrowUpRight
+        aria-hidden="true"
+        className="mr-1 size-4 shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:group-enabled:group-hover:translate-x-0.5 motion-safe:group-enabled:group-hover:-translate-y-0.5"
+      />
+    </button>
   );
 }
 
@@ -198,9 +182,7 @@ const ASSISTANT_PROSE = cn(
   "[&_ol]:my-2 [&_ol]:space-y-1",
   "[&_code]:text-[0.84em] [&_code]:bg-muted [&_code]:rounded [&_code]:px-1.5 [&_code]:py-0.5",
   "[&_pre]:bg-muted [&_pre]:rounded-xl [&_pre]:p-4 [&_pre]:my-3 [&_pre]:overflow-x-auto",
-  // Diagrams: a quiet panel with room around the drawing.
-  "[&_figure]:my-4 [&_figure]:rounded-xl [&_figure]:border-border/70 [&_figure]:bg-background/70 [&_figure]:px-4 [&_figure]:py-5",
-  "[&_figure_svg]:max-h-[300px] [&_figure_svg]:w-auto",
+  "[&_figure]:my-4",
 );
 
 // ─── Page ──────────────────────────────────────────────────────────────────────
@@ -236,8 +218,8 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
   }, []);
 
   const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, []);
+    messagesEndRef.current?.scrollIntoView({ behavior: reduced ? "instant" : "smooth" });
+  }, [reduced]);
 
   useEffect(scrollToBottom, [messages, isTyping, scrollToBottom]);
 
@@ -356,75 +338,31 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
       <div className="relative flex min-h-screen flex-col bg-background">
         <SiteHeader />
         <RaiseImpactNotice />
-        {isEmpty && <RaiseContourBackdrop className="fixed" />}
 
-        <div
+        <main
+          id="main"
           className={cn(
             "relative z-10 mx-auto flex w-full flex-1 flex-col px-5",
-            isEmpty ? "max-w-[880px]" : "max-w-[720px]",
+            isEmpty ? "max-w-[850px] pb-12 pt-[88px] sm:pt-32" : "max-w-[720px] pt-[88px]",
           )}
-          style={{ paddingTop: "88px" }}
         >
-          {/* ── Welcome ──────────────────────────────────────────────────── */}
-          <AnimatePresence>
-            {isEmpty && (
-              <motion.div
-                key="empty"
-                initial={reduced ? { opacity: 0 } : { opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                transition={{ duration: 0.3, ease: EASE_OUT }}
-                className="flex flex-1 flex-col justify-center pt-6 pb-10"
-              >
-                <div className="mb-6 flex items-center gap-2.5">
-                  <RaiseAvatar size="md" />
-                  <span className="text-[14px] font-semibold text-foreground">Raise</span>
-                  <span className="rounded-full border border-border/80 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground leading-none">
-                    Physics tutor
-                  </span>
-                  {diagrams && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary leading-none">
-                      <Shapes className="h-3 w-3" aria-hidden="true" />
-                      Draws diagrams
-                    </span>
-                  )}
-                </div>
-
-                <h1 className="text-pretty text-[clamp(1.75rem,3.2vw,2.5rem)] font-medium tracking-[-0.035em] text-foreground leading-[1.15] mb-3.5">
-                  Ask a physics question.
-                  <br />
-                  <span className="text-muted-foreground">
-                    {diagrams ? "Raise sketches it out with you." : "Raise helps you work it out."}
-                  </span>
-                </h1>
-                <p className="text-[15px] text-muted-foreground leading-[1.7] mb-9 max-w-[560px]">
-                  <span className="font-medium text-foreground">To reason is human.</span> Raise is
-                  constrained specifically to protect human reasoning — even when a teacher turns it
-                  on, it refuses to think for you.{" "}
-                  <span className="text-foreground font-medium">
-                    {questionsLeft} of {LIMIT} demo questions left.
-                  </span>
-                </p>
-
-                <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground/60 mb-3">
-                  Try one
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {TRY_AI_STARTERS.map((s, i) => (
-                    <StarterCard
-                      key={s.label}
-                      starter={s}
-                      index={i}
-                      diagrams={diagrams}
-                      onPick={() =>
-                        handleSend(s.prompt, diagrams ? s.response : withoutDiagrams(s.response))
-                      }
-                    />
-                  ))}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {isEmpty && (
+            <div className="mb-6 sm:mb-8">
+              <div className="mb-4 flex items-center gap-2.5 font-semibold text-accent-foreground sm:text-lg">
+                <RaiseAvatar size="lg" />
+                Raise
+              </div>
+              <h1 className="text-[clamp(1.75rem,3.2vw,2.5rem)] font-semibold leading-[1.15] tracking-[-0.04em]">
+                Ask a physics question
+              </h1>
+              <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
+                Tell Raise where you got stuck.{" "}
+                {diagrams
+                  ? "It can sketch the setup and suggest a next step."
+                  : "It can suggest a next step."}
+              </p>
+            </div>
+          )}
 
           {/* ── Conversation ─────────────────────────────────────────────── */}
           {!isEmpty && (
@@ -453,7 +391,7 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
                           className={cn(
                             ASSISTANT_PROSE,
                             m.isStreaming &&
-                              "after:content-[''] after:inline-block after:w-[2px] after:h-[1em] after:bg-primary/60 after:ml-0.5 after:align-middle after:animate-pulse",
+                              "after:content-[''] after:inline-block after:w-[2px] after:h-[1em] after:bg-primary/60 after:ml-0.5 after:align-middle motion-safe:after:animate-pulse",
                           )}
                           noProse
                         >
@@ -489,7 +427,7 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
                       <button
                         type="button"
                         onClick={reset}
-                        className="text-[13px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                        className="flex min-h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
                       >
                         <ClickIcon icon={AnimatedRefreshCw} className="h-3 w-3" />
                         Start over
@@ -497,7 +435,7 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
                       <Button
                         asChild
                         size="sm"
-                        className="rounded-full h-8 px-4 text-[13px] font-semibold cursor-pointer"
+                        className="h-11 cursor-pointer rounded-full px-4 text-sm font-semibold"
                       >
                         <Link href="/signup">
                           Get access
@@ -514,13 +452,12 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
           )}
 
           {/* ── Input ─────────────────────────────────────────────────────── */}
-          <div className={cn("sticky bottom-0 pb-5 pt-3 bg-background", isEmpty && "mt-auto")}>
-            <div className="absolute inset-x-0 -top-8 h-8 bg-gradient-to-t from-background to-transparent pointer-events-none" />
-
+          <div className={cn(!isEmpty && "sticky bottom-0 bg-background pb-5 pt-3")}>
             <div
               className={cn(
-                "relative rounded-3xl border border-border/80 bg-card/50 p-2 transition-colors duration-200",
-                "focus-within:border-primary/50",
+                "relative rounded-3xl border border-border bg-background p-2 transition-colors duration-150",
+                "focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/10",
+                isEmpty && "p-3 sm:p-4",
                 isLimitReached && "opacity-40 pointer-events-none select-none",
               )}
             >
@@ -530,7 +467,7 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault();
                     handleSend(input);
                   }
@@ -544,15 +481,21 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
                         : "Ask a physics question..."
                       : "Ask another question..."
                 }
-                className="w-full bg-transparent border-0 resize-none px-3 pt-2 pb-1 text-sm focus-visible:ring-0 focus-visible:ring-offset-0 placeholder:text-muted-foreground/55 min-h-[44px] max-h-[180px] leading-6 dark:bg-transparent"
+                className={cn(
+                  "max-h-[180px] min-h-11 w-full resize-none border-0 bg-transparent px-2 py-1 text-base leading-6 shadow-none focus-visible:ring-0 dark:bg-transparent",
+                  isEmpty && "min-h-14 text-[17px] md:text-lg",
+                )}
                 rows={1}
                 disabled={isLimitReached || isTyping}
               />
 
               <div className="flex items-center justify-between px-1 pb-0.5 pt-1">
-                <div className="flex items-center gap-1.5 pl-2 text-[11px] text-muted-foreground/55 select-none">
-                  <CornerDownLeft className="h-3 w-3" />
-                  <span>to send · Shift+Enter for new line</span>
+                <div className="flex items-center gap-1.5 pl-1 text-[13px] text-muted-foreground select-none">
+                  <CornerDownLeft aria-hidden="true" className="size-3.5" />
+                  <span>
+                    Enter to send
+                    <span className="hidden sm:inline"> · Shift+Enter for a new line</span>
+                  </span>
                 </div>
                 <motion.div
                   whileTap={canSend && !reduced ? { scale: 0.93 } : undefined}
@@ -564,7 +507,7 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
                     onClick={() => handleSend(input)}
                     disabled={!canSend}
                     className={cn(
-                      "flex size-8 items-center justify-center rounded-full transition-colors cursor-pointer",
+                      "flex size-11 items-center justify-center rounded-full transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                       canSend
                         ? "bg-primary text-primary-foreground hover:bg-primary/90"
                         : "bg-muted text-muted-foreground/50 cursor-not-allowed",
@@ -580,7 +523,7 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
                           transition={SPRING_SWAP}
                           className="flex items-center justify-center"
                         >
-                          <ClickIcon icon={AnimatedArrowUp} className="size-4" />
+                          <ClickIcon icon={AnimatedArrowUp} className="size-5" />
                         </motion.span>
                       ) : (
                         <motion.span
@@ -591,7 +534,7 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
                           transition={SPRING_SWAP}
                           className="flex items-center justify-center"
                         >
-                          <span className="size-3 rounded-full border-2 border-current border-t-transparent animate-spin" />
+                          <span className="size-3 rounded-full border-2 border-current border-t-transparent motion-safe:animate-spin" />
                         </motion.span>
                       )}
                     </AnimatePresence>
@@ -600,27 +543,61 @@ export function TryAiClient({ diagrams }: { diagrams: boolean }) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between mt-2 px-2">
-              <p className="text-[11px] text-muted-foreground/55 font-medium">
-                Each question is answered on its own; Raise doesn&apos;t see earlier ones here.
-              </p>
-              {isLimitReached ? (
-                <button
-                  type="button"
-                  onClick={reset}
-                  className="text-[11px] text-muted-foreground hover:text-foreground transition-colors cursor-pointer flex items-center gap-1"
-                >
-                  <ClickIcon icon={AnimatedRefreshCw} className="h-2.5 w-2.5" />
-                  Start over
-                </button>
-              ) : (
-                <p className="text-[11px] text-muted-foreground/55 shrink-0">
-                  {questionsLeft} of {LIMIT} left
+            {(!isEmpty || isLimitReached) && (
+              <div className="mt-2 flex items-center justify-between gap-4 px-2">
+                <p className="text-xs text-muted-foreground">
+                  Raise answers each demo question separately.
                 </p>
-              )}
-            </div>
+                {isLimitReached ? (
+                  <button
+                    type="button"
+                    onClick={reset}
+                    className="flex min-h-11 shrink-0 cursor-pointer items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <ClickIcon icon={AnimatedRefreshCw} className="h-2.5 w-2.5" />
+                    Start over
+                  </button>
+                ) : (
+                  <p className="shrink-0 text-xs text-muted-foreground">
+                    {questionsLeft} of {LIMIT} left
+                  </p>
+                )}
+              </div>
+            )}
           </div>
-        </div>
+
+          {isEmpty && (
+            <section className="mt-8 sm:mt-12" aria-labelledby="example-heading">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="example-heading" className="font-semibold sm:text-lg">
+                  Try an example
+                </h2>
+                <span className="text-[13px] text-muted-foreground sm:text-sm">
+                  {questionsLeft} of {LIMIT} questions left
+                </span>
+              </div>
+              <div className="mt-3 grid gap-x-8 md:grid-cols-2">
+                {TRY_AI_STARTERS.map((s) => (
+                  <StarterRow
+                    key={s.label}
+                    starter={s}
+                    diagrams={diagrams}
+                    disabled={isLimitReached || isTyping}
+                    onPick={() =>
+                      handleSend(s.prompt, diagrams ? s.response : withoutDiagrams(s.response))
+                    }
+                  />
+                ))}
+              </div>
+              <p
+                id="example-note"
+                className="mt-4 text-[13px] leading-relaxed text-muted-foreground sm:text-sm"
+              >
+                Each example uses one demo question and shows a prewritten response.
+              </p>
+            </section>
+          )}
+        </main>
       </div>
     </MotionConfig>
   );

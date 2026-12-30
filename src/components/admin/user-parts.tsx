@@ -115,7 +115,7 @@ export function Segmented<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="flex max-w-full gap-1 overflow-x-auto rounded-full border border-border/60 bg-card p-1"
+      className="flex max-w-full flex-wrap gap-1 rounded-2xl border border-border/60 bg-card p-1 sm:rounded-full"
     >
       {options.map((o) => (
         <button
@@ -124,7 +124,7 @@ export function Segmented<T extends string>({
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "cursor-pointer whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+            "cursor-pointer whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 max-md:flex-auto",
             value === o.value
               ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-muted hover:text-foreground",

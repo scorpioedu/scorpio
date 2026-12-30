@@ -3,6 +3,7 @@
 // Study > Progress: every course the student has read or practised in, unit by unit (lessons read
 // and topics strong), the mix-ups they make most, and a read-only link they can hand a teacher (no account needed to open it; it can be
 // replaced or turned off at any time).
+import { GradedExamples } from "@/components/student/graded-examples";
 import { RouteLoading } from "@/components/route-loading";
 import { useState } from "react";
 import Link from "next/link";
@@ -24,6 +25,8 @@ import {
   ReadMark,
   plural,
   topicStudyHref,
+  topicIndex,
+  topicPracticeHref,
   useStudyProgress,
 } from "@/components/student/study-ui";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
@@ -35,10 +38,7 @@ export default function StudyProgressPage() {
 
   return (
     <div className="space-y-8">
-      <WorkspaceHeader
-        title="Progress"
-        description="What you have read and practised in Study, topic by topic, and the mix-ups that come up most in your answers."
-      >
+      <WorkspaceHeader title="Progress">
         <Button asChild variant="outline" size="sm">
           <Link href="/student/study">
             <ClickIcon icon={AnimatedArrowLeft} aria-hidden />
@@ -73,6 +73,7 @@ function ProgressBody({
   progress: ProgressReply;
   onShareToken: (token: string | null) => void;
 }) {
+  const topics = topicIndex(progress.courses);
   const started = progress.courses.filter(
     (c) => c.attempted > 0 || c.units.some((u) => u.read > 0),
   );
@@ -81,13 +82,66 @@ function ProgressBody({
       <WorkspaceSummary
         label="Your Study totals"
         items={[
-          { label: "Answered", value: progress.answered },
-          { label: "Right", value: progress.correct },
-          { label: "Streak", value: plural(progress.streak, "day") },
+          { label: "Problems tried", value: progress.answered },
+          { label: "Correct", value: progress.correct },
+
           { label: "To review", value: plural(progress.dueCount, "topic") },
         ]}
       />
 
+      <p className="text-sm text-muted-foreground">
+        Practice totals count the latest result for each problem.
+      </p>
+      <section aria-labelledby="study-mixups" className="space-y-3">
+        <h2 id="study-mixups" className="text-lg font-semibold tracking-tight">
+          Common mix-ups in your answers
+        </h2>
+        {progress.misconceptions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            None yet. When a wrong answer matches a common mix-up, it is named here.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border rounded-2xl border bg-card">
+            {progress.misconceptions.map((m) => {
+              const target = topics.get(progress.recommendations?.[m.id] ?? "");
+              return (
+                <li key={m.id} className="space-y-1 px-5 py-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                    <p className="text-sm font-medium">{m.label}</p>
+                    <p className="text-sm tabular-nums text-foreground">
+                      {m.count === 1 ? "Once" : `${m.count} times`}
+                    </p>
+                  </div>
+                  <p className="text-sm text-muted-foreground">{m.description}</p>
+                  {target && (
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      {target.topic.lessonHref && (
+                        <Button asChild variant="outline" size="sm">
+                          <Link href={target.topic.lessonHref}>Lesson · {target.topic.id}</Link>
+                        </Button>
+                      )}
+                      {target.topic.problems > 0 && (
+                        <Button asChild size="sm">
+                          <Link href={topicPracticeHref(target.course.id, target.topic.id)}>
+                            Practice
+                          </Link>
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <GradedExamples />
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        Read totals count topics with lessons you opened. Strong totals count topics with practice
+        problems and track mastery from Study answers: at least 4 answered, 80% correct, and no
+        active review.
+      </p>
       {started.length === 0 ? (
         <div className="space-y-3 rounded-2xl border border-dashed border-border p-6">
           <p className="text-sm text-muted-foreground">
@@ -101,31 +155,6 @@ function ProgressBody({
       ) : (
         started.map((course) => <CourseProgress key={course.id} course={course} />)
       )}
-
-      <section aria-labelledby="study-mixups" className="space-y-3">
-        <h2 id="study-mixups" className="text-sm font-semibold tracking-tight">
-          Common mix-ups in your answers
-        </h2>
-        {progress.misconceptions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            None yet. When a wrong answer matches a common mix-up, it is named here.
-          </p>
-        ) : (
-          <ul className="divide-y divide-border rounded-2xl border border-border">
-            {progress.misconceptions.map((m) => (
-              <li key={m.id} className="space-y-1 px-5 py-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <p className="text-sm font-medium">{m.label}</p>
-                  <p className="text-xs tabular-nums text-muted-foreground">
-                    {m.count === 1 ? "Once" : `${m.count} times`}
-                  </p>
-                </div>
-                <p className="text-sm text-muted-foreground">{m.description}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
 
       <ShareCard token={progress.shareToken} onToken={onShareToken} />
     </>
@@ -157,7 +186,7 @@ function CourseProgress({ course }: { course: StudyCourse }) {
                     Unit {unit.unit} · {unit.title}
                   </h3>
                   <div className="flex items-center gap-3">
-                    <span className="text-xs tabular-nums text-muted-foreground">{counts}</span>
+                    <span className="text-sm tabular-nums text-foreground">{counts}</span>
                     {unit.practisable > 0 && (
                       <Progress
                         value={(unit.strong / unit.practisable) * 100}
@@ -199,7 +228,7 @@ function CourseProgress({ course }: { course: StudyCourse }) {
                             <span className="min-w-0 flex-1 basis-48">{name}</span>
                           )}
                           {topic.inReview && <InReviewMark />}
-                          <span className="text-xs tabular-nums text-muted-foreground">
+                          <span className="text-sm tabular-nums text-foreground">
                             {topic.attempted > 0
                               ? `${topic.correct}/${topic.attempted} right · ${LEVEL_LABEL[topic.level]}`
                               : topic.problems > 0

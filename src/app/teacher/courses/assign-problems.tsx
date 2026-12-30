@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { loadSetPool, type PoolQuestion } from "@/lib/set-pool";
-import { sizeFor, type AssignableSet } from "@/lib/assign-sets";
+import { sizeFor, type PlannedAssignment } from "@/lib/assign-sets";
 import { pickSetIndexes } from "@/lib/set-pick";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ export function usualPick(pool: readonly PoolQuestion[], count: number): number[
 export function useSetPool(sourceId: string, wanted: boolean) {
   const [pool, setPool] = useState<PoolQuestion[] | null>(null);
   const [failed, setFailed] = useState("");
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!wanted) return;
     let active = true;
@@ -40,8 +41,15 @@ export function useSetPool(sourceId: string, wanted: boolean) {
     return () => {
       active = false;
     };
-  }, [sourceId, wanted]);
-  return { pool, failed };
+  }, [sourceId, wanted, attempt]);
+  return {
+    pool,
+    failed,
+    retry: () => {
+      setFailed("");
+      setAttempt((n) => n + 1);
+    },
+  };
 }
 
 /** One problem as students see it, with its answer marked. */
@@ -84,10 +92,14 @@ export function AssignProblems({
   count,
   pick,
   onPick,
+  single,
+  restoring,
   defaultOpen = false,
   disabled = false,
 }: {
-  set: AssignableSet;
+  set: PlannedAssignment;
+  single: boolean;
+  restoring: boolean;
   /** Problems per set chosen in the dialog (absent: the usual five). */
   count: number | undefined;
   /** The teacher's own choice of problems, when it differs from the usual pick. */
@@ -97,10 +109,18 @@ export function AssignProblems({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
-  const { pool, failed } = useSetPool(set.sourceId, open);
+  // A single set shows its exact points immediately. Keep bulk previews lazy.
+  const { pool, failed, retry } = useSetPool(set.sourceId, open || (single && !restoring));
   const size = sizeFor(set, count);
   const usual = useMemo(() => (pool ? usualPick(pool, size) : []), [pool, size]);
   const chosen = pick ?? usual;
+  const points =
+    pool && chosen.length > 0 && !restoring
+      ? chosen.reduce((sum, i) => sum + (pool[i].points ?? 10), 0)
+      : null;
+  const sizeLabel = restoring
+    ? `${set.archivedCount} problems in saved copy`
+    : `${pick?.length ?? size}${set.poolSize ? ` of ${set.poolSize}` : ""} problems`;
   const id = `assign-problems-${set.key}`;
 
   function toggle(index: number) {
@@ -112,12 +132,39 @@ export function AssignProblems({
   }
 
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 space-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <span className="min-w-0 break-words">
+          {!single && (
+            <span className="block font-medium">
+              {set.title.split(" · ").slice(1).join(" · ") || set.title}
+            </span>
+          )}
+          {sizeLabel}
+          {points !== null && ` · ${points} ${points === 1 ? "point" : "points"}`}
+        </span>
+        <time dateTime={set.due.toISOString()} className="text-muted-foreground max-sm:text-[13px]">
+          Due{" "}
+          {set.due.toLocaleString(undefined, {
+            weekday: "short",
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+          })}
+        </time>
+      </div>
+      {restoring && (
+        <p className="text-xs text-muted-foreground">
+          Brings back this class’s saved problems and student work. To start a new copy, change the
+          selection in the original set below.
+        </p>
+      )}
       <Button
         type="button"
         variant="ghost"
         size="sm"
-        className="-ml-2 h-7 px-2 text-xs text-muted-foreground"
+        className="-ml-2 h-auto min-h-7 max-w-full whitespace-normal px-2 text-left text-xs text-muted-foreground max-sm:min-h-10"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((v) => !v)}
@@ -127,14 +174,21 @@ export function AssignProblems({
           aria-hidden
           className={cn("transition-transform", open && "rotate-180")}
         />
-        {open ? "Hide problems" : "See problems and answers"}
+        {open
+          ? "Hide problems"
+          : restoring
+            ? "Preview original set"
+            : "Preview problems and answers"}
         {pick ? ` · ${pick.length} chosen by you` : ""}
       </Button>
       {open && (
         <div id={id} className="mt-2 space-y-2">
           {failed ? (
             <p role="alert" className="text-sm text-destructive">
-              {failed} Close this and try again.
+              {failed}{" "}
+              <Button type="button" variant="outline" size="sm" onClick={retry}>
+                Retry
+              </Button>
             </p>
           ) : !pool ? (
             <RouteLoading layout="rows" label="Loading problems…" />

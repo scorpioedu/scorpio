@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { ChevronRight } from "lucide-react";
 import { EASE_OUT } from "@/lib/ease";
 import { NotificationsInbox } from "@/components/notifications-inbox";
@@ -40,6 +40,7 @@ import {
   AnimatedSidebarTrigger,
   useAnimatedSidebar,
   useRailTooltip,
+  useSidebarReducedMotion,
 } from "@/components/motion/animated-sidebar";
 
 const SettingsDialog = dynamic(() =>
@@ -189,7 +190,7 @@ function MobileMenuTrigger() {
   return (
     <AnimatedSidebarTrigger
       {...triggerProps}
-      className="size-9 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
+      className="size-11 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
       aria-label="Open sidebar"
     >
       <MenuIcon ref={ref} size={20} />
@@ -203,7 +204,7 @@ function MobileCloseButton() {
   return (
     <AnimatedSidebarClose
       {...triggerProps}
-      className="ml-auto text-muted-foreground hover:text-foreground hover:bg-muted md:hidden"
+      className="ml-auto size-11 text-muted-foreground hover:text-foreground hover:bg-muted md:hidden"
     >
       <XIcon ref={ref} size={18} aria-hidden="true" />
     </AnimatedSidebarClose>
@@ -237,9 +238,8 @@ function ProfileSettingsButton({
 }) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
-  const { isMobile } = useAnimatedSidebar();
+  const { isMobile, reduce } = useAnimatedSidebar();
   const collapsed = isCollapsed && !isMobile;
-  const reduce = useReducedMotion() ?? false;
   const tip = useRailTooltip(collapsed);
   const labelTransition = reduce
     ? { duration: 0.12 }
@@ -392,7 +392,7 @@ export function AppSidebar({
 }: AppSidebarProps) {
   const pathname = usePathname();
   const currentPath = sample ? sample.activeHref : pathname;
-  const reduce = useReducedMotion() ?? false;
+  const reduce = useSidebarReducedMotion();
   const { notifications, loading, refresh, setRead, markAllRead } = useNotifications({
     enabled: !sample,
   });
@@ -413,10 +413,15 @@ export function AppSidebar({
     >
       {/* Mobile top navigation header */}
       <div className="md:hidden flex h-14 w-full items-center justify-between px-4 border-b border-border/40 bg-background/80 backdrop-blur-md sticky top-0 z-30 shrink-0">
-        <div className="flex items-center gap-2.5">
-          <CompassLogo className="size-6 text-foreground" />
+        <div className="flex min-w-0 items-center gap-2.5">
+          <CompassLogo className="size-6 shrink-0 text-foreground" />
+          {!sample && (
+            <span className="truncate text-base font-semibold tracking-tight">
+              {activeNavLabel(navSections, currentPath) ?? roleLabel}
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="-mr-2 flex shrink-0 items-center">
           {!sample && (
             <NotificationsInbox
               notifications={notifications}
@@ -435,6 +440,7 @@ export function AppSidebar({
       {/* Main Animated Sidebar */}
       <AnimatedSidebar
         ariaLabel={`${roleLabel} workspace`}
+        mobileSide={sample ? "left" : "right"}
         collapsible="icon"
         className="min-h-0"
         panelClassName={
@@ -489,6 +495,11 @@ export function AppSidebar({
                 )}
               </AnimatePresence>
             </div>
+            {!sample && (
+              <span className="font-inter text-[17px] font-black tracking-tight md:hidden">
+                Scorpio
+              </span>
+            )}
             {tag && (
               <motion.span
                 initial={false}
@@ -618,7 +629,11 @@ export function AppSidebar({
                           href={sample ? undefined : item.href}
                           prefetch={item.prefetch}
                           isActive={isActive}
-                          className={!clear && tag ? TAGGED_ROW : undefined}
+                          className={cn(
+                            !clear && tag && TAGGED_ROW,
+                            !sample &&
+                              "max-md:min-h-12 max-md:text-base max-md:aria-[current=page]:text-accent-foreground max-md:[&_[data-slot=sidebar-active]]:bg-primary/10",
+                          )}
                           onSelect={sample ? () => sample.onSelect(item.href) : undefined}
                           icon={item.icon}
                           badge={

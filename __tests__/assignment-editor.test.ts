@@ -2,9 +2,11 @@ import {
   AI_COUNT,
   clampAiCount,
   fromGenerated,
+  isDraftCopy,
   moveItem,
   removeChoice,
   settingsFrom,
+  settingsForClass,
   summarisePoints,
   toEditorQuestion,
   type Question,
@@ -21,6 +23,39 @@ import { AI_GENERATE_MAX, aiGenerateBody } from "../src/lib/schemas/api-bodies";
 const q = (id: string, points = 10): Question => ({ id, text: id, type: "text", points });
 
 describe("assignment editor helpers", () => {
+  test("preselected classes apply defaults and changing classes clears previous restrictions", () => {
+    const first = settingsForClass({ timeLimit: 20, gradingType: "manual", lockdownMode: true });
+    expect(first).toMatchObject({ timeLimit: 20, gradingType: "manual", lockdownMode: true });
+    const next = settingsForClass({ problemsPerSet: 4 }, { ...first, topic: "energy" });
+    expect(next).toMatchObject({
+      timeLimit: "",
+      gradingType: "ai",
+      lockdownMode: false,
+      topic: "energy",
+    });
+    const copied = settingsFrom({ timeLimit: 45, allowCalculator: true });
+    expect(settingsForClass(null, next, copied)).toMatchObject({
+      timeLimit: 45,
+      allowCalculator: true,
+      topic: "energy",
+    });
+  });
+
+  test("draft cleanup accepts only private copies the teacher has not assigned", () => {
+    const draft = { teacherId: "t", courseId: null, visibility: "private", forkedFrom: "a" };
+    expect(isDraftCopy(draft, "t")).toBe(true);
+    expect(isDraftCopy(undefined, "t")).toBe(false);
+    expect(isDraftCopy(draft, "other")).toBe(false);
+    for (const patch of [
+      { courseId: "c" },
+      { firstPublishedAt: 1 },
+      { visibility: "global" },
+      { forkedFrom: undefined },
+    ]) {
+      expect(isDraftCopy({ ...draft, ...patch }, "t")).toBe(false);
+    }
+  });
+
   test("editing keeps question ids (grades stay attached); copies get new ones", () => {
     const stored = {
       id: "q1",

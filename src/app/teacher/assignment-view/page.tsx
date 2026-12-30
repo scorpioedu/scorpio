@@ -670,7 +670,7 @@ function AssignmentHub({ assignmentId }: { assignmentId: string }) {
                         <TableCell className="pr-4 text-right sm:pr-5">
                           <Button
                             asChild
-                            variant={typeof s.score === "number" ? "ghost" : "outline"}
+                            variant={typeof s.score === "number" ? "ghost" : "default"}
                             size="sm"
                           >
                             <Link href={`/teacher/submission/grade?id=${s.id}`}>

@@ -1,7 +1,7 @@
 "use client";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
-import { useState, useRef, useEffect, useId } from "react";
+import { useState, useRef, useEffect, useId, useCallback } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
@@ -48,7 +48,7 @@ const studentQuickActions: NavDestination[] = [
   { label: "Home", path: "/student" },
   { label: "Assignments", path: "/student/assignments" },
   { label: "Grades", path: "/student/grades" },
-  { label: "Study", path: "/student/notebook" },
+  { label: "Study", path: "/student/study" },
   { label: "Raise", path: "/student/tutor" },
 ];
 
@@ -57,7 +57,7 @@ const teacherQuickActions: NavDestination[] = [
   { label: "Course", path: "/teacher/courses" },
   { label: "Assignments", path: "/teacher/assignments" },
   { label: "New assignment", path: "/teacher/create" },
-  { label: "Grading", path: "/teacher/grades" },
+  { label: "Gradebook", path: "/teacher/grades" },
   { label: "Classes", path: "/teacher/students" },
   { label: "Department", path: "/teacher/network" },
 ];
@@ -199,11 +199,11 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
     return () => clearTimeout(timer);
   }, [isOpen, activeTab]);
 
-  const closePanel = () => {
+  const closePanel = useCallback(() => {
     setIsExpanded(false);
     setIsOpen(false);
     requestAnimationFrame(() => triggerButtonRef.current?.focus({ preventScroll: true }));
-  };
+  }, []);
 
   useEffect(() => {
     if (activeTab === "nav") {
@@ -394,7 +394,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [isOpen, isExpanded]);
+  }, [isOpen, isExpanded, closePanel]);
 
   return (
     <>
@@ -415,7 +415,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
         className={cn(
           // On phones it is a round icon button: the labelled pill covered the Start and Open buttons
           // that sit at the right edge of lists. The aria-label still names it.
-          "fixed bottom-5 right-4 sm:right-6 flex items-center justify-center gap-1.5 size-9 sm:size-auto sm:h-9 sm:px-3.5 rounded-full cursor-pointer shadow-lg select-none",
+          "fixed bottom-5 right-4 sm:right-6 flex items-center justify-center gap-1.5 size-11 sm:size-auto sm:h-9 sm:px-3.5 rounded-full cursor-pointer shadow-lg select-none",
           "border border-border/80 bg-card/90 text-foreground backdrop-blur-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           isOpen && isExpanded ? "pointer-events-none opacity-0 z-30" : isOpen ? "z-50" : "z-30",
         )}
@@ -518,7 +518,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                 "z-50 flex flex-col bg-background border border-border rounded-2xl shadow-2xl overflow-hidden origin-bottom-right dark:ring-1 dark:ring-white/10",
                 isExpanded
                   ? "fixed inset-3 sm:inset-6 md:inset-8 w-auto h-auto max-w-4xl mx-auto my-auto"
-                  : "fixed bottom-[66px] sm:bottom-[68px] right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-[480px] h-[560px] max-h-[calc(100dvh-6.5rem)]",
+                  : "fixed bottom-[74px] sm:bottom-[68px] right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-[480px] h-[560px] max-h-[calc(100dvh-6.5rem)]",
               )}
             >
               {/* Header */}

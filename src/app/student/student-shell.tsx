@@ -75,6 +75,14 @@ function StudentShellInner({ children }: { children: React.ReactNode }) {
 
   return (
     <TopBarSlotProvider>
+      {!isFullScreen && (
+        <a
+          href="#student-main"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-background focus:px-4 focus:py-3 focus:ring-2 focus:ring-ring"
+        >
+          Skip to content
+        </a>
+      )}
       <div
         data-student-shell
         className="flex h-dvh flex-col overflow-clip bg-background md:flex-row"
@@ -98,7 +106,11 @@ function StudentShellInner({ children }: { children: React.ReactNode }) {
                   isCollapsed={isCollapsed}
                   onToggle={() => setIsCollapsed(!isCollapsed)}
                 />
-                <div className="mx-auto w-full max-w-7xl px-4 pb-24 pt-2 sm:px-6 md:pt-6 lg:px-8">
+                <div
+                  id="student-main"
+                  tabIndex={-1}
+                  className="mx-auto w-full max-w-7xl scroll-mt-16 px-4 pb-24 pt-2 outline-none sm:px-6 md:pt-6 lg:px-8"
+                >
                   {children}
                 </div>
               </div>

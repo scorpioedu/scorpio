@@ -1,6 +1,5 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { DocsSidebar } from "@/components/docs-sidebar";
@@ -17,12 +16,11 @@ import { Button } from "@/components/ui/button";
 /*
  * The docs pages (About, Research, Privacy and the rest): a top bar, the sidebar, and the page.
  * Only the content box scrolls, so each new page is scrolled back to its top by hand, and it comes
- * in with a short fade that clears a slight blur. Nothing moves for reduced motion.
+ * in with the shared page transition. Nothing moves for reduced motion.
  */
 export default function DocsLayout({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
-  const reduced = useReducedMotion();
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,7 +39,7 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
               <Button
                 variant="ghost"
                 size="icon"
-                className="md:hidden"
+                className="size-11 md:hidden"
                 aria-label="Open documentation menu"
               >
                 <ClickIcon icon={AnimatedMenu} className="h-5 w-5" />
@@ -103,15 +101,9 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
                 "[&_[class*=rounded-3xl]]:!rounded-lg [&_[class*=rounded-2xl]]:!rounded-lg",
               ].join(" ")}
             >
-              <motion.div
-                key={pathname}
-                initial={reduced ? false : { opacity: 0, y: 6, filter: "blur(6px)" }}
-                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-                className="relative w-full"
-              >
+              <div key={pathname} className="page-enter relative w-full">
                 {children}
-              </motion.div>
+              </div>
             </main>
           </div>
         </div>

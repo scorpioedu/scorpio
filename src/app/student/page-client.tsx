@@ -1,4 +1,5 @@
 "use client";
+import { gradeReleased } from "@/components/student/grade-state";
 import { RouteLoading } from "@/components/route-loading";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
@@ -27,8 +28,11 @@ import { NAV_ICONS } from "@/components/nav-icons";
 import { RundownDialog } from "@/components/ui/rundown-dialog";
 import { StudentProgressChart } from "@/components/dashboard/student-progress-chart";
 import { errorMessage } from "@/lib/error-utils";
+import { localDraftKey, readLocalDraft } from "@/lib/answer-draft";
 import { parseDueDate } from "@/lib/due-date";
 import { buildStudentRoadmap } from "@/lib/student-roadmap";
+import { getCurriculum } from "@/data/curricula";
+import { apCourseName, isApCourseId } from "@/data/ap";
 import { StudentRoadmapSummary } from "@/components/dashboard/student-course-roadmap";
 import { pillClass } from "@/components/student/tones";
 import { JoinClassForm } from "@/components/student/join-class-form";
@@ -57,6 +61,7 @@ interface AssignmentDoc {
   dueDate?: FirestoreDate;
   curriculumSetKey?: unknown;
   curriculumId?: unknown;
+  apCourse?: unknown;
 }
 
 interface SubmissionDoc {
@@ -76,6 +81,7 @@ interface RecentAssignment {
   dueDate: FirestoreDate;
   isSubmitted: boolean;
   hasDraft: boolean;
+  extraCourseName?: string;
 }
 
 interface ScorePoint {
@@ -87,6 +93,7 @@ interface ScorePoint {
 export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }) {
   const router = useRouter();
   const { user, profile } = useAuth();
+  const uid = user?.uid;
   // Raise is mentioned only where the teacher has turned it on for the class.
   const aiOn = useStudentAi() === true;
   const {
@@ -144,9 +151,8 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
     const gradedSubmissions = typedSubmissions
       .filter(
         (s) =>
-          s.graded &&
+          gradeReleased(s) &&
           typeof s.score === "number" &&
-          s.status !== "draft" &&
           currentAssignmentIds.has(s.assignmentId),
       )
       .sort((a, b) => {
@@ -160,21 +166,33 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
       return {
         title: titleMap.get(s.assignmentId) || "Assignment",
         score: s.score,
-        date: rawDate ? rawDate.toLocaleDateString() : "",
+        date: rawDate
+          ? rawDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+          : "",
       };
     });
 
     // Determine top upcoming assignments: unsubmitted first, sorted by due date ascending
+    const classCurriculum = getCurriculum(courseData?.curriculumId);
     const upcoming: RecentAssignment[] = shown
-      .map((a) => ({
-        id: a.id,
-        title: a.title || "Untitled",
-        description: typeof a.description === "string" ? a.description : "",
-        questionCount: Array.isArray(a.questions) ? a.questions.length : 0,
-        dueDate: a.dueDate,
-        isSubmitted: submittedAssignmentIds.has(a.id),
-        hasDraft: !submittedAssignmentIds.has(a.id) && draftAssignmentIds.has(a.id),
-      }))
+      .map((a) => {
+        const source = getCurriculum(a.curriculumId);
+        const sourceCourse = source?.apCourse ?? a.apCourse;
+        const extraCourseName =
+          classCurriculum && isApCourseId(sourceCourse) && sourceCourse !== classCurriculum.apCourse
+            ? apCourseName(sourceCourse)
+            : undefined;
+        return {
+          id: a.id,
+          title: a.title || "Untitled",
+          description: typeof a.description === "string" ? a.description : "",
+          questionCount: Array.isArray(a.questions) ? a.questions.length : 0,
+          dueDate: a.dueDate,
+          isSubmitted: submittedAssignmentIds.has(a.id),
+          hasDraft: !submittedAssignmentIds.has(a.id) && draftAssignmentIds.has(a.id),
+          extraCourseName,
+        };
+      })
       .sort((a, b) => {
         if (a.isSubmitted !== b.isSubmitted) {
           return a.isSubmitted ? 1 : -1;
@@ -196,10 +214,19 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
               dueDate: parseDueDate(a.dueDate as Parameters<typeof parseDueDate>[0]),
               curriculumSetKey: a.curriculumSetKey,
               curriculumId: a.curriculumId,
+              apCourse: a.apCourse,
             })),
-            typedSubmissions,
+            typedSubmissions.map((s) => ({ ...s, graded: gradeReleased(s) })),
           )
         : null;
+
+    // A browser draft exists before the first server sync. Only the lead row
+    // displays a Resume action, so avoid reading storage for the whole course.
+    const lead = upcoming[0];
+    if (uid && lead && !lead.isSubmitted && !lead.hasDraft) {
+      const draft = readLocalDraft(localDraftKey(lead.id, uid));
+      lead.hasDraft = !!draft && Object.values(draft.answers).some((value) => value.trim());
+    }
 
     return {
       stats: {
@@ -212,7 +239,7 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
       roadmap: nextRoadmap,
       firstSubmissionDone: submittedAssignmentIds.size > 0,
     };
-  }, [assignments, submissions, courseData, courseId]);
+  }, [assignments, submissions, courseData, courseId, uid]);
 
   function retryDashboard() {
     void refresh({ force: true });
@@ -477,7 +504,7 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
       />
 
       {/* Completion and scores come from class assignments, so they mean nothing without a class. */}
-      {courseId && (
+      {courseId && dataReady && !dashboardError && (
         <StudentProgressChart
           totalAssignments={stats.totalAssignments}
           completedAssignments={stats.completedAssignments}
@@ -572,6 +599,9 @@ function NextUpCard({
           </p>
           <div className="min-w-0 space-y-1.5">
             <h2 className="break-words text-lg font-semibold tracking-tight">{assignment.title}</h2>
+            {assignment.extraCourseName && (
+              <p className="text-xs text-muted-foreground">From {assignment.extraCourseName}</p>
+            )}
             {assignment.description && (
               <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                 {assignment.description}
@@ -634,11 +664,18 @@ function NextUpCard({
                       href={`/student/assignment-view?id=${encodeURIComponent(a.id)}&from=home`}
                       className="group flex items-center justify-between gap-3 px-5 py-2 transition-colors hover:bg-muted/40"
                     >
-                      <span
-                        title={a.title}
-                        className="min-w-0 truncate text-sm group-hover:text-primary"
-                      >
-                        {shortTitle(a.title)}
+                      <span className="min-w-0 flex-1">
+                        <span
+                          title={a.title}
+                          className="block truncate text-sm group-hover:text-primary"
+                        >
+                          {a.extraCourseName ? a.title : shortTitle(a.title)}
+                        </span>
+                        {a.extraCourseName && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            From {a.extraCourseName}
+                          </span>
+                        )}
                       </span>
                       <span
                         className={`shrink-0 text-xs tabular-nums ${d.overdue ? "text-destructive" : "text-muted-foreground"}`}

@@ -9,6 +9,7 @@
 // xt 0 3:T 6:2T  /  xt none             ticks (value or value:label)
 // note 3,8 "text"                       free text at data coords
 
+import { ink } from "./ink";
 import { compile } from "./expr";
 import { type Cmd, type DgError, type Doc, num, pair, range } from "./parse";
 import { ACCENT, arrow, f1, line, plain, poly, text, textWidth, wrap, type P } from "./svg";
@@ -179,7 +180,7 @@ export function renderPlot(
       out += poly(
         ([[inside[0][0], 0], ...inside, [inside[inside.length - 1][0], 0]] as P[]).map(S),
         true,
-        ` fill="${ACCENT}" fill-opacity=".18" stroke="none"`,
+        ` fill="${ink("accent")}" stroke="none"`,
       );
   }
   // reference lines

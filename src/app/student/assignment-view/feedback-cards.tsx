@@ -6,6 +6,9 @@
 // No AI: the mix-up comes from the answer the student picked, and the note is the teacher's or a
 // released grade.
 import { useEffect, useState } from "react";
+import { questionGrade } from "@/components/student/grade-state";
+import { typesetQuantities } from "@/lib/physics-typography";
+import { ProblemFigure } from "@/components/student/problem-figure";
 import { Check, Minus, X } from "lucide-react";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { ClickIcon } from "@/components/ui/click-icon";
@@ -55,14 +58,13 @@ export function FeedbackCards({
   misconceptions,
   keyAnswer,
   keyShownAbove,
-  solution,
   pending,
   mistakeHref,
   lessonHref,
   onOpenLesson,
 }: {
   score: number | undefined;
-  points: number;
+  points: number | null;
   /** What the student handed in. */
   answer: string;
   /** The grader's feedback on this answer. */
@@ -72,7 +74,6 @@ export function FeedbackCards({
   keyAnswer?: string;
   /** The choices above already mark the right one, so the verdict need not repeat it. */
   keyShownAbove?: boolean;
-  solution?: QuestionSolution;
   /** When worked solutions are still to come. */
   pending?: string | null;
   mistakeHref?: string | null;
@@ -80,14 +81,11 @@ export function FeedbackCards({
   /** Opens the lesson in the dialog (at an entry, by id) instead of following the links. */
   onOpenLesson?: (anchor?: string) => void;
 }) {
-  const earned = typeof score === "number" ? score : 0;
-  const verdict = earned >= points ? "right" : earned > 0 ? "partial" : "wrong";
+  const { earned, result: verdict } = questionGrade({ score }, points ?? undefined);
   const ids = Array.isArray(misconceptions)
     ? misconceptions.filter((m): m is string => typeof m === "string")
     : [];
   const mixUps = useMixUps(verdict === "right" ? [] : ids);
-  const worked = solution?.solution;
-  const [open, setOpen] = useState(verdict !== "right");
   const noteText = realNote(note);
   const blank = !answer.trim();
   const mistakeAnchor = mistakeHref?.split("#")[1];
@@ -103,59 +101,65 @@ export function FeedbackCards({
 
   return (
     <div className="space-y-3" aria-live="polite">
-      <div
-        className={cn(
-          "flex items-start gap-3 rounded-xl px-4 py-3 text-sm",
-          verdict === "right" && "bg-emerald-600/10",
-          verdict === "partial" && "bg-amber-500/10",
-          verdict === "wrong" && "bg-destructive/10",
-        )}
-      >
-        {verdict === "right" ? (
-          <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-600" />
-        ) : verdict === "partial" ? (
-          <Minus aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-600" />
-        ) : (
-          <X aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
-        )}
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="flex flex-wrap items-baseline justify-between gap-x-3 font-medium">
-            <span>
-              {verdict === "right"
-                ? "Correct"
-                : verdict === "partial"
-                  ? "Partly correct"
-                  : blank
-                    ? "Left blank"
-                    : "Not yet"}
-            </span>
-            <span className="text-xs font-normal tabular-nums text-muted-foreground">
-              {earned} / {points} points
-            </span>
-          </p>
-          {noteText && <p className="text-muted-foreground">{noteText}</p>}
-          {verdict !== "right" && keyAnswer && !keyShownAbove && (
-            <div className="flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground">
-              <span>The answer is</span>
-              <MarkdownRenderer
-                noProse
-                className="font-medium text-foreground [&_p]:m-0 [&_p]:inline"
-              >
-                {keyAnswer}
-              </MarkdownRenderer>
-            </div>
+      {(verdict || noteText || (keyAnswer && !keyShownAbove) || (!keyAnswer && pending)) && (
+        <div
+          className={cn(
+            "flex items-start gap-3 rounded-xl px-4 py-3 text-sm",
+            verdict === null && "bg-muted/40",
+            verdict === "right" &&
+              "bg-emerald-600/10 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
+            verdict === "partial" && "bg-amber-500/10",
+            verdict === "wrong" && "bg-amber-500/10",
           )}
-          {verdict !== "right" && !keyAnswer && pending && (
-            <p className="text-muted-foreground">{pending}</p>
-          )}
+        >
+          {verdict === "right" ? (
+            <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+          ) : verdict === "partial" ? (
+            <Minus aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-600" />
+          ) : verdict === "wrong" ? (
+            <X aria-hidden className="mt-0.5 size-4 shrink-0 text-amber-600" />
+          ) : null}
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="flex flex-wrap items-baseline justify-between gap-x-3 font-medium">
+              <span>
+                {verdict === "right"
+                  ? "Correct"
+                  : verdict === "partial"
+                    ? "Partly correct"
+                    : verdict === null
+                      ? "Feedback"
+                      : blank
+                        ? "Left blank"
+                        : "Not yet"}
+              </span>
+              {verdict && (
+                <span className="text-xs font-normal tabular-nums text-muted-foreground">
+                  {earned} / {points} points
+                </span>
+              )}
+            </p>
+            {noteText && <p className="text-muted-foreground">{noteText}</p>}
+            {verdict !== "right" && keyAnswer && !keyShownAbove && (
+              <div className="flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground">
+                <span>The answer is</span>
+                <MarkdownRenderer
+                  noProse
+                  className="font-medium text-foreground [&_p]:m-0 [&_p]:inline"
+                >
+                  {keyAnswer}
+                </MarkdownRenderer>
+              </div>
+            )}
+            {verdict !== "right" && !keyAnswer && pending && (
+              <p className="text-muted-foreground">{pending}</p>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {mixUps.map((tag) => (
-        <div key={tag.id} className="space-y-1 rounded-xl border border-border px-4 py-3 text-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Common mix-up
-          </p>
+        <div key={tag.id} className="space-y-1 px-1 py-2 text-[15px] leading-relaxed">
+          <p className="text-sm font-semibold text-primary">Common mix-up</p>
           <p className="font-medium">{tag.label}</p>
           <p className="text-muted-foreground">{tag.description}</p>
           {mistakeLink && <div className="pt-1">{mistakeLink}</div>}
@@ -164,8 +168,33 @@ export function FeedbackCards({
       {/* A tag the list doesn't know still has its guide section. */}
       {mixUps.length === 0 && verdict !== "right" && mistakeLink}
 
+      {verdict &&
+        verdict !== "right" &&
+        lessonHref &&
+        (onOpenLesson ? (
+          <LessonButton onClick={() => onOpenLesson()}>Read the lesson on this topic</LessonButton>
+        ) : (
+          <GuideLink href={lessonHref}>Read the lesson on this topic</GuideLink>
+        ))}
+    </div>
+  );
+}
+
+export function WorkedSolution({
+  solution,
+  showForceDiagram,
+  expanded,
+}: {
+  solution: QuestionSolution;
+  showForceDiagram: boolean;
+  expanded: boolean;
+}) {
+  const [open, setOpen] = useState(expanded);
+  const worked = solution.solution;
+  return (
+    <>
       {worked && (
-        <div className="rounded-xl border border-border">
+        <div className="rounded-2xl border bg-card">
           <button
             type="button"
             onClick={() => setOpen((o) => !o)}
@@ -181,22 +210,17 @@ export function FeedbackCards({
           </button>
           {open && (
             <div className="space-y-2 border-t border-border px-4 py-3 text-sm">
+              {showForceDiagram && <ProblemFigure kind="force" />}
               {solution?.answer && (
                 <MarkdownRenderer className="text-foreground">{`**Answer:** ${solution.answer}`}</MarkdownRenderer>
               )}
-              <MarkdownRenderer className="text-muted-foreground">{worked}</MarkdownRenderer>
+              <MarkdownRenderer className="text-[15px] leading-relaxed">
+                {typesetQuantities(worked)}
+              </MarkdownRenderer>
             </div>
           )}
         </div>
       )}
-
-      {verdict !== "right" &&
-        lessonHref &&
-        (onOpenLesson ? (
-          <LessonButton onClick={() => onOpenLesson()}>Read the lesson on this topic</LessonButton>
-        ) : (
-          <GuideLink href={lessonHref}>Read the lesson on this topic</GuideLink>
-        ))}
-    </div>
+    </>
   );
 }

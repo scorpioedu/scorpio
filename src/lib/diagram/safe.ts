@@ -4,6 +4,8 @@
 
 const ALLOWED = new Set([
   "svg",
+  "defs",
+  "pattern",
   "title",
   "g",
   "line",
@@ -18,10 +20,26 @@ const ALLOWED = new Set([
 ]);
 
 export function isSafeSvg(svg: string): boolean {
+  // Only exact local paint references with a matching pattern in this image are allowed.
+  const paints = new Set(
+    Array.from(
+      svg.matchAll(/<pattern id="(dg-(?:[A-Za-z0-9_-]+-)?ink-(?:light|medium|dense|accent))" /g),
+      (m) => m[1],
+    ),
+  );
   for (const tag of svg.match(/<[^>]*>/g) ?? []) {
     const name = /^<\/?\s*([A-Za-z][\w:-]*)/.exec(tag)?.[1];
     if (!name || !ALLOWED.has(name)) return false;
-    if (/\son[a-z]+\s*=|href\s*=|javascript:|url\s*\(/i.test(tag)) return false;
+    if (
+      name === "pattern" &&
+      !tag.startsWith("</") &&
+      !paints.has(/^<pattern id="([^"]+)"/.exec(tag)?.[1] ?? "")
+    )
+      return false;
+    const checked = tag.replace(/ fill="url\(#([\w-]+)\)"/g, (attr, id) =>
+      paints.has(id) ? "" : attr,
+    );
+    if (/\son[a-z]+\s*=|href\s*=|javascript:|url\s*\(/i.test(checked)) return false;
   }
   return true;
 }

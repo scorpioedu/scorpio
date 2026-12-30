@@ -4,7 +4,7 @@
 
 import { renderBars } from "./bars";
 import { renderCircuit } from "./circuit";
-import { renderFbd } from "./fbd";
+import { renderFbd, type Force } from "./fbd";
 import { renderField } from "./field";
 import { renderLevels, type LevelsModel } from "./levels";
 import { renderMotion } from "./motion";
@@ -26,6 +26,7 @@ export type Result = {
   alt: string;
   errors: DgError[];
   warnings: DgError[];
+  forces?: Force[];
   plot?: PlotModel;
   /** What the renderer computed, for checking an answer key against the picture. */
   ray?: RayModel; // the image, or the refracted ray
@@ -61,6 +62,7 @@ export function render(src: string, opts: RenderOptions = {}): Result {
     svg: string;
     alt: string;
     model?: PlotModel;
+    forces?: Force[];
     ray?: RayModel;
     wave?: WaveModel;
     pv?: PvModel;
@@ -148,6 +150,7 @@ export function render(src: string, opts: RenderOptions = {}): Result {
     alt: r.alt,
     errors,
     warnings,
+    forces: r.forces,
     plot: r.model,
     ray: r.ray,
     wave: r.wave,

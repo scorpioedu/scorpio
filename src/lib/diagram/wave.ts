@@ -15,6 +15,7 @@
 //
 // num prints the given numbers; num=all also prints computed ones (a wavelength, fringe positions).
 
+import { ink } from "./ink";
 import { type Cmd, type DgError, type Doc, range } from "./parse";
 import { ACCENT, f1, plain, wrap, type P } from "./svg";
 import { Canvas, argNum, curve, dimMark, finish, fmt, kvNum, unknownWords } from "./kit";
@@ -185,8 +186,11 @@ function standing(h: Cmd, medium: "string" | "pipe", errs: DgError[]): Out {
     // fixed end: a clamp with hatching; free end: a ring on a pole
     const clamp = (x: number, dir: 1 | -1) => {
       cv.line([x, -WALL], [x, WALL], ` stroke-width="3"`);
-      for (let y = -WALL + 8; y <= WALL; y += 12)
-        cv.line([x, y], [x + dir * 7, y - 7], ` stroke-width="1" stroke-opacity=".5"`);
+      cv.add(
+        `<rect x="${dir === 1 ? x : x - 9}" y="${-WALL}" width="9" height="${2 * WALL}" fill="${ink("medium")}" stroke-width="1"/>`,
+        [x + dir * 9, -WALL],
+        [x + dir * 9, WALL],
+      );
     };
     clamp(0, -1);
     if (mixed) {
@@ -198,7 +202,12 @@ function standing(h: Cmd, medium: "string" | "pipe", errs: DgError[]): Out {
     } else clamp(W, 1);
   }
   cv.line([0, 0], [W, 0], ` stroke-width="1" stroke-opacity=".35" stroke-dasharray="2 4"`);
-  cv.add(curve(pts(-1), ` stroke="${ACCENT}" stroke-width="1.5" stroke-dasharray="5 4"`));
+  cv.add(
+    curve(
+      pts(-1),
+      ` stroke="currentColor" stroke-opacity=".68" stroke-width="1.5" stroke-dasharray="5 4"`,
+    ),
+  );
   cv.add(curve(pts(1), ` stroke="${ACCENT}" stroke-width="2.25"`), [0, -A], [W, A]);
   const yLab = WALL + 16;
   const size = den > 16 ? 10 : 12;
@@ -552,7 +561,7 @@ function slits(h: Cmd, kind: "double" | "single", errs: DgError[]): Out {
     pts.push([X(u), -H * intensity(u)]);
   }
   cv.add(
-    `<polygon points="${[[-W / 2, 0], ...pts, [W / 2, 0]].map((p) => `${f1(p[0])},${f1(p[1])}`).join(" ")}" fill="${ACCENT}" fill-opacity=".14" stroke="none"/>`,
+    `<polygon points="${[[-W / 2, 0], ...pts, [W / 2, 0]].map((p) => `${f1(p[0])},${f1(p[1])}`).join(" ")}" fill="${ink("accent")}" stroke="none"/>`,
   );
   cv.add(curve(pts, ` stroke="${ACCENT}" stroke-width="2"`), [-W / 2, -H], [W / 2, 0]);
   cv.line([-W / 2 - 8, 0], [W / 2 + 8, 0], ` stroke-width="1.25"`);

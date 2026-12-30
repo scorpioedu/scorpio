@@ -6,6 +6,9 @@ import type { IconHandle } from "@animateicons/react";
 /** Default hover delay before an icon animation starts, avoiding accidental triggers on cursor sweep. */
 export const ICON_HOVER_DELAY_MS = 120;
 
+// Read on interaction so a changed system preference takes effect without reloading.
+const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
 /**
  * Drop-in replacement for `@animateicons/react`'s `useIconHover` that starts the icon animation
  * after a short hover delay. Leaving cancels a pending delay without interrupting an in-flight
@@ -16,42 +19,31 @@ export function useDelayedIconHover(delayMs = ICON_HOVER_DELAY_MS) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const frame = useRef<number | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (timer.current !== null) {
-        clearTimeout(timer.current);
-      }
-      if (frame.current !== null) {
-        cancelAnimationFrame(frame.current);
-      }
+  const triggerProps = useMemo(() => {
+    const cancelPending = () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      timer.current = frame.current = null;
     };
-  }, []);
-
-  const triggerProps = useMemo(
-    () => ({
+    return {
       onMouseEnter: () => {
-        if (timer.current !== null) {
-          clearTimeout(timer.current);
-        }
+        cancelPending();
+        if (reduceMotion()) return;
         timer.current = setTimeout(() => {
           timer.current = null;
           // Reset to "normal" first so Framer Motion replays on subsequent hovers.
           ref.current?.stopAnimation();
           frame.current = requestAnimationFrame(() => {
             frame.current = null;
-            ref.current?.startAnimation();
+            if (!reduceMotion()) ref.current?.startAnimation();
           });
         }, delayMs);
       },
-      onMouseLeave: () => {
-        if (timer.current !== null) {
-          clearTimeout(timer.current);
-          timer.current = null;
-        }
-      },
-    }),
-    [delayMs],
-  );
+      onMouseLeave: cancelPending,
+    };
+  }, [delayMs]);
+
+  useEffect(() => triggerProps.onMouseLeave, [triggerProps]);
 
   return { ref, triggerProps };
 }

@@ -15,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDelayedIconHover } from "@/hooks/use-delayed-icon-hover";
@@ -56,7 +57,7 @@ export function NotificationsInbox({
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [activeItem, setActiveItem] = useState<AppNotification | null>(null);
-  const { ref: bellIconRef, triggerProps: bellTriggerProps } = useDelayedIconHover(0);
+  const { ref: bellIconRef, triggerProps: bellTriggerProps } = useDelayedIconHover();
 
   const isRead = (item: AppNotification) => Boolean(item.readAt);
   const unreadCount = notifications.filter((item) => !isRead(item)).length;
@@ -115,7 +116,7 @@ export function NotificationsInbox({
       {...bellTriggerProps}
       aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
       className={cn(
-        "relative grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "relative grid size-8 max-md:size-11 shrink-0 cursor-pointer place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         open && "bg-foreground/[0.07] text-foreground",
         className,
       )}
@@ -197,7 +198,7 @@ export function NotificationsInbox({
                   <button
                     type="button"
                     onClick={handleMarkAllRead}
-                    className="cursor-pointer text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="max-md:min-h-11 cursor-pointer text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Mark all read
                   </button>
@@ -207,13 +208,13 @@ export function NotificationsInbox({
               <TabsList className="mt-2 h-auto w-full justify-start gap-5 rounded-none bg-transparent p-0">
                 <TabsTrigger
                   value="all"
-                  className="flex-none rounded-none px-0 py-2 text-xs font-medium"
+                  className="flex-none max-md:min-h-11 max-md:min-w-11 rounded-none px-0 py-2 text-xs font-medium"
                 >
                   All
                 </TabsTrigger>
                 <TabsTrigger
                   value="unread"
-                  className="group flex-none gap-1.5 rounded-none px-0 py-2 text-xs font-medium"
+                  className="group flex-none max-md:min-h-11 gap-1.5 rounded-none px-0 py-2 text-xs font-medium"
                 >
                   <span>Unread</span>
                   {unreadCount > 0 && (
@@ -233,8 +234,8 @@ export function NotificationsInbox({
                     <li key={index} className="flex items-start gap-3 px-4 py-3.5">
                       <span className="mt-2 size-1.5 shrink-0 rounded-full bg-muted" />
                       <div className="min-w-0 flex-1 space-y-2">
-                        <div className="h-3.5 w-3/5 animate-pulse rounded bg-muted" />
-                        <div className="h-3 w-4/5 animate-pulse rounded bg-muted/70" />
+                        <Skeleton className="h-3.5 w-3/5" />
+                        <Skeleton className="h-3 w-4/5" />
                       </div>
                     </li>
                   ))}
@@ -294,7 +295,7 @@ export function NotificationsInbox({
                             aria-hidden="true"
                             initial={false}
                             animate={{
-                              scale: read ? 0 : 1,
+                              scale: read && !reduce ? 0 : 1,
                               opacity: read ? 0 : 1,
                             }}
                             transition={
@@ -341,7 +342,7 @@ export function NotificationsInbox({
                                           ? `Mark "${item.title}" as unread`
                                           : `Mark "${item.title}" as read`
                                       }
-                                      className="pointer-events-auto relative z-10 grid size-7 max-md:size-8 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-all hover:bg-foreground/[0.08] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100"
+                                      className="pointer-events-auto relative z-10 grid size-7 max-md:size-11 cursor-pointer place-items-center rounded-md text-muted-foreground opacity-0 transition-all hover:bg-foreground/[0.08] hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100"
                                     >
                                       {read ? (
                                         <CircleDot className="size-3.5" aria-hidden="true" />
@@ -354,7 +355,7 @@ export function NotificationsInbox({
                                   {(canNavigate || hasDetail) && (
                                     <ChevronRight
                                       aria-hidden="true"
-                                      className="size-3.5 text-muted-foreground/45 transition-transform group-hover:translate-x-0.5 group-hover:text-muted-foreground"
+                                      className="size-3.5 text-muted-foreground/45 transition-transform motion-safe:group-hover:translate-x-0.5 group-hover:text-muted-foreground"
                                     />
                                   )}
                                 </div>

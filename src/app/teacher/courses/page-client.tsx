@@ -879,6 +879,7 @@ export default function CoursesClient() {
         <AssignDialog
           unitLabel={assigning.label}
           className={selected.name}
+          studentCount={progress?.students}
           sets={assigning.sets}
           problemsPerSet={parseProblemsPerSet(selected.assignmentDefaults)}
           lessonsCourse={curriculum && guideUnits(curriculum.id).length > 0 ? curriculum.id : null}

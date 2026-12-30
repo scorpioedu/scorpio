@@ -1,5 +1,6 @@
 // Shared types and helpers for the assignment editor (create page and the assignment's Problems tab).
 import { getAssignmentPoints, splitAssignmentPoints } from "@/lib/assignment-points";
+import { parseAssignmentDefaults } from "@/lib/assignment-defaults";
 import { parseNumericKey } from "../../../../functions/src/grading-core";
 import { DEFAULT_AP_COURSE, apCourseOf, type ApCourseId } from "@/data/ap";
 
@@ -224,6 +225,37 @@ export const DEFAULT_SETTINGS: AssignmentSettingsValue = {
   gradingType: "ai",
   visibility: "private",
 };
+
+/** Carry the topic and sharing choice across classes, but never the old class's defaults. */
+export function settingsForClass(
+  defaults: unknown,
+  current = DEFAULT_SETTINGS,
+  fallback = DEFAULT_SETTINGS,
+): AssignmentSettingsValue {
+  const source = parseAssignmentDefaults(defaults) ?? fallback;
+  return {
+    ...current,
+    timeLimit: source.timeLimit ?? "",
+    gradingType: source.gradingType,
+    allowCalculator: source.allowCalculator,
+    allowAIHelp: source.allowAIHelp,
+    requireWorkSubmission: source.requireWorkSubmission,
+    enableTabDetection: source.enableTabDetection,
+    lockdownMode: source.lockdownMode,
+  };
+}
+
+/** Only a private, unassigned clone can be replaced by the new assignment. */
+export function isDraftCopy(data: Record<string, unknown> | undefined, uid: string) {
+  return (
+    data?.teacherId === uid &&
+    data.visibility === "private" &&
+    data.courseId === null &&
+    data.firstPublishedAt == null &&
+    typeof data.forkedFrom === "string" &&
+    !!data.forkedFrom
+  );
+}
 
 /** Settings stored on an assignment doc, over the defaults. */
 export function settingsFrom(a: Record<string, unknown>): AssignmentSettingsValue {

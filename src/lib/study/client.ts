@@ -23,7 +23,11 @@ export interface ReviewReply {
   nextReviewAt: string | null;
 }
 
-export type ProgressReply = StudySummary & { shareToken: string | null };
+export type ProgressReply = StudySummary & {
+  shareToken: string | null;
+  dueTopics?: string[];
+  recommendations?: Record<string, string>;
+};
 
 const plainFetch: Fetcher = (input, init) => fetch(input, { credentials: "same-origin", ...init });
 

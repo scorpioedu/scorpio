@@ -8,6 +8,7 @@ import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/luci
 import reveal from "@/components/landing/home-reveal.module.css";
 import { CircleLink, label } from "@/components/landing/split-kit";
 import Link from "next/link";
+import { freeMonthly, minimumTopUp } from "@/lib/public-pricing";
 import { activeProviderInfo } from "@/lib/ai/provider-info";
 import {
   Accordion,
@@ -54,12 +55,12 @@ const faqs = [
     index: "06",
     question: "Is Scorpio really free?",
     answer:
-      "Yes. Every teacher gets every feature, including auto-grading, the misconception report, department sharing and the optional AI tools, with no card and no trial. The only thing that costs money is AI use, which you can leave off, and every network gets $1 of AI free each month.",
+      `Yes. Every teacher gets every feature, including auto-grading, the misconception report, department sharing and the optional AI tools, with no card and no trial. The only thing that costs money is AI use, which you can leave off, and every network gets ${freeMonthly} of AI free each month.`,
   },
   {
     index: "07",
     question: "What does AI cost?",
-    answer: `AI is charged at ${aiProvider.company}’s exact cost, with no markup, from a prepaid balance. A Raise hint costs a fraction of a cent, and the current rates are on the pricing page. You can top up from $5, paid credit never expires, and schools can pay by invoice.`,
+    answer: `AI is charged at ${aiProvider.company}’s exact cost, with no markup, from a prepaid balance. A Raise hint costs a fraction of a cent, and the current rates are on the pricing page. You can top up from ${minimumTopUp}, paid credit never expires, and schools can pay by invoice.`,
   },
   {
     index: "08",

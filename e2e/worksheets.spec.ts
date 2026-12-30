@@ -304,7 +304,19 @@ test("a class part-way through online switches to paper, keeps its work, and swi
       .filter({ has: page.getByText("1A", { exact: true }) })
       .getByRole("button", { name: "Assign", exact: true })
       .click();
-    await page.getByRole("button", { name: "Assign 1 set" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("Worksheet Period 2");
+    await expect(dialog).toContainText("5 of 6 problems · 5 points");
+    const preview = dialog.getByRole("button", { name: "Preview problems and answers" });
+    await expect(preview).toHaveAttribute("aria-expanded", "false");
+    await preview.click();
+    const first = dialog.getByRole("checkbox", { name: "Give the class problem 1 of 1A" });
+    await first.click();
+    await expect(dialog).toContainText("4 of 6 problems · 4 points");
+    await expect(dialog.locator("#assign-count")).toHaveText("4 selected by hand");
+    await first.click();
+    await expect(dialog).toContainText("5 of 6 problems · 5 points");
+    await dialog.getByRole("button", { name: "Assign set" }).click();
     await expect(page.getByRole("link", { name: /Results/ })).toHaveCount(1);
   });
 
@@ -336,7 +348,7 @@ test("a class part-way through online switches to paper, keeps its work, and swi
     // A link that used to open the assign dialog does nothing now.
     await page.goto(`/teacher/courses?class=${ONLINE_CLASS}&assign=1B`);
     await expect(page.getByText("Worksheet Period 2 is on paper: worksheets only.")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Assign \d+ set/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Assign (?:\d+ )?set/ })).toHaveCount(0);
   });
 
   await test.step("the server refuses to assign to it, whatever the page shows", async () => {

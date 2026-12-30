@@ -65,9 +65,9 @@ export default function DemosPage() {
           <div data-scroll-reveal className={reveal.stagger}>
             <Split id="demos-heading" heading="Demos">
               <p className={statement}>
-                See Scorpio in a real class
+                Explore a sample AP Physics class.
                 <span className="block text-muted-foreground">
-                  Watch the tour, or open the sample classroom
+                  Watch the tour or try the teacher demo.
                 </span>
               </p>
               <div className="mt-10 flex flex-wrap gap-3">

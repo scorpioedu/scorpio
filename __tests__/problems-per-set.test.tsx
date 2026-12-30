@@ -166,7 +166,8 @@ describe("the assign dialog's control", () => {
 
   test("shown once a set has more, labelled like the other fields", () => {
     const markup = field([set("4A", 10)]);
-    expect(markup).toContain("Problems per set");
+    expect(markup).toContain(">Problems</label>");
+    expect(field([set("4A", 10), set("4B", 10)])).toContain("Problems per set");
     expect(markup).toContain('for="assign-count"');
     expect(markup).toContain('id="assign-count"');
     // No note unless a set is capped.

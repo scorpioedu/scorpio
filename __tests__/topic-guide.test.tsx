@@ -91,9 +91,11 @@ describe("TopicGuide", () => {
     expect(out).toContain("Show the derivation");
     expect(out).not.toContain("Mass times velocity.");
     expect(out.match(/Show answer/g)).toHaveLength(3);
-    // four reveal buttons, plus the closed image menu on each diagram
+    // Four reveals, plus closed download menus and enlargement dialogs.
     const menus = out.match(/aria-haspopup="menu"/g)?.length ?? 0;
-    expect(out.match(/aria-expanded="false"/g)).toHaveLength(4 + menus);
+    const enlargements = out.match(/aria-label="Enlarge diagram"/g)?.length ?? 0;
+    expect(enlargements).toBe(menus);
+    expect(out.match(/aria-expanded="false"/g)).toHaveLength(4 + menus + enlargements);
     expect(out).not.toContain('aria-expanded="true"');
   });
 

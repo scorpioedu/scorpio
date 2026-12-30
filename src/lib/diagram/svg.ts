@@ -1,11 +1,13 @@
 // SVG helpers shared by every renderer. Colours come from currentColor and
 // two CSS variables, so the host page's light/dark theme just works:
-//   --dg-accent  series lines and shading (default blue)
+//   --dg-accent  series lines and shading (default violet)
 //   --dg-force   force and vector arrows (default currentColor)
+
+import { inkDefinitions } from "./ink";
 
 export type P = [number, number];
 
-export const ACCENT = "var(--dg-accent,#2563eb)";
+export const ACCENT = "var(--dg-accent,#6546ce)";
 export const FORCE = "var(--dg-force,currentColor)";
 export const FONT = 13;
 
@@ -257,7 +259,7 @@ export function wrap(w: number, h: number, body: string, alt: string, ox = 0, oy
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${f1(ox)} ${f1(oy)} ${f1(w)} ${f1(h)}" width="${f1(w)}" role="img" class="dg"` +
     ` style="max-width:100%;height:auto" font-family="system-ui,sans-serif" font-size="${FONT}"` +
     ` fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">` +
-    `<title>${esc(alt)}</title><g stroke-width="1.5">${body}</g></svg>`
+    `<title>${esc(alt)}</title>${inkDefinitions(body, ACCENT)}<g stroke-width="1.5">${body}</g></svg>`
   );
 }
 

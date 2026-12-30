@@ -263,9 +263,14 @@ export default function AdminTeachersPage() {
             onChange={(e) => setLookupEmail(e.target.value)}
             placeholder="teacher@school.org"
             aria-label="Email to look up"
-            className="h-8 sm:w-80"
+            className="h-11 sm:h-8 sm:w-80"
           />
-          <Button size="sm" type="submit" disabled={!lookupEmail.includes("@")}>
+          <Button
+            size="sm"
+            className="max-sm:h-11"
+            type="submit"
+            disabled={!lookupEmail.includes("@")}
+          >
             Look up
           </Button>
         </form>
@@ -277,7 +282,7 @@ export default function AdminTeachersPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-medium">All teachers</h2>
           <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground max-sm:min-h-11">
               <Checkbox checked={pilotsOnly} onCheckedChange={(on) => setPilotsOnly(on === true)} />
               Pilots only
             </label>
@@ -288,14 +293,14 @@ export default function AdminTeachersPage() {
                 onChange={(e) => setFilter(e.target.value)}
                 placeholder="Filter by name, email or network"
                 aria-label="Filter teachers"
-                className="h-8 pl-8 text-sm"
+                className="h-11 pl-8 sm:h-8 sm:text-sm"
               />
             </div>
           </div>
         </div>
         <div className="overflow-x-auto rounded-lg border border-border/60 bg-card">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+          <table aria-label="All teachers" className="w-full text-sm max-lg:block">
+            <thead className="bg-muted/40 text-left text-xs text-muted-foreground max-lg:hidden">
               <tr>
                 <th className="px-4 py-2 font-medium">Teacher</th>
                 <th className="px-4 py-2 font-medium">Network</th>
@@ -306,10 +311,13 @@ export default function AdminTeachersPage() {
                 <th className="px-4 py-2 font-medium">Last active</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/60">
+            <tbody className="divide-y divide-border/60 max-lg:block">
               {rows.map((t) => (
-                <tr key={t.uid} className="hover:bg-muted/20">
-                  <td className="px-4 py-2">
+                <tr
+                  key={t.uid}
+                  className="transition-colors hover:bg-muted/20 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-4 max-lg:gap-y-2 max-lg:p-4"
+                >
+                  <td className="min-w-0 max-lg:basis-44 max-lg:grow lg:max-w-64 lg:px-4 lg:py-2">
                     <Person
                       user={t}
                       status={
@@ -317,7 +325,7 @@ export default function AdminTeachersPage() {
                       }
                     />
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="max-lg:order-2 max-lg:basis-full max-lg:text-muted-foreground [overflow-wrap:anywhere] lg:px-4 lg:py-2">
                     {t.networkName ?? <span className="text-amber-600">No network</span>}
                     {t.isOwner && (
                       <span className="ml-1 text-xs text-muted-foreground">(owner)</span>
@@ -326,11 +334,11 @@ export default function AdminTeachersPage() {
                       <div className="text-xs text-muted-foreground">via {t.inviteLabel}</div>
                     )}
                   </td>
-                  <td className="px-4 py-2">
+                  <td className="max-lg:order-1 lg:px-4 lg:py-2">
                     <PlanBadge planId={t.planId} pilotStatus={t.pilotStatus} />
                   </td>
                   <td
-                    className="px-4 py-2"
+                    className="max-lg:order-3 max-lg:text-xs lg:px-4 lg:py-2"
                     title={`${t.classes} classes · ${t.assignments} assigned · ${t.students} students · ${t.submissions} turned in`}
                   >
                     {t.reached ? (
@@ -339,30 +347,43 @@ export default function AdminTeachersPage() {
                       <span className="text-amber-600 dark:text-amber-400">No class yet</span>
                     )}
                   </td>
-                  <td className="px-4 py-2 text-right tabular-nums">{t.students}</td>
-                  <td className="px-4 py-2 text-muted-foreground">{ago(t.signedUpAt)}</td>
+                  <td className="text-right tabular-nums max-lg:order-3 max-lg:text-xs lg:px-4 lg:py-2">
+                    {t.students}
+                    <span className="lg:hidden"> {t.students === 1 ? "student" : "students"}</span>
+                  </td>
+                  <td className="text-muted-foreground max-lg:order-4 max-lg:text-xs lg:px-4 lg:py-2">
+                    <span className="lg:hidden">Joined </span>
+                    {ago(t.signedUpAt)}
+                  </td>
                   <td
-                    className="px-4 py-2"
+                    className="max-lg:order-4 max-lg:text-xs lg:px-4 lg:py-2"
                     title={
                       t.lastSignInAt
                         ? `Last sign-in ${new Date(t.lastSignInAt).toLocaleString()}`
                         : undefined
                     }
                   >
+                    <span className="lg:hidden">Last active </span>
                     {ago(t.lastActiveAt)}
                   </td>
                 </tr>
               ))}
               {!loading && rows.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                <tr className="max-lg:block">
+                  <td
+                    colSpan={7}
+                    className="px-4 py-8 text-center text-muted-foreground max-lg:block"
+                  >
                     {filter || pilotsOnly ? "No teacher matches." : "No teachers yet."}
                   </td>
                 </tr>
               )}
               {loading && !data && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                <tr className="max-lg:block">
+                  <td
+                    colSpan={7}
+                    className="px-4 py-8 text-center text-muted-foreground max-lg:block"
+                  >
                     <RouteLoading layout="rows" label="Loading teachers…" />
                   </td>
                 </tr>
@@ -382,23 +403,32 @@ export default function AdminTeachersPage() {
             </p>
           </div>
           <div className="overflow-x-auto rounded-lg border border-border/60 bg-card">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
+            <table aria-label="Incomplete signups" className="w-full text-sm max-lg:block">
+              <thead className="bg-muted/40 text-left text-xs text-muted-foreground max-lg:hidden">
                 <tr>
                   <th className="px-4 py-2 font-medium">Account</th>
                   <th className="px-4 py-2 font-medium">Created</th>
                   <th className="px-4 py-2 font-medium">Last active</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/60">
+              <tbody className="divide-y divide-border/60 max-lg:block">
                 {data.incomplete.map((a) => (
-                  <tr key={a.uid}>
-                    <td className="px-4 py-2">
+                  <tr
+                    key={a.uid}
+                    className="transition-colors hover:bg-muted/20 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-4 max-lg:gap-y-2 max-lg:p-4"
+                  >
+                    <td className="max-lg:basis-full [overflow-wrap:anywhere] lg:px-4 lg:py-2">
                       <div className="font-medium">{a.name || a.email || a.uid}</div>
                       {a.name && <div className="text-xs text-muted-foreground">{a.email}</div>}
                     </td>
-                    <td className="px-4 py-2 text-muted-foreground">{ago(a.createdAt)}</td>
-                    <td className="px-4 py-2">{ago(a.lastActiveAt)}</td>
+                    <td className="text-muted-foreground max-lg:text-xs lg:px-4 lg:py-2">
+                      <span className="lg:hidden">Created </span>
+                      {ago(a.createdAt)}
+                    </td>
+                    <td className="max-lg:text-xs lg:px-4 lg:py-2">
+                      <span className="lg:hidden">Last active </span>
+                      {ago(a.lastActiveAt)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

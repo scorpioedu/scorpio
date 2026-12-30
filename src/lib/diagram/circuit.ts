@@ -17,6 +17,7 @@
 // groups and drawn as rungs between a top and a bottom rail. A circuit that is not series-parallel
 // (a bridge) needs `at`.
 
+import { ink } from "./ink";
 import { type Circuit, type CircuitElement, circuitFromDoc, solveCircuit } from "./circuit-solve";
 import { type DgError, type Doc } from "./parse";
 import { ACCENT, arrow, f1, line, plain, poly, text, textWidth, wrap, type P } from "./svg";
@@ -198,6 +199,11 @@ export function renderCircuit(
         break;
       }
       case "capacitor":
+        body += poly(
+          [L(-4, -11), L(4, -11), L(4, 11), L(-4, 11)],
+          true,
+          ` fill="${ink("light")}" stroke="none"`,
+        );
         body += line(L(-4, -11), L(-4, 11), ` stroke-width="2"`);
         body += line(L(4, -11), L(4, 11), ` stroke-width="2"`);
         break;
@@ -212,7 +218,7 @@ export function renderCircuit(
         break;
       }
       case "bulb": {
-        body += `<circle cx="${f1(M[0])}" cy="${f1(M[1])}" r="12" fill="none"/>`;
+        body += `<circle cx="${f1(M[0])}" cy="${f1(M[1])}" r="12" fill="${ink("light")}"/>`;
         const k = 12 * Math.SQRT1_2;
         body += line([M[0] - k, M[1] - k], [M[0] + k, M[1] + k]);
         body += line([M[0] - k, M[1] + k], [M[0] + k, M[1] - k]);
@@ -228,7 +234,7 @@ export function renderCircuit(
       }
       case "ammeter":
       case "voltmeter":
-        body += `<circle cx="${f1(M[0])}" cy="${f1(M[1])}" r="12" fill="none"/>`;
+        body += `<circle cx="${f1(M[0])}" cy="${f1(M[1])}" r="12" fill="${ink("light")}"/>`;
         body += `<text x="${f1(M[0])}" y="${f1(M[1] + 0.5)}" text-anchor="middle" dominant-baseline="middle" stroke="none" font-size="13">${el.type === "ammeter" ? "A" : "V"}</text>`;
         break;
       case "gap":

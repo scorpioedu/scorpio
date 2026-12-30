@@ -25,6 +25,7 @@ export function DueDateChip({
   allowClear = true,
   disabled = false,
   prefix = "Due",
+  triggerLabel,
   className,
 }: {
   due: Date | null;
@@ -33,6 +34,7 @@ export function DueDateChip({
   allowClear?: boolean;
   disabled?: boolean;
   prefix?: string;
+  triggerLabel?: React.ReactNode;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -57,7 +59,11 @@ export function DueDateChip({
       <PopoverTrigger asChild disabled={disabled || saving}>
         <button
           type="button"
-          aria-label={due ? `${label}. Change due date` : "Set a due date"}
+          aria-label={
+            due
+              ? `${label} at ${due.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}${state === "past" ? ", past due" : state === "soon" ? ", due soon" : ""}. Change due date`
+              : "Set a due date"
+          }
           className={cn(
             "inline-flex items-center gap-1.5 rounded-full border border-transparent px-2 py-0.5 text-xs font-medium transition-colors hover:border-border hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
             tone[state],
@@ -69,8 +75,13 @@ export function DueDateChip({
           ) : (
             <ClickIcon icon={AnimatedCalendarDays} className="size-3.5" />
           )}
-          {label}
-          {state === "past" && <span className="font-normal">· past</span>}
+          {triggerLabel ?? (
+            <>
+              {label}
+              {state === "past" && <span className="font-normal">· past due</span>}
+              {state === "soon" && <span className="font-normal">· soon</span>}
+            </>
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">

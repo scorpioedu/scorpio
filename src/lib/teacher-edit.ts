@@ -27,6 +27,22 @@ export function dueState(due: Date | null, now: Date = new Date()): DueState {
   return ms <= 2 * 24 * 60 * 60 * 1000 ? "soon" : "later";
 }
 
+/** For a nearest-deadline list, put upcoming dates, past dates, then undated work. */
+export function dueGroup(date: Date | null, now: Date): number {
+  const state = dueState(date, now);
+  if (state === "none") return 2;
+  return state === "past" ? 1 : 0;
+}
+
+/** Nearest upcoming deadline first, then the most recent past deadline. */
+export function compareDueSoonest(a: Date | null, b: Date | null, now: Date): number {
+  const group = dueGroup(a, now);
+  const groupOrder = group - dueGroup(b, now);
+  if (groupOrder !== 0) return groupOrder;
+  if (!a || !b) return 0;
+  return group === 1 ? b.getTime() - a.getTime() : a.getTime() - b.getTime();
+}
+
 /** "Tue, Nov 18" (adds the year when it is not this year's). */
 export function shortDue(due: Date, now: Date = new Date()): string {
   return due.toLocaleDateString(undefined, {

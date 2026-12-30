@@ -47,7 +47,7 @@ const polylines = (svg: string): Pt[][] =>
 const fieldLines = (svg: string): Pt[][] =>
   [
     ...svg.matchAll(
-      /<g fill="none" stroke="var\(--dg-accent,#2563eb\)" stroke-width="1.2">(.*?)<\/g>/g,
+      /<g fill="none" stroke="var\(--dg-accent,#6546ce\)" stroke-width="1.2">(.*?)<\/g>/g,
     ),
   ].flatMap((g) => polylines(g[1]));
 const dashed = (svg: string): Pt[][] =>

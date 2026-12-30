@@ -18,6 +18,7 @@
 // missing, so it is not checked). Sizes of 1 throughout make no claim and are not checked.
 // Torque is counter-clockwise positive, in (size × distance) units.
 
+import { ink } from "./ink";
 import { type Cmd, type DgError, type Doc } from "./parse";
 import { f1, plain, poly, wrap, type P } from "./svg";
 import { Canvas, type Anchor, argNum, dimMark, finish, fmt, kvNum, unknownWords } from "./kit";
@@ -266,17 +267,14 @@ export function renderRigid(
   const end: P = [L * K * u[0], L * K * u[1]];
   if (disc) {
     cv.add(
-      `<circle cx="0" cy="0" r="${f1(R * K)}" fill="currentColor" fill-opacity=".06" stroke-width="2"/>`,
+      `<circle cx="0" cy="0" r="${f1(R * K)}" fill="${ink("light")}" stroke-width="2"/>`,
       [-R * K, -R * K],
       [R * K, R * K],
     );
     cv.add(`<circle cx="0" cy="0" r="4" stroke="none"/>`);
   } else {
     const corners = [pt([0, 0], 0, T), pt(end, 0, T), pt(end, 0, -T), pt([0, 0], 0, -T)];
-    cv.add(
-      poly(corners, true, ` fill="currentColor" fill-opacity=".06" stroke-width="2"`),
-      ...corners,
-    );
+    cv.add(poly(corners, true, ` fill="${ink("light")}" stroke-width="2"`), ...corners);
     const prop = (a: P, hinge: boolean) => {
       const top: P = [a[0], a[1] + (hinge ? 0 : T / Math.max(0.35, Math.cos(rad(tilt))))];
       const base = top[1] + (hinge ? 30 : 24);
@@ -288,6 +286,13 @@ export function renderRigid(
         ),
         [top[0] - 16, base],
         [top[0] + 16, base],
+      );
+      cv.add(
+        poly(
+          [top, [top[0] - 12, base], [top[0] + 12, base]],
+          true,
+          ` fill="${ink("medium")}" stroke="none"`,
+        ),
       );
       cv.line([top[0] - 17, base], [top[0] + 17, base], ` stroke-width="1.75"`);
       for (let x = -14; x <= 14; x += 7)

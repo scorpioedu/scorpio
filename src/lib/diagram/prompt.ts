@@ -52,6 +52,7 @@ f down F_g 1                direction, label, relative length; f 30 T ang=\theta
   scene: String.raw`scene                       world units, y up; a block is 1 wide; keep scenes 3–8 wide
 ground 0..5 (y=0)  wall 0 0..2  ceil 3 -1..1  surf x,y x,y (x,y..)
 block A 2,0 (w= h=) "m"     bottom-centre at the point; or block A on=R t=.5
+cart C 2,0 "m"              like block, wheels touch the surface
 ball B 1,1 r=.3  pulley P 4,3 r=.3  incline R 0,0 30 5 (flip)  pend Q 0,3 1.5 20  loop L 5,1 1
 rope p p  rod p p  spring p p  dash p p  hinge p  dot p "lbl"  text p "lbl"
 f p dir len "lbl"  ang p a0 a1 "θ"  dim p p "L" (off=-14)

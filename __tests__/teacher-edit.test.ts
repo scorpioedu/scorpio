@@ -1,4 +1,11 @@
-import { addDays, chooseClass, dueOnDay, dueState, sameDay } from "../src/lib/teacher-edit";
+import {
+  addDays,
+  chooseClass,
+  compareDueSoonest,
+  dueOnDay,
+  dueState,
+  sameDay,
+} from "../src/lib/teacher-edit";
 
 describe("teacher editing helpers", () => {
   it("keeps the previous time of day when a new day is picked", () => {
@@ -18,6 +25,22 @@ describe("teacher editing helpers", () => {
     expect(dueState(new Date(2026, 10, 16), now)).toBe("past");
     expect(dueState(new Date(2026, 10, 18), now)).toBe("soon");
     expect(dueState(new Date(2026, 10, 30), now)).toBe("later");
+  });
+
+  it("sorts upcoming deadlines ahead of overdue work and undated assignments", () => {
+    const now = new Date(2026, 10, 17, 12);
+    const soon = new Date(2026, 10, 17, 14);
+    const later = new Date(2026, 10, 20);
+    const recentPast = new Date(2026, 10, 16);
+    const oldPast = new Date(2026, 9, 1);
+    const dates = [oldPast, null, later, recentPast, soon];
+    expect(dates.sort((a, b) => compareDueSoonest(a, b, now))).toEqual([
+      soon,
+      later,
+      recentPast,
+      oldPast,
+      null,
+    ]);
   });
 
   it("chooses the URL class, then the remembered one, then the first", () => {

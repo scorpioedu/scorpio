@@ -16,16 +16,24 @@ import {
   CircleLink,
   PrimaryPill,
   SecondaryPill,
+  label,
   Section,
   Split,
   statement,
 } from "@/components/landing/split-kit";
-import { FreeWord } from "@/components/landing/split-sections";
+import { HalftoneFree } from "@/components/landing/reaching-hands";
+import { creditAmount, minimumTopUp } from "@/lib/public-pricing";
+import {
+  ANNUAL_CAP_CENTS,
+  MIN_STUDENTS,
+  REFERRER_CENTS,
+  WELCOME_CENTS,
+} from "../../../functions/src/referral-rules";
 
 /*
  * Pricing, in the home page's format: three sections. Free (the halftone "free" and the two plan
  * cards), AI at cost (three plain facts, the rates table and the referral), then the questions.
- * Every number comes from plan-cards.tsx, so this page and the home page never disagree.
+ * Prices follow the same policy constants as the homepage and the billing service.
  */
 
 const facts = [
@@ -34,12 +42,12 @@ const facts = [
     body: "Every network gets it, whether or not you top up. It does not carry over.",
   },
   {
-    title: "Top up from $5",
+    title: `Top up from ${minimumTopUp}`,
     body: "Polar's processing fee is shown before you pay. Paid credit never expires, and schools can pay by invoice.",
   },
   {
     title: "Refer a colleague",
-    body: "You get $5 of AI and they get $2, once their first class has results.",
+    body: `Refer a teacher in another network. Once they have ${MIN_STUDENTS} students and class results, their network gets ${creditAmount(WELCOME_CENTS)} in AI credit and yours gets ${creditAmount(REFERRER_CENTS)}, up to ${creditAmount(ANNUAL_CAP_CENTS)} per year for your referrals.`,
   },
 ];
 
@@ -51,33 +59,43 @@ export default function PricingPage() {
     >
       <SiteHeader />
 
-      <main className="relative isolate overflow-x-clip pt-14">
+      <main id="main" className="relative isolate overflow-x-clip pt-14">
         <ColumnGuides />
         <HomeScrollReveal />
 
         {/* ── Free ──────────────────────────────────────────────────────── */}
-        <Section labelledBy="pricing-heading">
-          <div data-scroll-reveal className={reveal.stagger}>
-            <Split id="pricing-heading" heading="Pricing">
-              <p className={statement}>
-                Nothing to teach with
-                <span className="block text-muted-foreground">
-                  AI is optional, and paid at what it costs us
-                </span>
-              </p>
-              <div className="mt-10 flex flex-wrap gap-3">
-                <PrimaryPill href="/request-access">Request teacher access</PrimaryPill>
-                <SecondaryPill href="/contact">Pay by invoice</SecondaryPill>
+        <section aria-labelledby="pricing-heading" className="border-b border-border/60">
+          <div className="mx-auto max-w-6xl px-5 py-9 sm:px-8 sm:py-16 lg:py-[5.5rem]">
+            <div className="grid gap-4 md:grid-cols-2 md:gap-12">
+              <div className="flex items-start justify-between md:block">
+                <h1 id="pricing-heading" className={label}>
+                  Pricing
+                </h1>
+                <div className="-mt-2 w-[55%] max-w-48 md:-ml-2 md:mt-4 md:w-[85%] md:max-w-none">
+                  <HalftoneFree />
+                </div>
               </div>
-            </Split>
-          </div>
+              <div>
+                <p className={statement}>
+                  Teaching with Scorpio is free.
+                  <span className="block text-muted-foreground">AI is optional.</span>
+                </p>
+                <p className="mt-4 max-w-[455px] text-base leading-relaxed text-foreground/80 md:mt-5 md:text-lg">
+                  Assign problems, grade work, and see what to reteach. Each network also gets{" "}
+                  {freeMonthly} in AI credit every month.
+                </p>
+                <div className="mt-6 flex flex-wrap gap-3 md:mt-8">
+                  <PrimaryPill href="/request-access">Request teacher access</PrimaryPill>
+                  <SecondaryPill href="/contact">Ask about invoices</SecondaryPill>
+                </div>
+              </div>
+            </div>
 
-          <FreeWord className="mt-20 sm:mt-28" />
-
-          <div data-scroll-reveal className="mt-20 sm:mt-28">
-            <PlanCards />
+            <div className="mt-8 md:mt-20">
+              <PlanCards />
+            </div>
           </div>
-        </Section>
+        </section>
 
         {/* ── AI at cost ────────────────────────────────────────────────── */}
         <Section labelledBy="billing-heading">
@@ -106,8 +124,8 @@ export default function PricingPage() {
             ))}
           </div>
 
-          <div data-scroll-reveal className="mt-16 overflow-x-auto rounded-xl border border-border">
-            <table className="w-full min-w-[560px] border-collapse text-left text-[15px]">
+          <div data-scroll-reveal className="mt-12 rounded-xl border border-border sm:mt-16">
+            <table className="hidden w-full border-collapse text-left text-[15px] md:table">
               <caption className="sr-only">{`${aiModelName} rates and what a dollar buys`}</caption>
               <thead>
                 <tr className="border-b border-border font-mono text-xs lowercase text-muted-foreground">
@@ -140,11 +158,31 @@ export default function PricingPage() {
                 ))}
               </tbody>
             </table>
+            <ul className="divide-y md:hidden" aria-label={`${aiModelName} rates`}>
+              {aiRates.map((rate) => (
+                <li key={rate.period} className="p-5">
+                  <h3 className="font-medium">{rate.period}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    About {rate.hintsPerDollar.toLocaleString("en-US")} Raise hints per $1
+                  </p>
+                  <dl className="mt-4 space-y-1 text-sm">
+                    <div className="flex justify-between gap-2">
+                      <dt>Per 1M input tokens</dt>
+                      <dd className="tabular-nums">{rate.input}</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt>Per 1M output tokens</dt>
+                      <dd className="tabular-nums">{rate.output}</dd>
+                    </div>
+                  </dl>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
             <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              {`${aiModelName}. A Raise hint costs ${aiHintCost}. Hint counts are estimates from the average hint so far. Google Classroom and Canvas integrations are not built yet, and Scorpio does not claim blanket FERPA or COPPA certification.`}
+              {`${aiModelName}. A Raise hint costs ${aiHintCost}. Hint counts are estimates from the average hint so far.`}
             </p>
             <CircleLink href="/contact" className="shrink-0">
               Ask about invoices

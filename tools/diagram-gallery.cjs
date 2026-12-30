@@ -26,6 +26,7 @@ Module._extensions[".ts"] = (module, filename) => {
 const root = path.join(__dirname, "..");
 const { render } = require(path.join(root, "src/lib/diagram/index.ts"));
 const { labelOverlaps } = require(path.join(root, "src/lib/diagram/check.ts"));
+const { scopeDiagram } = require(path.join(root, "src/lib/diagram/ink.ts"));
 const { isSafeSvg } = require(path.join(root, "src/lib/diagram/safe.ts"));
 
 /** [kind, title, source]. New kinds first; two of each older kind at the end as a reference. */
@@ -510,7 +511,7 @@ pivot 2
 f 0 down F_1 3
 f 4 down F_2 2`],
   // ---- older kinds, as a regression reference ----
-  ["plot", "v-t graph", `plot x=t[s] y=v[m/s]\nseg 0,12 6,0 10,-8\nshade 0..6\npt 6,0 "A"`],
+  ["plot", "v-t graph", `plot x=t[s] y=v[m/s]\nseg 0,12 6,0 10,-8\nshade 0..6\npt 6,0 "A"\nxt 6 10\nyt -8 12`],
   ["plot", "Function", `plot x=t[s] y=x[m]\nfn 0.15*cos(8*t) 0..1.6`],
   [
     "plot",
@@ -519,6 +520,11 @@ f 4 down F_2 2`],
   ],
   ["fbd", "Block on an incline", `fbd box "m" tilt=30\nf down F_g 1.2\nf 120 F_N 1\nf 30 f_s 0.6`],
   ["fbd", "Hanging mass", `fbd dot "m"\nf up T 1\nf down F_g 1`],
+  [
+    "scene",
+    "Cart on a track",
+    `scene\nincline R 0,0 20 5\ncart C on=R t=.5 w=1.5 h=.7 "0.25 kg"`,
+  ],
   [
     "scene",
     "Atwood machine",
@@ -596,10 +602,10 @@ function main() {
         ),
         ...(safe ? [] : [`<li class="err">isSafeSvg rejected this output</li>`]),
       ].join("");
-      const panel = r.svg || `<div class="none">not drawn</div>`;
+      const panel = (theme) => (safe && scopeDiagram(r.svg, `gallery-${i}-${theme}`)) || `<div class="none">not drawn</div>`;
       cards += `<section>
   <h2><span class="kind">${kind}</span> ${esc(title)}</h2>
-  <div class="panels"><div class="panel light">${panel}</div><div class="panel dark">${panel}</div></div>
+  <div class="panels"><div class="panel light">${panel("light")}</div><div class="panel dark">${panel("dark")}</div></div>
   <div class="meta"><pre>${esc(src)}</pre><div>
   <p class="alt"><b>alt:</b> ${esc(r.alt)}</p>
   <ul>${notes}</ul>
@@ -616,8 +622,8 @@ function main() {
   section{background:#fff;border:1px solid #e4e4e7;border-radius:10px;padding:14px;margin:0 0 18px}
   .panels{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .panel{display:flex;justify-content:center;align-items:center;border-radius:8px;padding:16px;min-height:80px;overflow-x:auto;border:1px solid #e4e4e7}
-  .light{background:#fff;color:#18181b;--dg-bg:#fff;--dg-accent:#2563eb}
-  .dark{background:#18181b;color:#e4e4e7;--dg-bg:#18181b;--dg-accent:#7aa2ff;border-color:#18181b}
+  .light{background:#fff;color:#18181b;--dg-bg:#fff;--dg-accent:#6546ce}
+  .dark{background:#18181b;color:#e4e4e7;--dg-bg:#18181b;--dg-accent:#c1afff;border-color:#18181b}
   .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
   pre{margin:0;background:#f4f4f5;border-radius:6px;padding:10px;font:12px/1.5 ui-monospace,monospace;overflow-x:auto}
   ul{margin:6px 0;padding-left:18px} .err{color:#b91c1c} .warn{color:#92400e} .alt{margin:0;color:#3f3f46} .stats{margin:4px 0 0;color:#71717a;font-size:12px}

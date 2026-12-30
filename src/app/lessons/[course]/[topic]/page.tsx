@@ -69,7 +69,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       type: "article",
       images: OG_IMAGE,
     },
-    twitter: { card: "summary_large_image", title, description },
+    twitter: { card: "summary_large_image", images: OG_IMAGE, title, description },
   };
 }
 
@@ -85,7 +85,16 @@ function sectionsOf(guide: TopicGuide): NavSection[] {
     guide.tryIt && "Try it",
     guide.prerequisites?.length && "Builds on",
   ].filter((t): t is string => typeof t === "string");
-  return titles.map((title) => ({ id: guideSectionId(title), title }));
+  const introduction = guide.picture
+    ? guide.picture.diagram.startsWith("ray ")
+      ? "Ray diagram"
+      : "Diagram"
+    : "Overview";
+  return [
+    { id: "lesson-overview", title: introduction },
+    ...titles.map((title) => ({ id: guideSectionId(title), title })),
+    { id: "lesson-practice", title: "Practice problems" },
+  ];
 }
 
 function minutesToRead(guide: TopicGuide): number {
@@ -185,10 +194,21 @@ function TopicLesson({ page }: { page: PublicTopicPage }) {
         ]}
       />
 
+      <div className={cn(wrap, "pt-4 lg:py-10")}>
+        <Breadcrumbs
+          className="[&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center max-sm:[&_li:first-child]:hidden max-sm:[&_li:nth-child(2)>svg]:hidden lg:[&_a]:min-h-0"
+          items={[
+            { label: "Study", href: "/lessons" },
+            { label: course.name, href: course.href },
+            { label: unit.title, href: unit.href },
+          ]}
+        />
+      </div>
+
       <div
         className={cn(
           wrap,
-          "grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:gap-14 lg:pt-10",
+          "grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-16 xl:gap-20",
         )}
       >
         <LessonNav
@@ -205,35 +225,18 @@ function TopicLesson({ page }: { page: PublicTopicPage }) {
           topics={unit.topics.map((t) => ({ id: t.id, title: t.title, href: t.href }))}
           active={topic.id}
           sections={sections}
+          minutes={minutesToRead(guide)}
         />
 
-        <article data-lessons-enter className="min-w-0 max-w-3xl pb-20 pt-8 sm:pb-28 lg:pt-0">
-          <header className="border-b border-border pb-8">
-            <Breadcrumbs
-              items={[
-                { label: "Lessons", href: "/lessons" },
-                { label: course.name, href: course.href },
-                { label: `Unit ${unit.unit}`, href: unit.href },
-              ]}
-            />
-            <p className="mt-8 font-mono text-sm tabular-nums text-primary">Topic {topic.id}</p>
-            <h1 className="mt-2 text-balance text-[clamp(2rem,4.2vw,3.1rem)] font-medium leading-[1.06] tracking-[-0.04em]">
+        <article data-lessons-enter className="min-w-0 max-w-3xl pb-20 pt-5 sm:pb-28 lg:pt-0">
+          <header id="lesson-overview" className="scroll-mt-28">
+            <h1 className="text-balance text-[clamp(1.875rem,3.6vw,2.5rem)] font-semibold leading-[1.15] tracking-[-0.04em]">
               {topic.title}
             </h1>
-            <p className="mt-4 text-pretty text-lg leading-relaxed text-muted-foreground">
-              {topic.summary}
-            </p>
-            <p className="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <span>{minutesToRead(guide)} min read</span>
-              <span aria-hidden>·</span>
-              <span>{guide.workedExamples.length} worked examples</span>
-              <span aria-hidden>·</span>
-              <span>{guide.checkYourself.length} questions to check yourself</span>
-            </p>
             {warmUp && (
               <Link
                 href={activityPath(warmUp)}
-                className="mt-3 inline-flex items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <Presentation aria-hidden className="size-4" />
                 Teaching this topic? Open the 5-minute warm-up
@@ -241,7 +244,7 @@ function TopicLesson({ page }: { page: PublicTopicPage }) {
             )}
           </header>
 
-          <div className="pt-8">
+          <div className="pt-3 [&_section[id]]:scroll-mt-28">
             <LessonTopic
               curriculumId={course.id}
               course={course.apCourse}
@@ -250,12 +253,13 @@ function TopicLesson({ page }: { page: PublicTopicPage }) {
             />
           </div>
 
-          <TopicPractice
-            className="mt-16"
-            course={course.id}
-            topic={topic.id}
-            heading={`Practice problems: ${topic.id} ${topic.title}`}
-          />
+          <div id="lesson-practice" className="mt-16 scroll-mt-28">
+            <TopicPractice
+              course={course.id}
+              topic={topic.id}
+              heading={`Practice problems: ${topic.id} ${topic.title}`}
+            />
+          </div>
 
           <AccountBand className="mt-6" next={studentGuideHref(course.id, unit.unit, topic.id)} />
 
@@ -318,7 +322,7 @@ function StepLink({
           <ClickIcon
             icon={AnimatedArrowLeft}
             aria-hidden
-            className="size-3.5 transition-transform group-hover:-translate-x-0.5"
+            className="size-3.5 motion-safe:transition-transform motion-safe:group-hover:-translate-x-0.5"
           />
         )}
         {dir === "prev" ? "Previous" : "Next"}
@@ -326,7 +330,7 @@ function StepLink({
           <ClickIcon
             icon={AnimatedArrowRight}
             aria-hidden
-            className="size-3.5 transition-transform group-hover:translate-x-0.5"
+            className="size-3.5 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5"
           />
         )}
       </span>

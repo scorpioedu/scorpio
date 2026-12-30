@@ -232,7 +232,7 @@ export default function NetworkPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to get response");
       setLimitsMessages((prev) => [...prev, { role: "assistant", content: data.text }]);
-    } catch (e: unknown) {
+    } catch {
       setLimitsMessages((prev) => [
         ...prev,
         {
@@ -391,21 +391,16 @@ export default function NetworkPage() {
     if (authLoading) return;
 
     if (user && profile?.organizationId) {
-      fetchNetworkInfo();
+      void fetchNetworkInfo(profile.organizationId);
     } else {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the spinner when there is no organisation to load
       setLoading(false);
     }
   }, [user, profile, authLoading]);
 
-  async function fetchNetworkInfo() {
-    if (!profile?.organizationId) {
-      setLoading(false);
-      return;
-    }
-
+  async function fetchNetworkInfo(organizationId: string) {
     try {
-      const orgRef = doc(db, "organizations", profile.organizationId);
+      const orgRef = doc(db, "organizations", organizationId);
       const orgSnap = await getDoc(orgRef);
       if (orgSnap.exists()) {
         setOrganization({ id: orgSnap.id, ...orgSnap.data() } as Organization);
@@ -414,7 +409,7 @@ export default function NetworkPage() {
       const membersSnap = await getDocs(
         query(
           collection(db, "users"),
-          where("organizationId", "==", profile.organizationId),
+          where("organizationId", "==", organizationId),
           where("role", "==", "teacher"),
         ),
       );
@@ -644,19 +639,17 @@ export default function NetworkPage() {
                       Invite Colleague
                     </Button>
                   )}
-                  {isOwner && (
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="sm"
-                      className="h-9 gap-2 text-xs font-semibold rounded-xl cursor-pointer"
-                    >
-                      <Link href="/teacher/network/billing">
-                        <ClickIcon icon={AnimatedCreditCard} className="h-3.5 w-3.5" />
-                        Billing & Plan
-                      </Link>
-                    </Button>
-                  )}
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="h-9 gap-2 rounded-xl text-xs font-semibold max-md:h-11"
+                  >
+                    <Link href="/teacher/network/billing">
+                      <ClickIcon icon={AnimatedCreditCard} className="h-3.5 w-3.5" />
+                      Billing
+                    </Link>
+                  </Button>
                 </>
               )}
               <Button

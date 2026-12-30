@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
-import { FREE_MONTHLY_CENTS } from "../../../functions/src/budget-policy";
+import { freeMonthly, minimumTopUp } from "@/lib/public-pricing";
 import { activeProviderInfo, estimateHintsFor, usd } from "@/lib/ai/provider-info";
-import { card } from "./split-kit";
+export { freeMonthly } from "@/lib/public-pricing";
 
 /*
  * Scorpio's pricing, shown on the home page and on /pricing from this one file so the two never
@@ -30,57 +30,53 @@ export const aiCompany = provider.company;
 /** What an average Raise hint costs, in words. */
 export const aiHintCost = provider.hintCostPhrase;
 
-export const freeMonthly = `$${(FREE_MONTHLY_CENTS / 100).toFixed(0)}`;
-
-const free = [
-  "Every published problem set",
-  "Auto-grading and the class misconception report",
-  "Department sharing and shared Waypoints",
-  "Optional AI: draft problems, rubrics and grades, and Raise if you turn it on",
-];
-
-const atCost = [
-  `${freeMonthly} of AI free every month for every network`,
-  "Top up from $5; paid credit never expires",
-  `No markup: you pay ${provider.company}'s exact cost`,
-  "Schools can pay by invoice",
-];
-
 const cards = [
   {
-    name: "Free",
-    audience: "For every teacher",
+    name: "Teaching tools",
     price: "$0",
-    detail: "No card, no seat fees",
-    includes: free,
+    detail: "No card or per-student fees",
+    includes: [
+      "All four AP Physics courses",
+      "Problem sets and automatic grading",
+      "Class misconception reports",
+    ],
   },
   {
-    name: "AI at cost",
-    audience: "Prepaid balance",
+    name: "Optional AI",
     price: freeMonthly,
-    detail: "of AI free each month",
-    includes: atCost,
+    detail: "in monthly credit per network",
+    includes: [
+      "AI hints and drafting tools",
+      `Top up from ${minimumTopUp} at provider cost`,
+      "Paid credit never expires",
+    ],
   },
 ];
 
 export function PlanCards() {
   return (
-    <ul role="list" className="grid list-none gap-2 md:grid-cols-2">
+    <ul role="list" className="grid list-none gap-3.5 md:grid-cols-2">
       {cards.map((p) => (
-        <li key={p.name} className={`${card} flex flex-col`}>
-          <div className="flex items-baseline justify-between gap-4">
-            <h3 className="text-lg font-medium">{p.name}</h3>
-            <p className="text-right text-sm text-muted-foreground">{p.audience}</p>
-          </div>
-          <p className="mt-6 flex items-baseline gap-2">
-            <span className="text-[2.1rem] font-medium tracking-tight">{p.price}</span>
-            <span className="text-muted-foreground">{p.detail}</span>
+        <li
+          key={p.name}
+          className="flex flex-col rounded-[21px] border bg-card px-5 py-6 lg:px-8 lg:py-8"
+        >
+          <h2 className="text-xl font-medium tracking-tight">{p.name}</h2>
+          <p className="mt-3.5 flex flex-1 items-baseline gap-3 pb-5 lg:mt-4 lg:pb-6">
+            <span className="text-4xl font-medium tracking-[-0.05em] lg:text-[42px]">
+              {p.price}
+            </span>
+            <span className="text-[15px] leading-snug text-muted-foreground lg:text-base">
+              {p.detail}
+            </span>
           </p>
-          <span aria-hidden="true" className="min-h-8 flex-1" />
-          <ul role="list" className="grid list-none gap-3 border-t border-border pt-5 text-[15px]">
+          <ul
+            role="list"
+            className="grid list-none gap-3 border-t border-border pt-5 text-[15px] lg:text-base"
+          >
             {p.includes.map((f) => (
               <li key={f} className="flex items-start gap-3">
-                <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />
+                <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-accent-foreground" />
                 {f}
               </li>
             ))}

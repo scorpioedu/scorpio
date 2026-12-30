@@ -125,6 +125,7 @@ describe("student-portal-context", () => {
       "/student/grades",
       "/student/assignment-view",
       "/student/study",
+      "/student/study/progress",
       "/student/courses/ap-physics-1/unit-1",
     ])
       expect(routeNeedsPortalData(path)).toBe(true);

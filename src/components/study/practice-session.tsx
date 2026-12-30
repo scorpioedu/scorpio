@@ -1,15 +1,16 @@
 "use client";
+import { typesetQuantities } from "@/lib/physics-typography";
 
 // One practice run: problems one at a time, checked as soon as the student answers, with the
 // misconception a wrong answer points to and the worked solution. Used by the lesson pages (signed
 // out or in) and by Study in the student app.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { problemFigure, ProblemFigure } from "@/components/student/problem-figure";
 import { Check, X } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
 import { ChevronDownIcon as AnimatedChevronDown } from "@animateicons/react/lucide/chevron-down-icon";
 import { RotateCcwIcon as AnimatedRotateCcw } from "@animateicons/react/lucide/rotate-ccw-icon";
-import { track } from "@vercel/analytics";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LazyMarkdownRenderer } from "@/components/lazy-markdown-renderer";
@@ -100,16 +101,7 @@ export function PracticeSession({
         setResults((prev) => [...prev, result]);
         onAnswered?.(result);
       }}
-      onNext={() => {
-        if (index === problems.length - 1)
-          // Counts only, nothing about the student (Vercel Web Analytics is cookieless).
-          track("Study run finished", {
-            total: results.length,
-            right: results.filter((r) => r.reply.correct).length,
-            saved: results.some((r) => r.reply.saved),
-          });
-        setIndex((i) => i + 1);
-      }}
+      onNext={() => setIndex((i) => i + 1)}
       last={index === problems.length - 1}
     />
   );
@@ -146,10 +138,20 @@ function ProblemCard({
   const [error, setError] = useState<string | null>(null);
   const [showSolution, setShowSolution] = useState(false);
   const inputId = useId();
-  const nextButtonRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!step) return;
+    cardRef.current?.focus({ preventScroll: true });
+    cardRef.current?.scrollIntoView({ block: "start" });
+  }, [step]);
+  const figure = problemFigure(problem.text);
+  const feedbackRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (reply) nextButtonRef.current?.focus({ preventScroll: true });
+    if (reply) {
+      feedbackRef.current?.focus({ preventScroll: true });
+      feedbackRef.current?.scrollIntoView({ block: "start" });
+    }
   }, [reply]);
 
   const submit = async () => {
@@ -169,12 +171,22 @@ function ProblemCard({
   };
 
   return (
-    <div className={cn("space-y-5 rounded-2xl border border-border p-4 sm:p-6", className)}>
-      <div className="flex items-baseline justify-between gap-4 text-xs text-muted-foreground">
-        <span className="min-w-0 truncate">{label}</span>
+    <div
+      ref={cardRef}
+      tabIndex={-1}
+      className={cn(
+        "scroll-mt-20 space-y-5 rounded-2xl border border-border p-4 outline-none sm:p-6",
+        className,
+      )}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-4 text-sm text-muted-foreground">
+        <span className="min-w-0">{label || `Problem ${step + 1} of ${total}`}</span>
         <StepDots step={step} total={total} outcomes={outcomes} />
       </div>
-      <LazyMarkdownRenderer className="text-base">{problem.text}</LazyMarkdownRenderer>
+      {figure && <ProblemFigure kind={figure} />}
+      <LazyMarkdownRenderer className="text-[17px] leading-relaxed">
+        {typesetQuantities(problem.text)}
+      </LazyMarkdownRenderer>
 
       <form
         onSubmit={(e) => {
@@ -184,7 +196,7 @@ function ProblemCard({
         className="space-y-4"
       >
         {problem.type === "multiple-choice" ? (
-          <fieldset className="relative space-y-2" disabled={!!reply}>
+          <fieldset className="relative space-y-2" disabled={checking || !!reply}>
             <legend className="sr-only">Choose an answer</legend>
             {problem.options?.map((option, i) => {
               const chosen = answer === option;
@@ -199,7 +211,7 @@ function ProblemCard({
                     chosen && !reply && "border-primary bg-primary/5",
                     reply && isKey && "border-emerald-600/60 bg-emerald-600/5",
                     reply && chosen && !reply.correct && "border-destructive/60 bg-destructive/5",
-                    reply && "cursor-default",
+                    (reply || checking) && "cursor-default",
                   )}
                 >
                   <input
@@ -235,8 +247,8 @@ function ProblemCard({
               placeholder="e.g. 4.2 m/s"
               autoComplete="off"
               inputMode="text"
-              disabled={!!reply}
-              className="max-w-xs"
+              disabled={checking || !!reply}
+              className="h-12 max-w-md rounded-xl text-base"
             />
             <p className="text-xs text-muted-foreground">A number with its unit, if it has one.</p>
           </div>
@@ -256,11 +268,16 @@ function ProblemCard({
       </form>
 
       {reply && (
-        <div className="space-y-4" aria-live="polite">
+        <div
+          ref={feedbackRef}
+          tabIndex={-1}
+          className="space-y-4 scroll-mt-20 outline-none"
+          aria-live="polite"
+        >
           <div
             className={cn(
-              "flex items-start gap-3 rounded-xl px-4 py-3 text-sm",
-              reply.correct ? "bg-emerald-600/10" : "bg-destructive/10",
+              "flex items-start gap-3 rounded-2xl px-4 py-4 text-base motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
+              reply.correct ? "bg-emerald-600/10" : "bg-amber-500/10",
             )}
           >
             {reply.correct ? (
@@ -268,17 +285,34 @@ function ProblemCard({
             ) : (
               <X aria-hidden className="mt-0.5 size-4 shrink-0 text-destructive" />
             )}
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
               <p className="font-medium">
-                {reply.correct ? "Right." : reply.fraction > 0 ? "Almost." : "Not quite."}
+                {reply.correct ? "Correct" : reply.fraction > 0 ? "Almost." : "Not quite."}
               </p>
-              {!reply.correct && reply.feedback && !/^Incorrect\.?$/.test(reply.feedback) && (
-                <p className="text-muted-foreground">{reply.feedback}</p>
+              {reply.correct && (
+                <LazyMarkdownRenderer noProse className="text-sm leading-relaxed [&_p]:m-0">
+                  {figure === "crate"
+                    ? "The rope pulls partly upward, so the floor supports less than the crate’s full weight."
+                    : figure === "cart"
+                      ? "Kinetic energy scales with the square of the measured speed."
+                      : typesetQuantities(reply.answer)}
+                </LazyMarkdownRenderer>
+              )}
+              {!reply.correct &&
+                reply.feedback &&
+                !/^Incorrect\.?( Recheck your setup and calculation\.)?$/.test(reply.feedback) && (
+                  <p className="text-muted-foreground">{reply.feedback}</p>
+                )}
+              {!reply.correct && !reply.misconception && reply.solution && (
+                <p className="text-sm">Compare your setup with the first step below.</p>
               )}
               {!reply.correct && (
-                <p className="text-muted-foreground">
-                  The answer is <span className="font-medium text-foreground">{reply.answer}</span>.
-                </p>
+                <div className="space-y-1 text-muted-foreground">
+                  <p>Correct answer</p>
+                  <LazyMarkdownRenderer noProse className="font-medium text-foreground [&_p]:m-0">
+                    {typesetQuantities(reply.answer)}
+                  </LazyMarkdownRenderer>
+                </div>
               )}
             </div>
           </div>
@@ -310,13 +344,13 @@ function ProblemCard({
               </button>
               {showSolution && (
                 <div className="border-t border-border px-4 py-3">
-                  <LazyMarkdownRenderer>{reply.solution}</LazyMarkdownRenderer>
+                  <LazyMarkdownRenderer>{typesetQuantities(reply.solution)}</LazyMarkdownRenderer>
                 </div>
               )}
             </div>
           )}
 
-          <Button ref={nextButtonRef} onClick={onNext}>
+          <Button onClick={onNext}>
             {last ? "See how you did" : "Next problem"}
             <ClickIcon icon={AnimatedArrowRight} aria-hidden className="ml-1 size-4" />
           </Button>
@@ -342,7 +376,7 @@ export function PracticeAgain({ onClick, children }: { onClick: () => void; chil
  */
 function StepDots({ step, total, outcomes }: { step: number; total: number; outcomes: boolean[] }) {
   return (
-    <span className="relative flex shrink-0 items-center gap-1.5">
+    <span className="relative flex min-w-0 flex-wrap items-center gap-1.5">
       <span className="sr-only">
         {step < total ? `Problem ${step + 1} of ${total}` : `${total} problems answered`}
       </span>

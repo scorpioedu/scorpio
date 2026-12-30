@@ -15,6 +15,9 @@ jest.mock("next/link", () => ({
     </a>
   ),
 }));
+jest.mock("@/contexts/student-portal-context", () => ({
+  useStudentPortal: () => ({ dataReady: false }),
+}));
 jest.mock("@/contexts/auth-context", () => ({ useAuth: () => ({ user: { uid: "u1" } }) }));
 jest.mock("@/lib/authenticated-fetch", () => ({ authenticatedFetch: jest.fn() }));
 jest.mock("@/lib/firebase", () => ({ auth: { currentUser: null } }));
@@ -288,6 +291,7 @@ describe("Study home", () => {
       progress: {
         ...base,
         dueCount: 2,
+        dueTopics: ["ap-physics-2:9.1", "ap-physics-1:1.1"],
         answered: 3,
         correct: 2,
         streak: 1,
@@ -312,8 +316,9 @@ describe("Study home", () => {
     expect(html).not.toContain("/student/study/review");
     expect(html).toContain("In review");
     expect(html).toContain("2/3 right");
-    expect(html).toContain(">Streak</dt>");
-    expect(html).toContain("1 day");
+    expect(html).not.toContain(">Streak</dt>");
+    expect(html).toContain("Study practice across all courses");
+    expect(html).toContain("Topic 1.1 title");
     // Only AP Physics 2's units.
     expect(html).toMatch(/aria-label="Course"[^>]*>.*?AP Physics 2/);
     expect(html).not.toContain("Kinematics");

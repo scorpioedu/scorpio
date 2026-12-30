@@ -1,4 +1,5 @@
 "use client";
+import { gradeReleased } from "@/components/student/grade-state";
 
 import { useMemo } from "react";
 import { useRefreshStudentPortalOnOpen, useStudentPortal } from "@/contexts/student-portal-context";
@@ -36,7 +37,15 @@ export function useStudentRoadmap(): StudentRoadmapState {
         dueDate: parseDueDate(assignment.dueDate as DueDateLike | undefined),
       })),
       submissions.flatMap((submission) =>
-        submission.assignmentId ? [{ ...submission, assignmentId: submission.assignmentId }] : [],
+        submission.assignmentId
+          ? [
+              {
+                ...submission,
+                graded: gradeReleased(submission),
+                assignmentId: submission.assignmentId,
+              },
+            ]
+          : [],
       ),
     );
     return roadmap ? { status: "ready", roadmap } : { status: "none" };

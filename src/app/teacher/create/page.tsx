@@ -5,10 +5,9 @@ import { celebrateFirst } from "@/lib/first-time";
 import { invalidateTeacherAssignments } from "@/lib/teacher-portal-cache";
 
 import { useState, useEffect, useRef, Suspense } from "react";
-import { parseAssignmentDefaults } from "@/lib/assignment-defaults";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { doc, deleteDoc } from "firebase/firestore";
+import { doc, runTransaction } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/contexts/auth-context";
 import { useSelectedClass } from "@/contexts/selected-class-context";
@@ -41,7 +40,8 @@ import { QuestionSources } from "@/components/teacher/assignment-editor/question
 import { SettingsFields } from "@/components/teacher/assignment-editor/settings-fields";
 import { StudentPreviewContent } from "@/components/teacher/assignment-editor/student-preview";
 import {
-  DEFAULT_SETTINGS,
+  isDraftCopy,
+  settingsForClass,
   settingsFrom,
   getAssignmentPoints,
   summarisePoints,
@@ -94,60 +94,59 @@ export default function CreateAssignmentPage() {
     <Suspense
       fallback={<RouteLoading layout="editor" label="Loading assignment editor…" heading />}
     >
-      <CreateAssignmentForm />
+      <CreateAssignmentRoute />
     </Suspense>
   );
 }
 
-function CreateAssignmentForm() {
-  const router = useRouter();
+function CreateAssignmentRoute() {
   const searchParams = useSearchParams();
-  const forkId = searchParams?.get("fork");
-  const initialCourseId = searchParams?.get("courseId");
+  const forkCopyId = searchParams?.get("fork") === "true" ? searchParams.get("copy") : null;
+  const initialCourseId = searchParams?.get("courseId") ?? null;
+  return (
+    <CreateAssignmentForm
+      key={JSON.stringify([forkCopyId, initialCourseId])}
+      forkCopyId={forkCopyId}
+      initialCourseId={initialCourseId}
+    />
+  );
+}
+
+function CreateAssignmentForm({
+  forkCopyId,
+  initialCourseId,
+}: {
+  forkCopyId: string | null;
+  initialCourseId: string | null;
+}) {
+  const router = useRouter();
   const { user, profile } = useAuth();
-  const { classes, classId: selectedClassId } = useSelectedClass({ allowAll: true, mirror: false });
+  const {
+    classes,
+    classesError,
+    refreshClasses,
+    classId: selectedClassId,
+  } = useSelectedClass({ allowAll: true, mirror: false });
   // A paper class is worksheets only: it cannot take an online assignment, so it is not offered.
   const courses: CourseItem[] = (classes ?? []).filter((c) => !c.onPaper);
   const [chosenCourseId, setChosenCourseId] = useState("");
-  const selectedCourseId =
-    chosenCourseId ||
-    courses.find((course) => course.id === initialCourseId)?.id ||
-    courses.find((course) => course.id === selectedClassId)?.id ||
-    "";
+  const selectedCourse = chosenCourseId
+    ? courses.find((course) => course.id === chosenCourseId)
+    : (courses.find((course) => course.id === initialCourseId) ??
+      courses.find((course) => course.id === selectedClassId));
+  const selectedCourseId = selectedCourse?.id ?? "";
   // Hints can be allowed only where Raise is on for the chosen class.
-  const raiseOn = courses.find((course) => course.id === selectedCourseId)?.studentAi === true;
+  const raiseOn = selectedCourse?.studentAi === true;
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueDate, setDueDate] = useState<Date | undefined>(undefined);
-  const [settings, setSettings] = useState<AssignmentSettingsValue>(DEFAULT_SETTINGS);
+  // A remembered class and a class linked from Course both apply their defaults as they load.
+  // A background refresh must not overwrite an edited setting or a copied assignment.
+  const [editedSettings, setSettings] = useState<AssignmentSettingsValue>();
+  const settings = editedSettings ?? settingsForClass(selectedCourse?.assignmentDefaults);
+  const draft = useRef<{ id: string; settings: AssignmentSettingsValue } | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
 
-  // A class's assignment settings are where a new assignment's settings start. A copied assignment keeps
-  // the settings it came with, so only a class chosen by hand (or linked from the Courses page) applies them.
-  const applyClassDefaults = (courseId: string) => {
-    const defaults = parseAssignmentDefaults(
-      courses.find((course) => course.id === courseId)?.assignmentDefaults,
-    );
-    if (!defaults) return;
-    setSettings((current) => ({
-      ...current,
-      timeLimit: defaults.timeLimit ?? "",
-      gradingType: defaults.gradingType,
-      allowCalculator: defaults.allowCalculator,
-      allowAIHelp: defaults.allowAIHelp,
-      requireWorkSubmission: defaults.requireWorkSubmission,
-      enableTabDetection: defaults.enableTabDetection,
-      lockdownMode: defaults.lockdownMode,
-    }));
-  };
-  // The class linked from the Courses page (?courseId=) applies once its settings have loaded.
-  const appliedLinkedRef = useRef(false);
-  useEffect(() => {
-    if (appliedLinkedRef.current || forkId === "true" || !initialCourseId || !classes) return;
-    appliedLinkedRef.current = true;
-    applyClassDefaults(initialCourseId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classes, initialCourseId, forkId]);
   const [assignmentPoints, setAssignmentPoints] = useState(100);
   const [customPoints, setCustomPoints] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -155,9 +154,9 @@ function CreateAssignmentForm() {
 
   // Forks are copied server-side by POST /api/assignments/clone (answer key included); the copy is
   // the teacher's own, so GET /api/assignments returns it with its answers.
-  const forkCopyId = searchParams?.get("copy");
+  const [loadingCopy, setLoadingCopy] = useState(!!forkCopyId);
   useEffect(() => {
-    if (forkId !== "true" || !forkCopyId || !user) return;
+    if (!forkCopyId || !user || !loadingCopy) return;
     let cancelled = false;
     (async () => {
       try {
@@ -167,10 +166,13 @@ function CreateAssignmentForm() {
         if (!res.ok) throw new Error("Unable to load the copy");
         const assignment = await res.json();
         if (cancelled) return;
+        if (!isDraftCopy(assignment, user.uid)) throw new Error("This copy is no longer a draft");
         setTitle(assignment.title || "");
         setDescription(assignment.description || "");
         // Every setting comes with the copy (time limit, lockdown, tools, grading); sharing starts private.
-        setSettings({ ...settingsFrom(assignment), visibility: "private" });
+        const copied = { ...settingsFrom(assignment), visibility: "private" as const };
+        draft.current = { id: forkCopyId, settings: copied };
+        setSettings(copied);
         if (assignment.questions?.length) {
           const copiedQuestions = assignment.questions.map((question: RawQuestion) =>
             toEditorQuestion(question),
@@ -183,17 +185,25 @@ function CreateAssignmentForm() {
       } catch (e) {
         console.error("Error loading forked assignment", e);
         if (!cancelled) toast.error("Could not load that assignment.");
+      } finally {
+        if (!cancelled) setLoadingCopy(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [forkId, forkCopyId, user]);
+  }, [forkCopyId, user, loadingCopy]);
 
   // Leaving with a title or questions typed asks first (not after a successful create).
   const [created, setCreated] = useState(false);
   const { guardDialog } = useUnsavedGuard(
-    !created && (title.trim() !== "" || questions.length > 0 || description.trim() !== ""),
+    !created &&
+      (title.trim() !== "" ||
+        questions.length > 0 ||
+        description.trim() !== "" ||
+        !!dueDate ||
+        !!editedSettings ||
+        assignmentPoints !== 100),
   );
 
   const summary = summarisePoints(questions, assignmentPoints, customPoints);
@@ -233,7 +243,9 @@ function CreateAssignmentForm() {
       // 1. Create assignment
       const createResponse = await authenticatedFetch("/api/assignments", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           title,
           description,
@@ -268,11 +280,13 @@ function CreateAssignmentForm() {
 
       // A fork was first copied server-side (with its answer key) so the editor could load it; the
       // assignment just created replaces that draft copy, so remove it instead of leaving a duplicate.
-      if (forkCopyId) {
-        await deleteDoc(doc(db, "assignments", forkCopyId)).catch((error) =>
-          console.error("Could not remove the draft copy", error),
-        );
-        sessionStorage.removeItem("forked_assignment");
+      if (forkCopyId && draft.current?.id === forkCopyId && user) {
+        // The copy may have been assigned in another tab since the editor loaded.
+        const ref = doc(db, "assignments", forkCopyId);
+        await runTransaction(db, async (transaction) => {
+          const copy = await transaction.get(ref);
+          if (isDraftCopy(copy.data(), user.uid)) transaction.delete(ref);
+        }).catch((error) => console.error("Could not remove the draft copy", error));
       }
 
       // The email notifications to students are now automatically handled in the background
@@ -295,6 +309,8 @@ function CreateAssignmentForm() {
       setLoading(false);
     }
   };
+
+  if (loadingCopy) return <RouteLoading layout="editor" label="Loading assignment copy…" heading />;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -331,13 +347,32 @@ function CreateAssignmentForm() {
                   <Select
                     value={selectedCourseId}
                     onValueChange={(value) => {
-                      setChosenCourseId(value);
-                      applyClassDefaults(value);
+                      const course = courses.find((item) => item.id === value);
+                      // Radix's hidden form select can emit "" while the class options load.
+                      // Only a real class change should replace defaults or mark the form edited.
+                      if (!course || course.id === selectedCourseId) return;
+                      setChosenCourseId(course.id);
+                      setSettings(
+                        settingsForClass(
+                          course.assignmentDefaults,
+                          settings,
+                          draft.current?.settings,
+                        ),
+                      );
                     }}
+                    disabled={!classes}
                     required
                   >
                     <SelectTrigger id="course" className="w-full">
-                      <SelectValue placeholder="Choose a class" />
+                      <SelectValue
+                        placeholder={
+                          classes
+                            ? "Choose a class"
+                            : classesError
+                              ? "Classes unavailable"
+                              : "Loading classes…"
+                        }
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       {courses.length === 0 ? (
@@ -353,6 +388,16 @@ function CreateAssignmentForm() {
                       )}
                     </SelectContent>
                   </Select>
+                  {!classes && classesError && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void refreshClasses().catch(() => {})}
+                    >
+                      Retry loading classes
+                    </Button>
+                  )}
                 </div>
                 <SmartDateTimePicker
                   value={dueDate?.toISOString()}

@@ -1,5 +1,6 @@
 "use client";
 
+import { TeacherTableLoading } from "./teacher/table-loading";
 import { Skeleton } from "./ui/skeleton";
 import { usePathname } from "next/navigation";
 import { RouteLoading, type LoadingLayout } from "./route-loading";
@@ -56,14 +57,17 @@ export function PortalLoading({
       : portal === "student" && section === "assignments"
         ? "list"
         : (layouts[section === "study" && detail ? detail : section || portal] ?? "list");
-  const body = (
-    <RouteLoading
-      label={`Loading ${(section || portal).replaceAll("-", " ")}…`}
-      layout={layout}
-      heading={!(["chat", "reader"].includes(layout) || portal === "admin")}
-      className={fullscreen ? "p-4 sm:p-6" : undefined}
-    />
-  );
+  const body =
+    portal === "teacher" && !detail && (section === "grades" || section === "assignments") ? (
+      <TeacherTableLoading gradebook={section === "grades"} />
+    ) : (
+      <RouteLoading
+        label={`Loading ${(section || portal).replaceAll("-", " ")}…`}
+        layout={layout}
+        heading={!(["chat", "reader"].includes(layout) || portal === "admin")}
+        className={fullscreen ? "p-4 sm:p-6" : undefined}
+      />
+    );
 
   // Only placeholders are mounted while account access is unresolved.
   if (

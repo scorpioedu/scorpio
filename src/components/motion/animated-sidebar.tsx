@@ -1,14 +1,9 @@
 "use client";
 // beui.dev/components/motion/animated-sidebar
 
+import { workspaceShortcut } from "@/lib/workspace-shortcut";
 import { ChevronRight } from "lucide-react";
-import {
-  AnimatePresence,
-  type HTMLMotionProps,
-  motion,
-  useReducedMotion,
-  type Variants,
-} from "framer-motion";
+import { AnimatePresence, type HTMLMotionProps, motion, type Variants } from "framer-motion";
 import {
   type ButtonHTMLAttributes,
   type ComponentProps,
@@ -44,14 +39,14 @@ const MOBILE_QUERY = "(max-width: 767px)";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
 const PANEL_TRANSITION = {
-  duration: 0.36,
+  duration: 0.22,
   ease: EASE_DRAWER,
 } as const;
 
 // Smooth drawer curve matching MobileSidebar (`PANEL_TRANSITION`), with zero spring tail
 // oscillation at the 76px rail boundary.
 const SIDEBAR_MORPH_TRANSITION = {
-  duration: 0.28,
+  duration: 0.2,
   ease: EASE_DRAWER,
 } as const;
 
@@ -122,22 +117,34 @@ const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
-function subscribeToMobileQuery(callback: () => void) {
-  const query = window.matchMedia(MOBILE_QUERY);
-  query.addEventListener("change", callback);
-  return () => query.removeEventListener("change", callback);
+function visibleFocusables(panel: HTMLElement | null) {
+  if (!panel) return [];
+  return Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (element) => element.tabIndex >= 0 && element.getClientRects().length > 0,
+  );
 }
 
-function getMobileSnapshot() {
-  return window.matchMedia(MOBILE_QUERY).matches;
+// Use the same variants and focus attributes on the server and during hydration.
+// React reads the live preference immediately after hydration and on subsequent changes.
+function sidebarMediaQuery(media: string) {
+  const subscribe = (notify: () => void) => {
+    const query = window.matchMedia(media);
+    query.addEventListener("change", notify);
+    return () => query.removeEventListener("change", notify);
+  };
+  const current = () => window.matchMedia(media).matches;
+  return { subscribe, current };
 }
 
-function getServerMobileSnapshot() {
-  return false;
-}
+const mobileQuery = sidebarMediaQuery(MOBILE_QUERY);
+const motionQuery = sidebarMediaQuery("(prefers-reduced-motion: reduce)");
 
 function useIsMobile() {
-  return useSyncExternalStore(subscribeToMobileQuery, getMobileSnapshot, getServerMobileSnapshot);
+  return useSyncExternalStore(mobileQuery.subscribe, mobileQuery.current, () => false);
+}
+
+export function useSidebarReducedMotion() {
+  return useSyncExternalStore(motionQuery.subscribe, motionQuery.current, () => false);
 }
 
 interface AnimatedSidebarContextValue {
@@ -212,7 +219,7 @@ export function AnimatedSidebarProvider({
   const [internalOpen, setInternalOpen] = useState(defaultOpen);
   const [internalOpenMobile, setInternalOpenMobile] = useState(defaultOpenMobile);
   const isMobile = useIsMobile();
-  const reduce = useReducedMotion() ?? false;
+  const reduce = useSidebarReducedMotion();
   const generatedId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const desktopOpen = open ?? internalOpen;
@@ -234,6 +241,14 @@ export function AnimatedSidebarProvider({
     [onOpenMobileChange, openMobile],
   );
 
+  // Rotating an open phone drawer to desktop must not reopen it on the next resize.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    return mobileQuery.subscribe(() => {
+      if (!mobileQuery.current()) setOpenMobile(false);
+    });
+  }, [mobileOpen, setOpenMobile]);
+
   const toggleSidebar = useCallback(() => {
     if (isMobile) setOpenMobile(!mobileOpen);
     else setOpen(!desktopOpen);
@@ -242,10 +257,7 @@ export function AnimatedSidebarProvider({
   useEffect(() => {
     if (!keyboardShortcut) return;
     const handleShortcut = (event: KeyboardEvent) => {
-      if (
-        event.key.toLowerCase() === SIDEBAR_KEYBOARD_SHORTCUT &&
-        (event.metaKey || event.ctrlKey)
-      ) {
+      if (workspaceShortcut(event, SIDEBAR_KEYBOARD_SHORTCUT)) {
         event.preventDefault();
         toggleSidebar();
       }
@@ -277,7 +289,7 @@ export function AnimatedSidebarProvider({
         style={{
           "--sidebar-width": "13.5rem",
           "--sidebar-width-icon": "4.75rem",
-          "--sidebar-width-mobile": "18rem",
+          "--sidebar-width-mobile": "21rem",
           ...style,
         }}
         className={cn("group/sidebar-wrapper flex min-h-svh w-full min-w-0", className)}
@@ -340,7 +352,7 @@ function MobileSidebar({
     body.style.overflow = "hidden";
 
     const focusFrame = requestAnimationFrame(() => {
-      const firstFocusable = panelRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+      const firstFocusable = visibleFocusables(panelRef.current)[0];
       (firstFocusable ?? panelRef.current)?.focus({ preventScroll: true });
     });
 
@@ -405,6 +417,7 @@ function MobileSidebar({
           if (!openMobileRef.current) setHidden(true);
         }}
         onKeyDown={(event) => {
+          if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
           if (event.key === "Escape") {
             event.preventDefault();
             context.setOpenMobile(false);
@@ -412,9 +425,7 @@ function MobileSidebar({
           }
 
           if (event.key !== "Tab") return;
-          const focusable = panelRef.current
-            ? Array.from(panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
-            : [];
+          const focusable = visibleFocusables(panelRef.current);
 
           if (focusable.length === 0) {
             event.preventDefault();
@@ -454,6 +465,7 @@ function MobileSidebar({
 export interface AnimatedSidebarProps extends Omit<HTMLMotionProps<"aside">, "children"> {
   children?: ReactNode;
   side?: SidebarSide;
+  mobileSide?: SidebarSide;
   variant?: SidebarVariant;
   collapsible?: SidebarCollapsible;
   ariaLabel?: string;
@@ -464,6 +476,7 @@ export const AnimatedSidebar = forwardRef<HTMLElement, AnimatedSidebarProps>(
   function AnimatedSidebar(
     {
       side = "left",
+      mobileSide = side,
       variant = "sidebar",
       collapsible = "icon",
       ariaLabel = "Sidebar",
@@ -486,7 +499,7 @@ export const AnimatedSidebar = forwardRef<HTMLElement, AnimatedSidebarProps>(
 
     if (context.isMobile) {
       return (
-        <MobileSidebar ariaLabel={ariaLabel} className={className} side={side}>
+        <MobileSidebar ariaLabel={ariaLabel} className={className} side={mobileSide}>
           {children}
         </MobileSidebar>
       );

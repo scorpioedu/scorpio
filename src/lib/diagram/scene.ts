@@ -6,6 +6,7 @@
 // surf p p                   hatched surface, hatch on the right of p->p
 // block A 2,0 [w=1 h=.7 rot=0] "m"        anchors c t b l r tl tr bl br
 // block A on=R t=.5 "m"                   sits on incline R, fraction t up the slope
+// cart C 2,0 [w=1.6 h=.85] "m"            same anchors; wheels touch the base line
 // ball  B 1,1 [r=.3] "m"   / ball B on=R t=.3
 // pulley P 4,3 [r=.3]                     anchors c t b l r
 // incline R 0,0 30 5 [flip] [lab=\theta]  anchors bot top corner
@@ -17,7 +18,9 @@
 // dim p p ["L"] [off=14]                  dimension line
 // alt "..."                               override generated alt text
 
+import { ink } from "./ink";
 import { type Cmd, type DgError, type Doc, angle, num, range } from "./parse";
+import { BODY_LABEL, ball, block, wheel } from "./solid";
 import {
   ACCENT,
   arc,
@@ -35,8 +38,8 @@ import {
 
 type Shape =
   | { t: "line"; pts: P[]; w?: number; dash?: boolean }
-  | { t: "poly"; pts: P[]; fill?: string }
-  | { t: "circle"; c: P; r: number; fill?: string }
+  | { t: "poly"; pts: P[]; kind: "block" | "cart" | "incline" }
+  | { t: "circle"; c: P; r: number; kind: "ball" | "pulley" | "bob" | "dot" }
   | { t: "pin"; c: P }
   | {
       t: "text";
@@ -177,7 +180,7 @@ export function renderScene(
         const sx = flip ? -1 : 1;
         const top: P = add(p0, [sx * L * Math.cos(rad(th)), L * Math.sin(rad(th))]);
         const corner: P = [top[0], p0[1]];
-        shapes.push({ t: "poly", pts: [p0, corner, top], fill: "currentColor" });
+        shapes.push({ t: "poly", pts: [p0, corner, top], kind: "incline" });
         if (c.kv.lab !== "none")
           shapes.push({
             t: "arc",
@@ -201,6 +204,7 @@ export function renderScene(
         break;
       }
       case "block":
+      case "cart":
       case "ball": {
         const id = idOf(c);
         let base: P,
@@ -219,20 +223,28 @@ export function renderScene(
         } else base = onePoint(c);
         const u = polar(rot),
           n = polar(rot + 90);
-        if (c.op === "block") {
-          const w = c.kv.w ? num(c.kv.w, c.line, errs) : 1,
-            h = c.kv.h ? num(c.kv.h, c.line, errs) : 0.7;
+        if (c.op !== "ball") {
+          const cart = c.op === "cart";
+          const w = c.kv.w ? num(c.kv.w, c.line, errs) : cart ? 1.6 : 1,
+            h = c.kv.h ? num(c.kv.h, c.line, errs) : cart ? 0.85 : 0.7;
+          if (cart && (w <= 0 || h <= 0)) {
+            errs.push({ line: c.line, msg: "cart width and height must be positive" });
+            break;
+          }
           const bl = add(base, mul(u, -w / 2)),
             br = add(base, mul(u, w / 2));
           const tl = add(bl, mul(n, h)),
             tr = add(br, mul(n, h));
           const ctr = add(base, mul(n, h / 2));
-          shapes.push({ t: "poly", pts: [bl, br, tr, tl] });
-          if (lab(c)) shapes.push({ t: "text", p: ctr, s: lab(c)!, fit: [w, h] });
+          shapes.push({ t: "poly", pts: [bl, br, tr, tl], kind: c.op });
+          if (lab(c)) {
+            const labelAt = cart ? add(ctr, mul(n, h * 0.15)) : ctr;
+            shapes.push({ t: "text", p: labelAt, s: lab(c)!, fit: [w, h] });
+          }
           define(
             id,
             {
-              kind: "block",
+              kind: c.op,
               label: lab(c),
               a: {
                 c: ctr,
@@ -248,11 +260,11 @@ export function renderScene(
             },
             c,
           );
-          said.push(`a block${lab(c) ? ` ${plain(lab(c)!)}` : ""}${onWhat}`);
+          said.push(`a ${c.op}${lab(c) ? ` ${plain(lab(c)!)}` : ""}${onWhat}`);
         } else {
           const r = c.kv.r ? num(c.kv.r, c.line, errs) : 0.3;
           const ctr = c.kv.on ? add(base, mul(n, r)) : base;
-          shapes.push({ t: "circle", c: ctr, r });
+          shapes.push({ t: "circle", c: ctr, r, kind: "ball" });
           if (lab(c)) shapes.push({ t: "text", p: ctr, s: lab(c)! });
           define(
             id,
@@ -311,7 +323,7 @@ export function renderScene(
         const id = idOf(c);
         const ctr = onePoint(c);
         const r = c.kv.r ? num(c.kv.r, c.line, errs) : 0.3;
-        shapes.push({ t: "circle", c: ctr, r }, { t: "pin", c: ctr });
+        shapes.push({ t: "circle", c: ctr, r, kind: "pulley" }, { t: "pin", c: ctr });
         define(
           id,
           {
@@ -340,7 +352,7 @@ export function renderScene(
           { t: "hatch", a: add(pv, [0.4, 0]), b: add(pv, [-0.4, 0]) },
           { t: "line", pts: [pv, add(pv, [0, -L])], dash: true },
           { t: "line", pts: [pv, add(pv, polar(-90 + th, L - r))] },
-          { t: "circle", c: bob, r, fill: "currentColor" },
+          { t: "circle", c: bob, r, kind: "bob" },
         );
         if (c.kv.lab !== "none")
           shapes.push({
@@ -354,9 +366,9 @@ export function renderScene(
         if (lab(c))
           shapes.push({
             t: "text",
-            p: bob,
+            p: add(bob, [th >= 0 ? r : -r, 0]),
             s: lab(c)!,
-            dx: th >= 0 ? 16 : -16,
+            dx: th >= 0 ? 6 : -6,
             anchor: th >= 0 ? "start" : "end",
           });
         define(id, { kind: "pendulum", a: { pivot: pv, bob, c: bob } }, c);
@@ -393,7 +405,7 @@ export function renderScene(
         const id = c.args.length > 1 ? idOf(c) : undefined; // "dot O 0,0" names a point
         const p = pt(c.args[0], c);
         define(id, { kind: "point", a: { c: p } }, c);
-        shapes.push({ t: "circle", c: p, r: 0, fill: "currentColor" });
+        shapes.push({ t: "circle", c: p, r: 0, kind: "dot" });
         if (lab(c)) shapes.push({ t: "text", p, s: lab(c)!, dx: 8, dy: -10, anchor: "start" });
         break;
       }
@@ -436,7 +448,7 @@ export function renderScene(
       default:
         errs.push({
           line: c.line,
-          msg: `scene has no "${c.op}"${HINT[c.op] ? `; use ${HINT[c.op]}` : ""} (scene has ground wall ceil surf block ball pulley incline pend rope rod dash spring hinge dot text f ang dim alt)`,
+          msg: `scene has no "${c.op}"${HINT[c.op] ? `; use ${HINT[c.op]}` : ""} (scene has ground wall ceil surf block cart ball pulley incline pend rope rod dash spring hinge dot text f ang dim alt)`,
         });
     }
   }
@@ -464,11 +476,11 @@ export function renderScene(
           ar.a[0] + ((ar.b[0] - ar.a[0]) * i) / n,
           ar.a[1] + ((ar.b[1] - ar.a[1]) * i) / n,
         ];
-        if (o.t === "poly" && !o.fill && inside(p, o.pts)) hit++;
+        if (o.t === "poly" && o.kind !== "incline" && inside(p, o.pts)) hit++;
         else if (
           o.t === "circle" &&
           o.r > 0 &&
-          !o.fill &&
+          (o.kind === "ball" || o.kind === "pulley") &&
           Math.hypot(p[0] - o.c[0], p[1] - o.c[1]) < o.r * 0.9
         )
           hit++;
@@ -479,7 +491,7 @@ export function renderScene(
         warns.push({
           line: ar.line ?? doc.head.line,
           kind: "physics",
-          msg: `arrow${ar.s ? ` "${plain(ar.s)}"` : ""} runs through the inside of a ${o.t === "circle" ? "round object" : "block"}; a push should end at its edge and a pull start at its edge`,
+          msg: `arrow${ar.s ? ` "${plain(ar.s)}"` : ""} runs through the inside of a ${o.t === "poly" ? o.kind : "round object"}; a push should end at its edge and a pull start at its edge`,
         });
         break;
       }
@@ -507,7 +519,7 @@ export function renderScene(
   // Gemini drew "F of B on A" on block A pointing toward B; between touching blocks that force
   // pushes A away from B. Objects are matched by id or label; unknown names are not checked.
   const bodies = [...objs.entries()]
-    .filter(([, o]) => o.kind === "block" || o.kind === "ball")
+    .filter(([, o]) => o.kind === "block" || o.kind === "cart" || o.kind === "ball")
     .map(([id, o]) => {
       const xs = Object.values(o.a).map((p) => p[0]),
         ys = Object.values(o.a).map((p) => p[1]);
@@ -627,7 +639,7 @@ export function renderScene(
   ];
   // solid objects (blocks, balls, pulleys): a moved label shouldn't land inside one
   const solids: Rect[] = shapes.flatMap((x): Rect[] => {
-    if (x.t === "poly" && !x.fill) {
+    if (x.t === "poly" && x.kind !== "incline") {
       const q = x.pts.map(S);
       return [
         [
@@ -677,18 +689,16 @@ export function renderScene(
             : poly(s.pts.map(S), false, ` fill="none" stroke-width="${s.w ?? 1.5}"`);
         break;
       case "poly":
-        out += poly(
-          s.pts.map(S),
-          true,
-          s.fill ? ` fill="${s.fill}" fill-opacity=".08"` : ` fill="var(--dg-bg,#fff)"`,
-        );
+        out +=
+          s.kind === "incline"
+            ? poly(s.pts.map(S), true, ` fill="${ink("light")}"`)
+            : block(s.pts.map(S), s.kind === "cart");
         break;
       case "circle": {
         const c = S(s.c);
-        out +=
-          s.r === 0
-            ? `<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="3.5" stroke="none"/>`
-            : `<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="${f1(s.r * k)}" fill="${s.fill ?? "var(--dg-bg,#fff)"}"/>`;
+        if (s.kind === "dot" || s.r === 0)
+          out += `<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="3.5" stroke="none"/>`;
+        else out += s.kind === "pulley" ? wheel(c, s.r * k) : ball(c, s.r * k);
         break;
       }
       case "pin": {
@@ -698,6 +708,19 @@ export function renderScene(
       }
       case "text": {
         const p = S(s.p);
+        // Keep an annotated point clear of nearby equipment, e.g. the pendulum bob.
+        if (s.dx && s.dy) {
+          const [position, anchor] = best(
+            [
+              [add(p, [s.dx, s.dy]), "start"],
+              [add(p, [-s.dx, s.dy]), "end"],
+              [add(p, [0, 15]), "middle"],
+            ],
+            s.s,
+          );
+          out += text(position, s.s, anchor, BODY_LABEL);
+          break;
+        }
         // a label wider than its block moves outside it; placed after fixed labels, so it can dodge them
         if (s.fit && textWidth(s.s) > s.fit[0] * k - 6) {
           blockLabels.push({ c: p, w: s.fit[0] * k, h: s.fit[1] * k, s: s.s });
@@ -707,7 +730,7 @@ export function renderScene(
           [p[0] + (s.dx ?? 0), p[1] + (s.dy ?? 0)],
           s.s,
           s.anchor ?? "middle",
-          ` stroke="none"`,
+          BODY_LABEL,
         );
         break;
       }
@@ -725,6 +748,11 @@ export function renderScene(
           m = Math.hypot(d[0], d[1]) || 1;
         const u = [d[0] / m, d[1] / m];
         const n: P = [-u[1], u[0]]; // right-hand side in screen space (y down)
+        out += poly(
+          [a, b, add(b, mul(n, 7)), add(a, mul(n, 7))],
+          true,
+          ` fill="${ink("light")}" stroke="none"`,
+        );
         out += line(a, b, ` stroke-width="2"`);
         for (let t = 6; t < m; t += 9) {
           const p: P = [a[0] + u[0] * t, a[1] + u[1] * t];
@@ -740,7 +768,7 @@ export function renderScene(
         const c = S(s.c),
           r = s.r ?? 28;
         out += arc(c, r, s.a0, s.a1).replace("/>", ` stroke-width="1"/>`);
-        if (s.s) out += text(arcLabelPos(c, r, s.a0, s.a1, s.s), s.s, "middle", ` stroke="none"`);
+        if (s.s) out += text(arcLabelPos(c, r, s.a0, s.a1, s.s), s.s, "middle", BODY_LABEL);
         break;
       }
       case "spring": {

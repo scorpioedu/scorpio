@@ -24,6 +24,12 @@ function AdminFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background md:flex-row">
+      <a
+        href="#admin-main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-background focus:px-4 focus:py-3 focus:ring-2 focus:ring-ring"
+      >
+        Skip to content
+      </a>
       <AdminSidebar isCollapsed={isCollapsed} onToggle={() => setIsCollapsed(!isCollapsed)} />
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         <div className="relative min-h-0 flex-1 overflow-auto">
@@ -32,7 +38,11 @@ function AdminFrame({ children }: { children: React.ReactNode }) {
             isCollapsed={isCollapsed}
             onToggle={() => setIsCollapsed(!isCollapsed)}
           />
-          <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-2 sm:px-6 md:pt-6 lg:px-8">
+          <div
+            id="admin-main"
+            tabIndex={-1}
+            className="mx-auto w-full max-w-6xl scroll-mt-16 px-4 pb-24 pt-2 outline-none sm:px-6 md:pt-6 lg:px-8"
+          >
             <PageTransition>{children}</PageTransition>
           </div>
         </div>

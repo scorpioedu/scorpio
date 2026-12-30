@@ -92,8 +92,8 @@ export function RaiseHelpPanel({
 
   useEffect(() => {
     const container = endRef.current?.parentElement;
-    container?.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
-  }, [messages, loading]);
+    container?.scrollTo({ top: container.scrollHeight, behavior: reduced ? "instant" : "smooth" });
+  }, [messages, loading, reduced]);
 
   return (
     <MotionConfig reducedMotion="user">

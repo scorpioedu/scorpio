@@ -6,7 +6,6 @@ import { AppTopBar } from "@/components/app-top-bar";
 import { SpaceBackground } from "@/components/ui/space-background";
 import dynamic from "next/dynamic";
 import { useSidebarState } from "@/hooks/use-sidebar-state";
-import { PageTransition } from "@/components/page-transition";
 import { DepartmentBanner } from "@/components/department-banner";
 import { PilotWelcome } from "@/components/pilot-welcome";
 import { SelectedClassProvider, useSelectedClass } from "@/contexts/selected-class-context";
@@ -100,6 +99,14 @@ export function TeacherShell({
         <SelectedClassProvider>
           <TeacherIdlePrefetch enabled={!onboarding && !fullScreen} />
           <TopBarSlotProvider>
+            {!onboarding && !fullScreen && (
+              <a
+                href="#teacher-main"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-background focus:px-4 focus:py-3 focus:ring-2 focus:ring-ring"
+              >
+                Skip to content
+              </a>
+            )}
             <SpaceBackground />
             <div className="flex h-dvh flex-col md:flex-row">
               {!onboarding && !fullScreen && (
@@ -126,10 +133,12 @@ export function TeacherShell({
                       />
                     )}
                     {!onboarding && <DepartmentBanner />}
-                    <div className="w-full px-4 pb-24 pt-2 sm:px-6 md:px-8 md:pt-6">
-                      <div className="max-w-7xl mx-auto">
-                        <PageTransition>{children}</PageTransition>
-                      </div>
+                    <div
+                      id="teacher-main"
+                      tabIndex={-1}
+                      className="w-full scroll-mt-16 px-4 pb-24 pt-2 outline-none sm:px-6 md:px-8 md:pt-6"
+                    >
+                      <div className="relative max-w-7xl mx-auto">{children}</div>
                     </div>
                   </div>
                 </main>

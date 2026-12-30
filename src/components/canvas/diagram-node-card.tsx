@@ -29,6 +29,7 @@ import type {
   DiagramPresetId,
   EvaluatedNodeResult,
 } from "@/lib/canvas/types";
+import { scopeDiagram } from "@/lib/diagram/ink";
 import { isSafeSvg } from "@/lib/diagram/safe";
 import { cn } from "@/lib/utils";
 
@@ -75,6 +76,7 @@ export function DiagramNodeCard({
   onPortPointerDown,
   registerPortRef,
 }: DiagramNodeCardProps) {
+  const diagramId = React.useId();
   const preset = DIAGRAM_PRESET_MAP[node.data.presetId] ?? DIAGRAM_PRESETS[0];
   const resolvedParams = evaluation?.resolvedInputs ?? node.data.params;
   const wiredInputs = evaluation?.wiredInputs ?? {};
@@ -194,7 +196,7 @@ export function DiagramNodeCard({
           isSafeSvg(diagramEval.renderResult.svg) ? (
             <div
               className="flex min-h-[140px] max-h-[240px] items-center justify-center [&>svg]:max-h-[224px] [&>svg]:w-auto [&>svg]:max-w-full"
-              dangerouslySetInnerHTML={{ __html: diagramEval.renderResult.svg }}
+              dangerouslySetInnerHTML={{ __html: scopeDiagram(diagramEval.renderResult.svg, diagramId) }}
             />
           ) : (
             <div className="flex min-h-[110px] flex-col items-center justify-center gap-1.5 p-3 text-center text-xs text-destructive">

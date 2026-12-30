@@ -316,10 +316,10 @@ export default function AdminAnalyticsPage() {
         description="AI usage and spend for any organization, or all of them together."
       />
       <Tabs defaultValue="usage" className="space-y-6">
-        <TabsList>
+        <TabsList className="max-sm:h-auto max-sm:w-full max-sm:flex-wrap">
           <TabsTrigger value="usage">Usage</TabsTrigger>
           <TabsTrigger value="estimator">Cost estimator</TabsTrigger>
-          <TabsTrigger value="comparison">Market comparison</TabsTrigger>
+          <TabsTrigger value="comparison">Cost comparison</TabsTrigger>
         </TabsList>
         <TabsContent value="usage" className="outline-none">
           <UsagePanel />

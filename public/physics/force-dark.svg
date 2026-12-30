@@ -1,0 +1,14 @@
+<svg class="drawing force" viewBox="0 0 320 266" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><style>svg{color:#e8e8ee;font-family:Arial,sans-serif}.ink,.label{fill:currentColor}.label{stroke:none}.paper{fill:#26262c}.reverse{stroke:#26262c}.accent{color:#c0a8ff}</style><defs>
+<pattern id="force1" width="3.4" height="3.4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".75" fill="currentColor" stroke="none"/></pattern>
+<pattern id="force2" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><path d="M0 0V5" stroke-width="2.7"/></pattern>
+<pattern id="force3" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".55" fill="currentColor" stroke="none"/></pattern></defs>
+<path d="M132 16V248" stroke-dasharray="4 5" opacity=".45"/><path d="M43 137H232" stroke-dasharray="4 5" opacity=".25"/>
+<g class="accent"><path d="M132 137V40" stroke-width="3"/><path d="M132 25l-6 17h12z" class="ink"/>
+<text x="153" y="46" class="label" font-size="17">Normal force</text>
+
+<path d="M60 168V104" stroke-width="2.3" stroke-dasharray="5 5"/><path d="M60 92l-5 14h10z" class="ink"/>
+<text x="38" y="133" class="label" font-family="Georgia" font-size="22" font-style="italic">a</text></g>
+<path d="M132 137V217" stroke-width="3"/><path d="M132 229l-6 -16h12z" class="ink"/>
+<text x="153" y="207" class="label" font-size="17">Weight</text>
+
+<circle cx="132" cy="137" r="7" class="ink"/></svg>

@@ -27,7 +27,7 @@ export function unitReviewMetadata(page: PublicUnitPage): Metadata {
     description,
     alternates: { canonical: unit.href },
     openGraph: { title: `${title} • Scorpio`, description, url: unit.href, images: OG_IMAGE },
-    twitter: { card: "summary_large_image", title, description },
+    twitter: { card: "summary_large_image", images: OG_IMAGE, title, description },
   };
 }
 

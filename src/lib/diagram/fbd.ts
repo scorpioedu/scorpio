@@ -5,7 +5,8 @@
 // f 30 T 1.2 ang=\theta            ang= marks the angle from the nearest axis
 
 import { type DgError, type Doc, angle, num } from "./parse";
-import { arc, arcLabelPos, arrow, f1, plain, poly, text, wrap, type P } from "./svg";
+import { BODY_LABEL, block } from "./solid";
+import { arc, arcLabelPos, arrow, f1, plain, text, wrap, type P } from "./svg";
 
 export type Force = { deg: number; label: string; len: number; ang?: string };
 
@@ -86,22 +87,23 @@ export function renderFbd(
   }
   if (shape === "box") {
     const c = [
-      [-hw, -hh],
-      [hw, -hh],
-      [hw, hh],
       [-hw, hh],
+      [hw, hh],
+      [hw, -hh],
+      [-hw, -hh],
     ].map(([x, y]): P => {
       const a = rad(-tilt);
       return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
     });
-    body += poly(c, true, ` fill="var(--dg-bg,#fff)" fill-opacity=".001"`);
-    if (h.text) body += text([0, 0], h.text, "middle", ` stroke="none"`);
+    body += block(c);
+    if (h.text) body += text([0, 0], h.text, "middle", BODY_LABEL);
   } else {
     body += `<circle cx="0" cy="0" r="4.5" stroke="none"/>`;
     if (h.text) body += text([-10, 12], h.text, "end", ` stroke="none"`);
   }
   const seen = new Map<number, number>(); // forces sharing a direction sit side by side
-  for (const f of forces) {
+  for (const [i, f] of forces.entries()) {
+    body += `<g data-dg-part="force-${i}">`;
     const u = dir(f.deg);
     const nth = seen.get(f.deg) ?? 0;
     seen.set(f.deg, nth + 1);
@@ -132,6 +134,7 @@ export function renderFbd(
         body += `<line x1="0" y1="0" x2="${f1(ru[0] * (r + 8))}" y2="${f1(ru[1] * (r + 8))}" stroke-dasharray="3 3" stroke-width="1" stroke-opacity=".6"/>`;
       }
     }
+    body += "</g>";
   }
 
   const minX = Math.min(...ext.map((p) => p[0])) - 8,

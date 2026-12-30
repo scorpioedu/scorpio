@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { HalftoneIllustration } from "@/components/halftone-illustration";
 import { LandingFAQ } from "@/components/landing-faq";
 import { HomeScrollReveal } from "@/components/landing/home-interactions";
 import reveal from "@/components/landing/home-reveal.module.css";
@@ -12,14 +13,17 @@ import {
   SecondaryPill,
   Section,
   Split,
+  label,
   statement,
 } from "@/components/landing/split-kit";
+import { publicPageMetadata } from "@/lib/public-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
+  path: "/features",
   title: "Features",
   description:
     "What Scorpio does: four AP Physics courses, answers marked as students work, a class misconception report, shared Waypoints, free lessons, and AI only if a teacher turns it on.",
-};
+});
 
 /*
  * Features, in the home page's format: what every teacher gets, then AI (off for students unless a
@@ -86,8 +90,17 @@ export default function FeaturesPage() {
 
         {/* ── What every teacher gets ───────────────────────────────────── */}
         <Section labelledBy="features-heading">
-          <div data-scroll-reveal className={reveal.stagger}>
-            <Split id="features-heading" heading="Features">
+          <div
+            data-scroll-reveal
+            className={`${reveal.stagger} grid gap-6 md:grid-cols-2 md:gap-12`}
+          >
+            <div>
+              <h2 id="features-heading" className={label}>
+                Features
+              </h2>
+              <HalftoneIllustration kind="assembly" className="mt-5 w-full max-w-sm" />
+            </div>
+            <div>
               <p className={statement}>
                 Everything a physics class needs
                 <span className="block text-muted-foreground">
@@ -98,7 +111,7 @@ export default function FeaturesPage() {
                 <PrimaryPill href="/request-access">Request teacher access</PrimaryPill>
                 <SecondaryPill href="/demos/teacher">Open teacher demo</SecondaryPill>
               </div>
-            </Split>
+            </div>
           </div>
 
           <ul

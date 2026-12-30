@@ -57,6 +57,17 @@ export interface InsightFilters {
   includePending?: boolean;
 }
 
+export interface QuestionEvidence {
+  questionId: string;
+  number: number;
+  text: string;
+  respondents: number;
+  choice: string | null;
+  choiceCount: number;
+  correct: string | null;
+  students: { name: string; submissionId: string; pending: boolean }[];
+}
+
 export interface TagRow {
   tag: string;
   label: string;

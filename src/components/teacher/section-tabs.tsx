@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -98,6 +98,23 @@ function RouteTabsInner({
   const searchParams = useSearchParams();
   const pathname = sample ? sample.activeHref : routePathname;
   const currentTab = sample ? null : (searchParams?.get("tab") ?? null);
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const bar = nav.current;
+    if (sample || !bar) return;
+    // Reveal a deep-linked tab on narrow phones without moving the page vertically.
+    const reveal = () => {
+      const current = bar.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+      if (!current) return;
+      const bounds = bar.getBoundingClientRect();
+      if (current.right > bounds.right) bar.scrollLeft += current.right - bounds.right;
+      else if (current.left < bounds.left) bar.scrollLeft -= bounds.left - current.left;
+    };
+    reveal();
+    const resize = new ResizeObserver(reveal);
+    resize.observe(bar);
+    return () => resize.disconnect();
+  }, [sample, pathname, currentTab]);
   const tabs: readonly SectionTab[] = sample
     ? allTabs.filter((tab) => sample.availableHrefs.includes(tab.href))
     : allTabs;
@@ -113,7 +130,7 @@ function RouteTabsInner({
   };
 
   return (
-    <nav aria-label={label} className="-mt-2 mb-6 overflow-x-auto border-b border-border/60">
+    <nav ref={nav} aria-label={label} className="-mt-2 mb-6 overflow-x-auto border-b border-border/60">
       <ul className="flex min-w-max gap-1">
         {tabs.map((tab) => {
           const active = isActive(tab.href);
@@ -132,6 +149,7 @@ function RouteTabsInner({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "-mb-px inline-flex h-10 items-center border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors",
+                  !sample && tabs.length > 3 && "max-sm:px-1.5 max-sm:text-[13px]",
                   "focus-visible:rounded-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
                   active
                     ? "border-primary text-foreground"

@@ -12,6 +12,7 @@
 // Work is the work done BY the gas, ∫P dV: positive in an expansion; a clockwise cycle does
 // positive net work. (Work done ON the gas is the negative.) Adiabatic gamma defaults to 5/3.
 
+import { ink } from "./ink";
 import { type Cmd, type DgError, type Doc } from "./parse";
 import { ACCENT, braceSubscripts, f1, plain, wrap, type P } from "./svg";
 import { Canvas, type Anchor, chevron, curve, finish, fmt, kvNum, unknownWords } from "./kit";
@@ -297,7 +298,7 @@ export function renderPv(doc: Doc, errs: DgError[], warns: DgError[] = []): Out 
   // shading: under a process down to the V axis, or the inside of the cycle
   const fill = (pts: P[]) =>
     cv.add(
-      `<polygon points="${pts.map((q) => `${f1(q[0])},${f1(q[1])}`).join(" ")}" fill="${ACCENT}" fill-opacity=".2" stroke="none"/>`,
+      `<polygon points="${pts.map((q) => `${f1(q[0])},${f1(q[1])}`).join(" ")}" fill="${ink("accent")}" stroke="none"/>`,
     );
   procs.forEach((p, i) => {
     if (!p.shade) return;
@@ -352,12 +353,14 @@ export function renderPv(doc: Doc, errs: DgError[], warns: DgError[] = []): Out 
   };
   procs.forEach((p, i) => {
     const pts = paths[i].map(S);
+    cv.add(`<g data-dg-part="process-${i}">`);
     cv.add(curve(pts, ` stroke-width="2.25"`), ...pts);
     for (let j = 1; j < pts.length; j++) cv.reserveLine(pts[j - 1], pts[j], 4);
     const mid = Math.floor(pts.length / 2);
     const [a, b] = pts.length > 2 ? [pts[mid - 1], pts[mid + 1]] : [pts[0], pts[1]];
     const m: P = pts.length > 2 ? pts[mid] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     cv.add(chevron(m, b[0] - a[0], b[1] - a[1], "currentColor", 11));
+    cv.add("</g>");
     cv.reserve(m[0] - 7, m[1] - 7, m[0] + 7, m[1] + 7);
   });
   for (const s of all) {

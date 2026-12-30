@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { usePathname } from "next/navigation";
+import { TeacherTableLoading } from "@/components/teacher/table-loading";
 import { PortalLoading } from "@/components/portal-loading";
 import { FormSkeleton } from "@/components/auth/form-skeleton";
 import { RouteLoading, type LoadingLayout } from "@/components/route-loading";
@@ -9,7 +10,6 @@ jest.mock("next/navigation", () => ({ usePathname: jest.fn() }));
 describe("Loading placeholders", () => {
   it.each([
     ["/teacher", "teacher", "dashboard"],
-    ["/teacher/assignments", "teacher", "table"],
     ["/student/assignments", "student", "list"],
     ["/student/study/practice", "student", "practice"],
     ["/student/study/progress", "student", "report"],
@@ -24,6 +24,19 @@ describe("Loading placeholders", () => {
       ),
     );
   });
+
+  it.each(["grades", "assignments"])(
+    "keeps the teacher %s columns in the shell fallback",
+    (section) => {
+      jest.mocked(usePathname).mockReturnValue("/teacher/" + section);
+      const markup = renderToStaticMarkup(<PortalLoading portal="teacher" />);
+      expect(markup).toEqual(
+        renderToStaticMarkup(<TeacherTableLoading gradebook={section === "grades"} />),
+      );
+      expect(markup).toContain(`aria-label="Loading ${section}…"`);
+      expect(markup).not.toMatch(/<(button|input|a)\b/);
+    },
+  );
 
   it("keeps the account check inert and omits navigation from full-screen routes", () => {
     jest.mocked(usePathname).mockReturnValue("/student/tutor");

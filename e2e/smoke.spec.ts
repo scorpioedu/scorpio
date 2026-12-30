@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import * as admin from "firebase-admin";
+import { buildInsightsReport } from "../src/lib/insights";
 
 // The one flow that must never break: a teacher assigns work, a student in the class turns it in,
 // and the teacher sees the result. Runs against the Firebase emulators with the demo accounts from
@@ -98,10 +99,95 @@ test("teacher assigns, student turns in, teacher sees the result", async ({ brow
     await expect(results.getByRole("link", { name: "Grade", exact: true })).toBeVisible();
   });
 
+  await test.step("Gradebook includes submitted work awaiting grading", async () => {
+    const page = teacher.page;
+    await page.goto("/teacher/grades?class=all&pending=1");
+    const views = page.getByRole("group", { name: "Gradebook view" });
+    await expect(views.getByRole("button", { name: /To grade/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    const search = page.getByRole("searchbox", { name: "Find a student" });
+    await search.fill("NoSuchStudent");
+    await expect(page.getByText(/No matching students/)).toBeVisible();
+    await search.fill("dEMo");
+    const average = page.getByRole("columnheader", { name: "Average" });
+    await average.getByRole("button").click();
+    await expect(average).toHaveAttribute("aria-sort", "descending");
+    await average.getByRole("button").click();
+    await expect(average).toHaveAttribute("aria-sort", "ascending");
+    const studentRow = page.getByRole("row").filter({ hasText: "Demo Student" });
+    await expect(
+      studentRow.getByRole("link", { name: `Grade ${title} from Demo Student` }),
+    ).toBeVisible();
+  });
+
   expect([...teacher.errors, ...student.errors], "uncaught errors in the browser").toEqual([]);
   expect(await recordedErrors(), "errors the app reported to Admin → Errors").toEqual([]);
   await teacher.context.close();
   await student.context.close();
+});
+
+test("misconception results follow the selected class even when requests finish out of order", async ({
+  page,
+}) => {
+  await signInOnPage(page, "teacher", TEACHER);
+  const summary = page.getByLabel("Report summary");
+  const picker = page.locator("#insights-class");
+  const requests: (string | null)[] = [];
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/teacher/insights*", async (route) => {
+    const courseId = new URL(route.request().url()).searchParams.get("courseId");
+    requests.push(courseId);
+    if (!courseId) await held;
+    const report = buildInsightsReport(
+      [
+        {
+          studentId: "student",
+          submissionId: "submission",
+          assignmentId: "assignment",
+          questionId: "q1",
+          courseId: "demo-course",
+          tag: "force-implies-motion",
+          apUnit: 2,
+          apTopic: "2.5",
+        },
+      ],
+      { courseId: courseId ?? undefined },
+      {},
+      { studentsInScope: courseId ? 13 : 22 },
+    );
+    await route.fulfill({ json: { ...report, assignments: [] } });
+  });
+
+  try {
+    await page.goto("/teacher/insights?class=demo-course");
+    await expect(summary).toContainText("1 of 13");
+    expect(requests).not.toContain(null);
+
+    const allClasses = page.waitForRequest(
+      (req) => req.url().includes("/api/teacher/insights") && !req.url().includes("courseId="),
+    );
+    await picker.click();
+    await page.getByRole("option", { name: "All classes" }).click();
+    const pending = await allClasses;
+    await expect(summary).toBeHidden();
+
+    const selected = page.waitForResponse("**/api/teacher/insights?courseId=demo-course");
+    await picker.click();
+    await page.getByRole("option", { name: "AP Physics 1", exact: true }).click();
+    await selected;
+    await expect(summary).toContainText("1 of 13");
+    release();
+    expect(await pending.response()).toBeNull();
+    await expect(picker).toHaveText("AP Physics 1");
+    await expect(summary).toContainText("1 of 13");
+  } finally {
+    release();
+  }
 });
 
 test("public pages load without errors", async ({ page }) => {
@@ -113,6 +199,41 @@ test("public pages load without errors", async ({ page }) => {
     await expect(page.getByRole("heading").first(), path).toBeVisible();
   }
   expect(errors, "uncaught errors in the browser").toEqual([]);
+});
+
+test("new assignments load linked class defaults and reset them on a class change", async ({
+  browser,
+}) => {
+  const courses = emulatorDb().collection("courses");
+  const base = await courses.doc("demo-course").get();
+  const timed = courses.doc("timed-class-smoke");
+  const context = await browser.newContext();
+  try {
+    await timed.set({
+      teacherId: base.get("teacherId"),
+      organizationId: base.get("organizationId"),
+      name: "Timed class",
+      code: "TIMED",
+      assignmentDefaults: { timeLimit: 30, gradingType: "manual", allowCalculator: true },
+    });
+    const page = await context.newPage();
+    await signInOnPage(page, "teacher", TEACHER);
+    await page.goto(`/teacher/create?courseId=${timed.id}`);
+    const picker = page.getByRole("combobox", { name: "Class" });
+    await expect(picker).toContainText("Timed class");
+    await page.getByRole("button", { name: /Advanced settings/ }).click();
+    await expect(page.locator("#timeLimit")).toHaveValue("30");
+    await expect(page.locator("#grading-manual")).toBeChecked();
+    await expect(page.locator("#allowCalculator")).toBeChecked();
+    await picker.click();
+    await page.getByRole("option", { name: /^AP Physics 1/ }).first().click();
+    await expect(page.locator("#timeLimit")).toHaveValue("");
+    await expect(page.locator("#grading-ai")).toBeChecked();
+    await expect(page.locator("#allowCalculator")).not.toBeChecked();
+  } finally {
+    await context.close();
+    await timed.delete();
+  }
 });
 
 test("teacher Home warms Assignments, Courses and Gradebook before navigation", async ({
@@ -161,7 +282,7 @@ test("teacher Home warms Assignments, Courses and Gradebook before navigation", 
     await page.getByRole("link", { name: "Course", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("AP Physics 1");
     await expect(page.getByText("Loading roadmap…")).toBeHidden();
-    await page.getByRole("link", { name: "Grading", exact: true }).click();
+    await page.getByRole("link", { name: "Gradebook", exact: true }).click();
     await expect(page.getByRole("table", { name: "Student grades" })).toContainText("87%");
 
     // Expire the view data and hold the revalidation request. The roadmap should still render.
@@ -216,6 +337,7 @@ test("student Home warms Grades and Study and stale Study renders during refresh
     studentId: student.id,
     status: "graded",
     graded: true,
+    submittedAt: new Date(),
     score: 91,
   });
 
@@ -241,7 +363,10 @@ test("student Home warms Grades and Study and stale Study renders during refresh
       page.getByText("Kinematics & Free Fall Practice", { exact: true }).first(),
     ).toBeVisible();
     await page.getByRole("link", { name: "Grades", exact: true }).click();
-    await expect(page.getByText("Archived grade from cache", { exact: true })).toBeVisible();
+    // The latest assignment also appears in the full grade history.
+    await expect(
+      page.getByRole("heading", { name: "Archived grade from cache", exact: true }),
+    ).toBeVisible();
 
     let releaseProgress!: () => void;
     const heldProgress = new Promise<void>((resolve) => {

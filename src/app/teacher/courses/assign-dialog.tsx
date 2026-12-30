@@ -42,7 +42,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SpacingSelect } from "@/components/teacher/spacing-select";
-import { shortDate } from "./use-course-data";
 import { AssignProblems } from "./assign-problems";
 
 export { SpacingSelect };
@@ -55,12 +54,14 @@ export function ProblemsPerSetField({
   choice,
   sets,
   value,
+  customCount,
   onChange,
   disabled,
 }: {
   choice: SizeChoice;
   sets: AssignableSet[];
   value: number;
+  customCount?: number;
   onChange: (n: number) => void;
   disabled?: boolean;
 }) {
@@ -69,16 +70,25 @@ export function ProblemsPerSetField({
   const pool = capped[0]?.poolSize ?? DEFAULT_SET_SIZE;
   return (
     <div className="space-y-2">
-      <Label htmlFor="assign-count">Problems per set</Label>
-      <Select value={String(value)} onValueChange={(v) => onChange(Number(v))} disabled={disabled}>
+      <Label htmlFor="assign-count">{sets.length === 1 ? "Problems" : "Problems per set"}</Label>
+      <Select
+        value={customCount ? "custom" : String(value)}
+        onValueChange={(v) => onChange(Number(v))}
+        disabled={disabled}
+      >
         <SelectTrigger id="assign-count" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
+          {customCount && (
+            <SelectItem value="custom" disabled>
+              {customCount} selected by hand
+            </SelectItem>
+          )}
           {Array.from({ length: choice.max - choice.min + 1 }, (_, i) => choice.min + i).map(
             (n) => (
               <SelectItem key={n} value={String(n)}>
-                {n === DEFAULT_SET_SIZE ? `${n} problems (usual)` : `${n} problems`}
+                {n} problems
               </SelectItem>
             ),
           )}
@@ -98,6 +108,7 @@ export function ProblemsPerSetField({
 export function AssignDialog({
   unitLabel,
   className,
+  studentCount,
   sets,
   problemsPerSet,
   lessonsCourse = null,
@@ -113,6 +124,7 @@ export function AssignDialog({
 }: {
   unitLabel: string;
   className: string;
+  studentCount?: number;
   /** Published, unassigned, not skipped; in roadmap order. */
   sets: AssignableSet[];
   /** The number of problems this class was last given per set; the control opens on it. */
@@ -178,13 +190,14 @@ export function AssignDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl lg:max-w-4xl">
-        <DialogHeader>
+      <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto max-sm:gap-3 max-sm:p-5 sm:max-w-3xl lg:max-w-4xl">
+        <DialogHeader className="pr-5">
           <DialogTitle className="break-words">Assign {unitLabel}</DialogTitle>
           <DialogDescription>
-            {sets.length} set{sets.length === 1 ? "" : "s"} will be assigned to {className}. Nothing
-            reaches students until you press Assign. Due dates skip weekends and the class&apos;s
-            days off.
+            {className}
+            {studentCount !== undefined &&
+              ` · ${studentCount} student${studentCount === 1 ? "" : "s"}`}
+            {sets.length > 1 && ` · ${sets.length} sets. Due dates skip weekends and days off.`}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -193,6 +206,8 @@ export function AssignDialog({
             <Input
               id="assign-start"
               type="date"
+              className="dark:[color-scheme:dark]"
+              disabled={busy}
               value={start}
               onChange={(e) => onStart(e.target.value)}
             />
@@ -207,6 +222,7 @@ export function AssignDialog({
             choice={choice}
             sets={sets}
             value={count}
+            customCount={sets.length === 1 ? picks[sets[0].key]?.length : undefined}
             onChange={setCount}
             disabled={busy}
           />
@@ -224,7 +240,8 @@ export function AssignDialog({
             <div className="space-y-0.5">
               <Label htmlFor="assign-read-first">Read the lessons first</Label>
               <p id="assign-read-first-help" className="text-xs text-muted-foreground">
-                Students read the lesson for each topic and mark it read before the problems open.
+                Students mark {lessonList.length === 1 ? "the lesson" : "each lesson"} as read
+                before starting.
               </p>
               {apCourse && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
@@ -261,31 +278,23 @@ export function AssignDialog({
           <ul className="divide-y divide-border rounded-xl border border-border text-sm">
             {plan.map((p) => (
               <li key={p.key} className="space-y-1 px-4 py-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="min-w-0 break-words">
-                    {p.title.split(" · ").slice(1).join(" · ") || p.title}
-                  </span>
-                  <span className="shrink-0 text-muted-foreground">Due {shortDate(p.due)}</span>
-                </div>
-                {p.archivedCount !== undefined &&
-                  restoresArchived(p, { questionCount: p.archivedCount }) && (
-                    <p className="text-xs text-muted-foreground">
-                      Brings back the copy this class had before, with its own problems and the work
-                      students handed in. Tick or untick a problem below to start a new copy
-                      instead.
-                    </p>
-                  )}
                 <AssignProblems
                   set={p}
                   count={choice.offered ? count : undefined}
                   pick={picks[p.key]}
                   onPick={(next) =>
                     setPicks((current) => {
-                      const { [p.key]: _gone, ...rest } = current;
-                      return next ? { ...rest, [p.key]: next } : rest;
+                      if (next) return { ...current, [p.key]: next };
+                      const rest = { ...current };
+                      delete rest[p.key];
+                      return rest;
                     })
                   }
-                  defaultOpen={sets.length === 1}
+                  single={sets.length === 1}
+                  restoring={
+                    p.archivedCount !== undefined &&
+                    restoresArchived(p, { questionCount: p.archivedCount })
+                  }
                   disabled={busy}
                 />
               </li>
@@ -296,7 +305,7 @@ export function AssignDialog({
             Choose the first due date.
           </p>
         )}
-        <DialogFooter>
+        <DialogFooter className="border-t pt-4">
           <Button variant="outline" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
@@ -315,7 +324,9 @@ export function AssignDialog({
             disabled={busy || plan.length === 0}
             state={busyState(busy)}
             loadingText="Assigning…"
-          >{`Assign ${plan.length} set${plan.length === 1 ? "" : "s"}`}</StatefulButton>
+          >
+            {sets.length === 1 ? "Assign set" : `Assign ${sets.length} sets`}
+          </StatefulButton>
         </DialogFooter>
       </DialogContent>
     </Dialog>

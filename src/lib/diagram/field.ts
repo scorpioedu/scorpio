@@ -28,6 +28,7 @@
 //   steps, so their spacing shows the field strength.
 // - Paths are simplified to 0.3 px, which keeps a typical picture under 15 kB.
 
+import { ink } from "./ink";
 import { type Cmd, type DgError, type Doc, angle, num, pair, range } from "./parse";
 import {
   ACCENT,
@@ -1152,6 +1153,7 @@ export function renderField(
   for (const c of charges) {
     const p = scr(c.p);
     over += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="10" fill="var(--dg-bg,#fff)"/>`;
+    over += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="9" fill="${ink("light")}" stroke="none"/>`;
     over += `<text x="${f1(p[0])}" y="${f1(p[1] + 0.5)}" text-anchor="middle" dominant-baseline="middle" stroke="none" font-size="15">${c.q > 0 ? "+" : "−"}</text>`;
     taken.push([p[0] - 12, p[1] - 12, p[0] + 12, p[1] + 12]);
     if (c.label) tag([p[0], p[1] + 21], c.label);
@@ -1159,6 +1161,7 @@ export function renderField(
   for (const w of wires) {
     const p = scr(w.p);
     over += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="8" fill="var(--dg-bg,#fff)"/>`;
+    over += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="7" fill="${ink("light")}" stroke="none"/>`;
     if (w.i > 0) over += `<circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="2.6" stroke="none"/>`;
     else
       over +=

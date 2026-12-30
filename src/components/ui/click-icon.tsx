@@ -3,14 +3,13 @@
 import {
   useEffect,
   useId,
-  useRef,
   type AriaAttributes,
   type CSSProperties,
   type ForwardRefExoticComponent,
   type RefAttributes,
 } from "react";
 import type { IconHandle } from "@animateicons/react";
-import { ICON_HOVER_DELAY_MS } from "@/hooks/use-delayed-icon-hover";
+import { ICON_HOVER_DELAY_MS, useDelayedIconHover } from "@/hooks/use-delayed-icon-hover";
 import { cn } from "@/lib/utils";
 
 type AnimatedIconProps = AriaAttributes & {
@@ -29,7 +28,8 @@ export interface ClickIconProps extends AnimatedIconProps {
 }
 
 // What counts as "the control this icon sits in". A click anywhere on it plays the icon.
-const TRIGGERS = 'button, a, summary, [role="button"], [role="tab"], [role="switch"]';
+const TRIGGERS =
+  'button, a, summary, [role="button"], [role="tab"], [role="switch"], [role="menuitem"]';
 const SIZED = /(^|[\s:])(size|w|h)-/;
 const COLORED = /(^|[\s:])text-/;
 
@@ -55,40 +55,21 @@ export function ClickIcon({
   ...props
 }: ClickIconProps) {
   const id = useId();
-  const handle = useRef<IconHandle>(null);
+  const { ref: handle, triggerProps } = useDelayedIconHover(delay);
 
   useEffect(() => {
     const trigger = document
       .querySelector(`[data-click-icon="${id}"]`)
       ?.closest<HTMLElement>(TRIGGERS);
     if (!trigger) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let frame: number | undefined;
-    const onEnter = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = undefined;
-        // Reset to "normal" first so Framer Motion replays on subsequent hovers.
-        handle.current?.stopAnimation();
-        frame = requestAnimationFrame(() => {
-          frame = undefined;
-          handle.current?.startAnimation();
-        });
-      }, delay);
-    };
-    const onLeave = () => {
-      clearTimeout(timer);
-      timer = undefined;
-    };
+    const { onMouseEnter: onEnter, onMouseLeave: onLeave } = triggerProps;
     trigger.addEventListener("mouseenter", onEnter);
     trigger.addEventListener("mouseleave", onLeave);
     return () => {
-      clearTimeout(timer);
-      if (frame !== undefined) cancelAnimationFrame(frame);
       trigger.removeEventListener("mouseenter", onEnter);
       trigger.removeEventListener("mouseleave", onLeave);
     };
-  }, [id, delay]);
+  }, [id, triggerProps]);
 
   const iconProps = {
     "aria-hidden": props["aria-label"] ? undefined : true,

@@ -50,8 +50,8 @@ export const RaiseLogo: React.FC<RaiseLogoProps> = ({
       {...props}
     >
       <Hand className="size-full" strokeWidth={strokeWidth}>
-        <g className="raise-eyes-glance">
-          <g className="raise-eyes-blink">
+        <g className={hoverBlink ? "raise-eyes-glance" : undefined}>
+          <g className={hoverBlink ? "raise-eyes-blink" : undefined}>
             {EYES.map((x) => (
               <rect
                 key={`${x}-${blinkCount}`}

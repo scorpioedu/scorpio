@@ -8,6 +8,7 @@
 // `energy` or `momentum` declares the chart as conserving: initial + transfers must equal final,
 // or the picture is false (a "physics" warning). A plain `bars` chart is not checked.
 
+import { ink } from "./ink";
 import { type Cmd, type DgError, type Doc } from "./parse";
 import { ACCENT, braceSubscripts, f1, line, plain, text, textWidth, wrap } from "./svg";
 
@@ -191,18 +192,15 @@ export function renderBars(
       if (b.v === null) {
         // The whole height of the chart, so the outline does not suggest a value on a numbered axis.
         body += `<rect x="${f1(bx)}" y="${f1(y(top))}" width="${BAR_W}" height="${f1(top * u)}" fill="none" stroke="${ACCENT}" stroke-opacity=".6" stroke-dasharray="4 3"/>`;
-        body += text(
-          [cx, y(top) / 2 + y(0) / 2],
-          "?",
-          "middle",
-          ` stroke="none"`,
-        );
+        body += text([cx, y(top) / 2 + y(0) / 2], "?", "middle", ` stroke="none"`);
       } else if (b.v === 0) {
         body += text([cx, y(0) - 10], "0", "middle", ` stroke="none" fill-opacity=".7"`);
       } else {
         const y0 = Math.min(y(0), y(b.v)),
           hh = Math.abs(b.v) * u;
-        body += `<rect x="${f1(bx)}" y="${f1(y0)}" width="${BAR_W}" height="${f1(hh)}" fill="${ACCENT}" fill-opacity=".3" stroke="${ACCENT}"/>`;
+        const rect = `<rect x="${f1(bx)}" y="${f1(y0)}" width="${BAR_W}" height="${f1(hh)}"`;
+        body += `${rect} fill="${ACCENT}" fill-opacity=".09" stroke="${ACCENT}"/>`;
+        body += `${rect} fill="${ink("accent")}" stroke="none"/>`;
       }
       // long labels alternate between two rows so neighbours don't collide
       const wide = g.bars.some((q) => textWidth(q.label) > BAR_W + BAR_GAP - 4);

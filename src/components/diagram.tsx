@@ -1,7 +1,23 @@
 "use client";
 
 import * as React from "react";
-import { Copy, FileCode, Image as ImageIcon, Share2 } from "lucide-react";
+import { scopeDiagram } from "@/lib/diagram/ink";
+import { lessonFigure } from "@/lib/diagram/lesson";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
+import {
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  Maximize2,
+  ZoomIn,
+  ZoomOut,
+  Copy,
+  FileCode,
+  Image as ImageIcon,
+  Share2,
+} from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
 import { DownloadIcon as AnimatedDownload } from "@animateicons/react/lucide/download-icon";
@@ -43,6 +59,8 @@ export function DiagramExport({
 }
 
 export interface DiagramProps {
+  /** Opt in only for the primary lesson illustration. Never enabled by export permissions. */
+  guided?: boolean;
   source: string;
   /**
    * Show the image menu (copy, PNG, SVG). Default: off, or what the nearest <DiagramExport> says.
@@ -54,37 +72,215 @@ export interface DiagramProps {
 }
 
 /** A diagram written in the diagram language (a ```dg block). Draws nothing it cannot draw correctly. */
-export function Diagram({ source, exportable, share }: DiagramProps) {
+export function Diagram(props: DiagramProps) {
+  // A topic change must never leave the next illustration on the previous step.
+  return <DiagramView key={props.source} {...props} />;
+}
+
+function DiagramView({ source, exportable, share, guided }: DiagramProps) {
   const inherited = React.useContext(DiagramExportContext);
   const canExport = exportable ?? inherited;
   const result = React.useMemo(() => render(source), [source]);
+  const guide = React.useMemo(
+    () => (guided ? lessonFigure(source, result) : null),
+    [guided, source, result],
+  );
   const figure = React.useRef<HTMLElement>(null);
-  if (!result.ok || !result.svg || !isSafeSvg(result.svg)) {
+  const [index, setIndex] = React.useState(0);
+  const [zoomed, setZoomed] = React.useState(false);
+  const step = guide?.steps[index];
+  const id = React.useId();
+  const picture = React.useMemo(() => {
+    if (!result.ok || !result.svg || !isSafeSvg(result.svg)) return null;
+    const highlight = (svg: string) =>
+      step
+        ? svg.replace(
+            `<g data-dg-part="${step.part}">`,
+            `<g data-dg-part="${step.part}" data-current="">`,
+          )
+        : svg;
+    const inline = guide?.compactSvg && isSafeSvg(guide.compactSvg) ? guide.compactSvg : result.svg;
+    return {
+      inline: scopeDiagram(highlight(inline), id),
+      expanded: scopeDiagram(highlight(result.svg), id + "-expanded"),
+    };
+  }, [result, step, id, guide]);
+
+  if (!picture)
     return (
       <div className="not-prose my-3 rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
         Diagram not available
       </div>
     );
-  }
+
+  const title = guide?.title ?? "Diagram";
+  const forceTitle =
+    step?.part.startsWith("force-") && step.title.match(/^([^_]+)_([a-zA-Z0-9]+)$/);
+  // Opaque paper keeps the on-screen background, masked labels and exported image identical.
+  const paper =
+    "bg-[var(--dg-bg)] text-foreground [--dg-accent:var(--accent-foreground)] [--dg-bg:color-mix(in_oklab,var(--muted)_40%,var(--background))] print:text-black print:[--dg-bg:white] print:[--dg-accent:#6546ce] print:[--dg-force:black]";
+  // Print all paths at their original weights, independent of the current step.
+  const trace =
+    step &&
+    "not-print:motion-safe:[&_[data-dg-part]]:transition-opacity not-print:[&_[data-dg-part]:not([data-current])]:opacity-65 not-print:[&_[data-dg-part]:not([data-current])]:[--dg-accent:currentColor] not-print:[&_[data-current]]:text-accent-foreground not-print:[&_[data-current]]:[--dg-force:currentColor] not-print:[&_[data-current]_line]:[stroke-width:2.4] not-print:[&_[data-current]_polyline]:[stroke-width:3]";
+  const walkthrough = step && guide && (
+    <div className="flex items-start gap-3 border-t bg-background px-3 py-4 text-sm sm:gap-4 sm:px-5 sm:text-base print:hidden">
+      <span
+        aria-hidden
+        className="grid size-7 shrink-0 place-items-center rounded-full bg-accent text-sm font-medium text-accent-foreground"
+      >
+        {index + 1}
+      </span>
+      <div className="min-w-0 flex-1 leading-relaxed" aria-live="polite" aria-atomic="true">
+        <span className="sr-only">
+          Step {index + 1} of {guide.steps.length}.{" "}
+        </span>
+        <div className="font-semibold">
+          {forceTitle ? (
+            <>
+              {forceTitle[1]}
+              <sub>{forceTitle[2]}</sub>
+            </>
+          ) : (
+            step.title
+          )}
+        </div>
+        <div className="mt-1 text-muted-foreground">{step.detail}</div>
+      </div>
+      {guide.steps.length > 1 && (
+        <div className="flex shrink-0 flex-col gap-1 self-center sm:flex-row">
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-11"
+            aria-label="Previous diagram step"
+            disabled={index === 0}
+            onClick={() => setIndex(index - 1)}
+          >
+            <ChevronLeft />
+          </Button>
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="size-11"
+            aria-label={
+              index === guide.steps.length - 1 ? "Restart diagram steps" : "Next diagram step"
+            }
+            onClick={() => setIndex((index + 1) % guide.steps.length)}
+          >
+            {index === guide.steps.length - 1 ? <RotateCcw /> : <ChevronRight />}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
   return (
     <figure
       ref={figure}
-      className="group/dg not-prose relative my-4 rounded-xl border border-border bg-card text-foreground shadow-xs animate-in fade-in zoom-in-95 duration-500 [--dg-accent:var(--primary)] [--dg-bg:var(--background)]"
+      className={cn(
+        "not-prose relative my-4 min-w-0 overflow-hidden rounded-2xl border sm:rounded-3xl print:break-inside-avoid",
+        paper,
+      )}
       aria-label={result.alt}
     >
+      <div className="flex min-h-11 items-center justify-end gap-0.5 px-1 pt-1 sm:px-2 print:hidden">
+        {guide && (
+          <span className="mr-auto flex items-center gap-2 pl-3 text-sm font-medium">
+            <span aria-hidden className="size-1.5 rounded-full bg-accent-foreground" />
+            {title}
+          </span>
+        )}
+        {canExport && (
+          <DiagramImageMenu
+            figure={figure}
+            svg={result.svg}
+            alt={result.alt}
+            source={source}
+            share={share}
+          />
+        )}
+        <Dialog
+          onOpenChange={(open) => {
+            if (!open) setZoomed(false);
+          }}
+        >
+          <DialogTrigger asChild>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="size-11 text-muted-foreground"
+              aria-label="Enlarge diagram"
+            >
+              <Maximize2 />
+            </Button>
+          </DialogTrigger>
+          <DialogContent
+            aria-describedby={undefined}
+            className="flex max-h-[94dvh] max-w-[96vw] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
+          >
+            <div className="flex items-center justify-between gap-2 py-2 pr-14 pl-5">
+              <DialogTitle>{title}</DialogTitle>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={zoomed ? "Fit diagram" : "Zoom in"}
+                className="size-11"
+                onClick={() => setZoomed(!zoomed)}
+              >
+                {zoomed ? <ZoomOut /> : <ZoomIn />}
+              </Button>
+            </div>
+            <div className="min-h-0 overflow-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Diagram detail"
+                className={cn(
+                  "overflow-auto px-3 py-5 outline-offset-[-3px] focus-visible:outline-2 focus-visible:outline-ring",
+                  paper,
+                )}
+              >
+                <div
+                  className={cn(
+                    "flex justify-center [&>svg]:w-full",
+                    zoomed ? "w-[max(200%,42rem)]" : "[&>svg]:max-h-[60dvh]",
+                    trace,
+                  )}
+                  dangerouslySetInnerHTML={{ __html: picture.expanded }}
+                />
+              </div>
+              {walkthrough}
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
       <div
-        className="flex justify-center overflow-x-auto p-4"
-        dangerouslySetInnerHTML={{ __html: result.svg }}
+        aria-hidden="true"
+        className={cn(
+          "flex justify-center px-2 pb-5 sm:px-6 [&>svg]:h-auto [&>svg]:max-h-[54dvh] print:[&>svg]:max-h-none",
+          guided && "[&>svg]:w-full [&>svg]:max-w-2xl sm:[&>svg]:max-h-[22rem] [&>svg]:font-sans",
+          trace,
+        )}
+        dangerouslySetInnerHTML={{ __html: picture.inline }}
       />
-      {canExport && (
-        <DiagramImageMenu
-          figure={figure}
-          svg={result.svg}
-          alt={result.alt}
-          source={source}
-          share={share}
-        />
+      {guide && guide.measures.length > 0 && (
+        <dl className="grid grid-cols-3 gap-2 border-t px-2 py-3 text-center text-xs tabular-nums sm:text-sm">
+          {guide.measures.map(({ name, value }) => (
+            <div
+              key={name}
+              className="flex flex-col items-center justify-center gap-1 sm:flex-row sm:gap-2"
+            >
+              <dt className="text-muted-foreground print:text-black">{name}</dt>
+              <dd className="font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
+      {walkthrough}
     </figure>
   );
 }
@@ -136,7 +332,7 @@ function DiagramImageMenu({
           type="button"
           aria-label="Save or copy this diagram as an image"
           title="Save image"
-          className="absolute right-2 top-2 flex size-8 cursor-pointer items-center justify-center rounded-full border border-border bg-background/90 text-muted-foreground opacity-0 shadow-xs outline-none backdrop-blur-sm transition-opacity hover:text-foreground focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 group-hover/dg:opacity-100 group-focus-within/dg:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:size-7 [@media(hover:none)]:opacity-100"
+          className="flex size-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent"
         >
           {copied ? (
             <ClickIcon icon={AnimatedCheck} className="size-4" aria-hidden />

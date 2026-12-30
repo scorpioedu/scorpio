@@ -81,18 +81,21 @@ export function RecentUsers() {
               {g.users.map((u) => (
                 <li
                   key={u.uid}
-                  className="flex items-center gap-4 px-4 py-2.5 text-sm transition-colors hover:bg-muted/40"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-sm transition-colors hover:bg-muted/40 lg:flex-nowrap lg:py-2.5"
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 max-lg:basis-44">
                     <Person user={u} />
                   </div>
-                  <div className="hidden min-w-0 flex-1 truncate text-muted-foreground md:block">
+                  <div className="min-w-0 flex-1 text-muted-foreground max-lg:order-last max-lg:basis-full max-lg:[overflow-wrap:anywhere] lg:truncate">
                     {belongsTo(u)}
                   </div>
-                  <div className="shrink-0 sm:w-32">
+                  <div className="max-w-full lg:w-32">
                     <RoleBadges user={u} />
                   </div>
-                  <div className="hidden w-20 shrink-0 text-right sm:block">
+                  <div className="text-right max-lg:text-xs lg:w-20">
+                    <span className="lg:hidden">
+                      {view === "active" ? "Last active " : "Joined "}
+                    </span>
                     <When iso={u[by]} />
                   </div>
                 </li>

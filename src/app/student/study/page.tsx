@@ -6,6 +6,8 @@
 // order when the class follows that course, with what the student has read and how they are doing
 // on each topic. The course is switched in the header; a student with no course yet picks one.
 // Works the same with or without a class.
+import { GradedExamples } from "@/components/student/graded-examples";
+import { FigureImage } from "@/components/student/problem-figure";
 import { RouteLoading } from "@/components/route-loading";
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -130,10 +132,7 @@ export default function StudyHomePage() {
 
   return (
     <div className="space-y-8">
-      <WorkspaceHeader
-        title="Study"
-        description="A short lesson for every topic, practice checked as you go, and review that brings back what you missed. Free, no AI, and every problem checked by a person."
-      >
+      <WorkspaceHeader title="Study">
         {progress && courseId && (
           <CourseSwitcher courses={progress.courses} value={courseId} onChange={choose} />
         )}
@@ -227,15 +226,16 @@ function StudyHome({
 
   return (
     <>
-      <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ReviewCard key="review" progress={progress} reloadProgress={reloadProgress} />
         {progress.lastTopic && progress.lastTopic.courseId === course.id ? (
           <ContinueCard progress={progress} />
         ) : (
           <StartCard course={course} roadmap={roadmap} />
         )}
-        <ReviewCard key="review" progress={progress} reloadProgress={reloadProgress} />
       </div>
 
+      <GradedExamples courseId={course.id} limit={3} />
       <CourseUnits
         course={course}
         roadmap={roadmap}
@@ -307,21 +307,21 @@ function FocusCard({
           {topic.inReview && <InReviewMark />}
         </p>
       </div>
-      {unit && (
-        <div className="space-y-2 rounded-xl bg-muted/30 px-4 py-3">
-          <div className="flex items-baseline justify-between gap-3 text-xs">
-            <span className="font-medium">Unit {unit.unit}</span>
-            <span className="tabular-nums text-muted-foreground">{unitCounts(unit)}</span>
-          </div>
-          <TopicStrip topics={unit.topics} />
-        </div>
-      )}
-      <Button asChild className="mt-auto w-fit">
-        <Link href={href}>
-          {action}
-          <ClickIcon icon={AnimatedArrowRight} aria-hidden />
-        </Link>
-      </Button>
+      <div className="mt-auto flex items-end justify-between gap-3">
+        <Button
+          asChild
+          variant={eyebrow === "Start here" ? "default" : "outline"}
+          className="w-fit rounded-full"
+        >
+          <Link href={href}>
+            {action}
+            <ClickIcon icon={AnimatedArrowRight} aria-hidden />
+          </Link>
+        </Button>
+        {course?.id === "ap-physics-1" && topic.id === "3.1" && (
+          <FigureImage kind="cart" className="h-20 flex-1" />
+        )}
+      </div>
     </section>
   );
 }
@@ -537,7 +537,10 @@ function ReviewCard({
   }
 
   return (
-    <section aria-labelledby="study-review" className={cn(panel, "flex flex-col gap-5 p-5 sm:p-6")}>
+    <section
+      aria-labelledby="study-review"
+      className={cn(panel, "flex flex-col gap-5 p-5 sm:p-6", !due && "order-last")}
+    >
       <div className="space-y-2">
         <Eyebrow>Review</Eyebrow>
         {due > 0 ? (
@@ -559,6 +562,24 @@ function ReviewCard({
             </p>
           </>
         )}
+        {!!due && (
+          <>
+            <p className="text-sm text-muted-foreground">Study practice across all courses</p>
+            <ul className="space-y-2">
+              {progress.dueTopics?.slice(0, 3).map((key) => {
+                const target = index.get(key);
+                return (
+                  target && (
+                    <li key={key} className="text-sm">
+                      <span className="mr-2 text-muted-foreground">{target.topic.id}</span>
+                      {target.topic.title}
+                    </li>
+                  )
+                );
+              })}
+            </ul>
+          </>
+        )}
         {run.phase === "error" && (
           <p role="alert" className="text-sm text-destructive">
             {run.message}
@@ -575,20 +596,6 @@ function ReviewCard({
               : `Start review (${plural(due, "topic")})`}
         </Button>
       )}
-      {progress.answered > 0 && (
-        <dl className="mt-auto grid grid-cols-3 gap-3 border-t border-border pt-4">
-          {[
-            ["Streak", plural(progress.streak, "day")],
-            ["Answered", progress.answered],
-            ["Right", progress.correct],
-          ].map(([label, value]) => (
-            <div key={label} className="min-w-0 space-y-0.5">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="text-sm font-semibold tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
     </section>
   );
 }
@@ -596,7 +603,8 @@ function ReviewCard({
 function LevelKey() {
   return (
     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-      <span className="sr-only">Levels:</span>
+      <span className="font-medium">Practice levels</span>
+      <LevelMeter level="new" showLabel />
       <LevelMeter level="learning" showLabel />
       <LevelMeter level="practised" showLabel />
       <LevelMeter level="strong" showLabel />
@@ -644,6 +652,16 @@ function CourseUnits({
         </div>
         <LevelKey />
       </div>
+      <details className="text-xs text-muted-foreground">
+        <summary className="w-fit cursor-pointer hover:text-foreground">
+          How progress is counted
+        </summary>
+        <p className="mt-2 max-w-2xl text-sm">
+          A checkmark means you opened the lesson. Read totals count topics with lessons, while
+          practice levels count topics with practice problems. Strong requires at least 4 problems
+          answered, 80% correct, and no active review.
+        </p>
+      </details>
       <div className="space-y-2.5">
         {orderedUnits(course, roadmap).map((unit) => {
           const key = unitKey(course.id, unit.unit);
@@ -800,7 +818,11 @@ function TopicRow({ courseId, topic }: { courseId: string; topic: StudyTopic }) 
             {note}
           </span>
         )}
-        <LevelMeter level={topic.level} className={cn(!practisable && "opacity-40")} />
+        {practisable ? (
+          <LevelMeter level={topic.level} />
+        ) : (
+          <span className="text-xs text-muted-foreground">Lesson only</span>
+        )}
         {href ? (
           <ChevronRight
             aria-hidden

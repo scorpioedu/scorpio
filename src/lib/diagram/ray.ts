@@ -6,7 +6,8 @@
 // obj 30 [h=4] ["candle"]                          distance in front of the element, height
 //                                                   num prints the given numbers, num=all the
 //                                                   image's too; setup draws no rays and no image
-// ray refract n1=1 n2=1.5 in=40 [reflect] [up] [num] [m1="air" m2="glass"]
+// ray refract n1=1 n2=1.5 in=40 [reflect] [up] [num] [setup] [m1="air" m2="glass"]
+//                                                   setup shows only the incident ray
 //                                                   one ray at a flat boundary; the angle is from
 //                                                   the normal; `up` puts the incident medium below
 //
@@ -14,6 +15,7 @@
 // of a mirror and behind a lens. The two axes have separate scales (a ray diagram is tall and
 // short otherwise); straight rays stay straight, so the construction is still exact.
 
+import { ink } from "./ink";
 import { type DgError, type Doc } from "./parse";
 import { ACCENT, arc, arcLabelPos, f1, plain, wrap, type P } from "./svg";
 import {
@@ -78,7 +80,12 @@ const RAY = ` stroke="${ACCENT}" stroke-width="1.4"`;
 const deg = (r: number) => (r * 180) / Math.PI;
 const rad = (d: number) => (d * Math.PI) / 180;
 
-export function renderRay(doc: Doc, errs: DgError[], warns: DgError[] = []): Out {
+export function renderRay(
+  doc: Doc,
+  errs: DgError[],
+  warns: DgError[] = [],
+  layout: "full" | "lesson" = "full",
+): Out {
   const h = doc.head;
   const has = (...w: string[]) => w.some((x) => h.args.includes(x));
   if (has("refract", "refraction", "boundary") || "n1" in h.kv || "n2" in h.kv)
@@ -242,18 +249,16 @@ export function renderRay(doc: Doc, errs: DgError[], warns: DgError[] = []): Out
       [0, -HALF],
       [0, HALF],
     );
-    for (let y = -HALF + 16; y <= HALF - 12; y += 12)
-      cv.line([0, y], [7, y - 7], ` stroke-width="1" stroke-opacity=".5"`);
+    cv.add(
+      `<rect x="1" y="${-HALF + 14}" width="7" height="${2 * HALF - 28}" fill="${ink("dense")}" stroke="none"/>`,
+      [8, HALF],
+    );
   } else {
     const d =
       f > 0
         ? `M0,${-HALF} Q15,0 0,${HALF} Q-15,0 0,${-HALF}Z`
         : `M-9,${-HALF} L9,${-HALF} Q1.5,0 9,${HALF} L-9,${HALF} Q-1.5,0 -9,${-HALF}Z`;
-    cv.add(
-      `<path d="${d}" fill="${ACCENT}" fill-opacity=".12" stroke-width="1.25"/>`,
-      [-9, -HALF],
-      [9, HALF],
-    );
+    cv.add(`<path d="${d}" fill="${ink("medium")}" stroke-width="1.25"/>`, [-9, -HALF], [9, HALF]);
     cv.line([0, -HALF], [0, HALF], ` stroke-width="1" stroke-opacity=".35" stroke-dasharray="2 4"`);
   }
 
@@ -293,6 +298,7 @@ export function renderRay(doc: Doc, errs: DgError[], warns: DgError[] = []): Out
     const virtual = drawImage && di! < 0 ? di! : null;
     // 1. parallel to the axis, then through (or away from) the focal point. Off a plane mirror
     // that ray would come straight back on itself, so a second slanted ray is drawn instead.
+    cv.add('<g data-dg-part="incident">');
     if (plane) {
       incident(hO * 0.5);
       out(hO * 0.5, (-0.5 * hO) / dO, virtual);
@@ -303,15 +309,19 @@ export function renderRay(doc: Doc, errs: DgError[], warns: DgError[] = []): Out
       rays.push("one parallel to the axis");
     }
     // 2. through the centre of a lens undeviated; off the vertex of a mirror at an equal angle
+    cv.add('</g><g data-dg-part="center">');
     incident(0);
     out(0, -hO / dO, virtual);
     rays.push(mirror ? "one reflecting at the centre of the mirror" : "one through the centre");
     // 3. through (or towards) the focal point, leaving parallel to the axis
+    cv.add("</g>");
     if (focalRay) {
+      cv.add('<g data-dg-part="focal">');
       incident(y3!);
       out(y3!, 0, virtual);
       if (f > 0 && dO < f) dash(S(-f, 0), tip);
       if (f < 0) dash(S(0, y3!), S(-f, 0));
+      cv.add("</g>");
       rays.push(f < 0 ? "one aimed at the far focal point" : "one through the near focal point");
     }
   }
@@ -385,17 +395,21 @@ export function renderRay(doc: Doc, errs: DgError[], warns: DgError[] = []): Out
   cv.place(spots(tip, hO > 0), name);
   if (imgTip) cv.place(spots(imgTip, hI! > 0), "image");
   if (numbers) {
+    // In a guided lesson the adjacent HTML readout carries f and both heights.
+    // Keep the full set of marks on questions, exports and the enlarged drawing.
+    const compact = layout === "lesson" && all && drawImage && hGiven && !plane;
     let row = HALF + 14;
     dimMark(cv, [S(-dO, 0)[0], row], [0, row], `d_o = ${fmt(dO)}${unit}`);
-    if (!plane) {
+    if (!plane && !compact) {
       row += 30;
       dimMark(cv, [0, row], [S(mirror ? -f : f, 0)[0], row], `f = ${fmt(f)}${unit}`);
     }
     if (all && drawImage) {
-      row += 30;
+      // Opposite sides can share a dimension line if both titles fit.
+      if (!compact || xImg < 0 || Math.min(dO, xImg) * sx < 110) row += 30;
       dimMark(cv, [0, row], [S(xImg, 0)[0], row], `d_i = ${fmt(di!)}${unit}`);
     }
-    if (hGiven) {
+    if (hGiven && !compact) {
       const heights = [`h_o = ${fmt(hO)}${unit}`];
       if (all && drawImage) heights.push(`h_i = ${fmt(hI!)}${unit}`);
       cv.text([S((xL + xR) / 2, 0)[0], row + 34], heights.join(",   "), "middle", "", 11);
@@ -469,12 +483,14 @@ function refraction(doc: Doc, errs: DgError[]): Out {
 
   const s2 = (n1 * Math.sin(rad(th))) / n2;
   const tir = s2 > 1 + 1e-12;
-  const th2 = tir ? null : deg(Math.asin(Math.min(1, s2)));
+  // Round-tripping an unchanged angle through asin can suggest a bend in the alt text.
+  const th2 = tir ? null : n1 === n2 ? th : deg(Math.asin(Math.min(1, s2)));
   const critical = n1 > n2 ? deg(Math.asin(n2 / n1)) : null;
   const model: RayModel = { kind: "refraction", n1, n2, theta1: th, theta2: th2, critical, tir };
 
   const up = h.args.includes("up");
-  const reflect = h.args.includes("reflect") || tir;
+  const setup = h.args.includes("setup");
+  const reflect = !setup && (h.args.includes("reflect") || tir);
   const numbers = h.args.includes("num") || "num" in h.kv;
   const all = h.kv.num === "all";
   const v = up ? -1 : 1; // +1: incident medium on top
@@ -483,11 +499,12 @@ function refraction(doc: Doc, errs: DgError[]): Out {
     HH = 112,
     LEN = 108;
   // the optically denser medium, shaded
-  cv.add(
-    `<rect x="${-HW}" y="${(n2 >= n1 ? v : -v) > 0 ? 0 : -HH}" width="${2 * HW}" height="${HH}" fill="${ACCENT}" fill-opacity=".1" stroke="none"/>`,
-    [-HW, -HH],
-    [HW, HH],
-  );
+  if (n1 !== n2)
+    cv.add(
+      `<rect x="${-HW}" y="${(n2 > n1 ? v : -v) > 0 ? 0 : -HH}" width="${2 * HW}" height="${HH}" fill="${ink("light")}" fill-opacity=".7" stroke="none"/>`,
+      [-HW, -HH],
+      [HW, HH],
+    );
   cv.line([-HW, 0], [HW, 0], ` stroke-width="2"`);
   cv.dashed([0, -HH + 8], [0, HH - 8], ` stroke-width="1" stroke-opacity=".6"`);
   // a ray at angle a (degrees from the normal) in the incident (side=1) or the second medium
@@ -495,7 +512,8 @@ function refraction(doc: Doc, errs: DgError[]): Out {
     (right ? 1 : -1) * LEN * Math.sin(rad(a)),
     -v * side * LEN * Math.cos(rad(a)),
   ];
-  const ray = (from: P, to: P, extra = "") => {
+  const ray = (part: "incident" | "reflected" | "refracted", from: P, to: P, extra = "") => {
+    cv.add(`<g data-dg-part="${part}">`);
     // a width in `extra` replaces RAY's own: a repeated attribute is invalid XML
     cv.line(
       from,
@@ -503,19 +521,24 @@ function refraction(doc: Doc, errs: DgError[]): Out {
       (/stroke-width=/.test(extra) ? RAY.replace(/ stroke-width="[^"]*"/, "") : RAY) + extra,
     );
     cv.reserveLine(from, to, 5);
+    // Near normal incidence the reflected ray retraces the incident path.
+    // Offset its arrowhead so both directions stay visible.
+    const fraction = part === "reflected" && th < 7 ? 0.75 : 0.5;
     cv.add(
       chevron(
-        [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2],
+        [from[0] + fraction * (to[0] - from[0]), from[1] + fraction * (to[1] - from[1])],
         to[0] - from[0],
         to[1] - from[1],
         ACCENT,
         8,
       ),
     );
+    cv.add("</g>");
   };
-  ray(end(th, 1, false), [0, 0], ` stroke-width="2"`);
-  if (reflect) ray([0, 0], end(th, 1, true), tir ? ` stroke-width="2"` : ` stroke-opacity=".5"`);
-  if (th2 !== null) ray([0, 0], end(th2, -1, true), ` stroke-width="2"`);
+  ray("incident", end(th, 1, false), [0, 0], ` stroke-width="2"`);
+  if (reflect)
+    ray("reflected", [0, 0], end(th, 1, true), tir ? ` stroke-width="2"` : ` stroke-opacity=".5"`);
+  if (!setup && th2 !== null) ray("refracted", [0, 0], end(th2, -1, true), ` stroke-width="2"`);
 
   // angle arcs, measured from the normal. Maths angles: the incident medium's normal is at 90·v.
   const mark = (a: number, side: 1 | -1, right: boolean, s: string, r: number) => {
@@ -528,9 +551,9 @@ function refraction(doc: Doc, errs: DgError[]): Out {
   };
   const t1 = numbers ? `${fmt(th)}°` : "θ_1";
   mark(th, 1, false, t1, 30);
-  if (tir) mark(th, 1, true, t1, 46);
+  if (!setup && tir) mark(th, 1, true, t1, 46);
   else if (reflect) mark(th, 1, true, numbers ? `${fmt(th)}°` : "θ_r", 46);
-  if (th2 !== null) mark(th2, -1, true, all ? `${fmt(th2)}°` : "θ_2", 36);
+  if (!setup && th2 !== null) mark(th2, -1, true, all ? `${fmt(th2)}°` : "θ_2", 36);
 
   const medium = (i: 1 | 2, n: number, s: string | undefined) => {
     const y = (i === 1 ? -1 : 1) * v * (HH - 16);
@@ -552,7 +575,8 @@ function refraction(doc: Doc, errs: DgError[]): Out {
   let alt =
     `Ray at a flat boundary${h.text ? ` (${plain(h.text)})` : ""}: light in ${h.kv.m1 ? `${plain(h.kv.m1)} (n = ${fmt(n1)})` : `a medium of index ${fmt(n1)}`} ` +
     `meets ${h.kv.m2 ? `${plain(h.kv.m2)} (n = ${fmt(n2)})` : `a medium of index ${fmt(n2)}`} at ${fmt(th)}° from the normal. `;
-  if (tir)
+  if (setup) alt = alt.trimEnd();
+  else if (tir)
     alt += `This is beyond the critical angle of ${fmt(critical!)}°, so the ray is totally internally reflected at ${fmt(th)}° and no light is refracted.`;
   else
     alt +=

@@ -152,7 +152,7 @@ function PracticeRun() {
           key={round}
           problems={current.problems}
           fetcher={authenticatedFetch}
-          label={label}
+          label={topic ? undefined : label}
           onAnswered={({ reply }) => {
             if (reply.saved) void progress.reload();
           }}

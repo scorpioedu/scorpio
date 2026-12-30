@@ -18,8 +18,8 @@ export type ExportTheme = {
   force?: string;
 };
 
-export const LIGHT_THEME: ExportTheme = { fg: "#18181b", bg: "#ffffff", accent: "#2563eb" };
-export const DARK_THEME: ExportTheme = { fg: "#e4e4e7", bg: "#18181b", accent: "#7aa2ff" };
+export const LIGHT_THEME: ExportTheme = { fg: "#18181b", bg: "#ffffff", accent: "#6546ce" };
+export const DARK_THEME: ExportTheme = { fg: "#e4e4e7", bg: "#18181b", accent: "#c1afff" };
 
 /**
  * A file is drawn with whatever fonts the viewer's machine has, so name the common system faces

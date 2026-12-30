@@ -8,7 +8,8 @@ import {
   type InsightEvent,
   type InsightFilters,
 } from "@/lib/insights";
-import { DEFAULT_AP_COURSE, apUnit, isApCourseId } from "@/data/ap";
+import { questionEvidence } from "./evidence";
+import { DEFAULT_AP_COURSE, apUnit, isApCourseId, misconceptionTag } from "@/data/ap";
 import { MISCONCEPTION_EVENTS } from "../../../../../functions/src/misconception-events";
 
 // The class misconception report. Events are server-only (no Firestore rule exposes them), so
@@ -51,6 +52,13 @@ async function handleGet(req: NextRequest, { caller, requestId }: AuthorizedCont
     }
     filters.includePending = params.get("pending") !== "0";
 
+    const example = params.get("example");
+    if (example !== null) {
+      if (!filters.assignmentId || !misconceptionTag(example))
+        return NextResponse.json({ error: "Invalid example" }, { status: 400 });
+      return await questionEvidence(caller.uid, filters, example);
+    }
+
     const [eventSnap, courseSnap, assignmentSnap] = await Promise.all([
       adminDb
         .collection(MISCONCEPTION_EVENTS)
@@ -92,7 +100,7 @@ async function handleGet(req: NextRequest, { caller, requestId }: AuthorizedCont
     const inUnit = filterEvents(events, { apUnit: filters.apUnit, apCourse: filters.apCourse });
 
     // Denominator: students with graded work in scope, so "8 of 24 students" is honest.
-    const scopeAssignments = assignments
+    const matchingAssignments = assignments
       .filter(
         (a) =>
           (!filters.courseId || a.courseId === filters.courseId) &&
@@ -102,8 +110,9 @@ async function handleGet(req: NextRequest, { caller, requestId }: AuthorizedCont
               a.apCourse === (filters.apCourse ?? DEFAULT_AP_COURSE)) ||
             inUnit.some((e) => e.assignmentId === a.id)),
       )
-      .sort((x, y) => y.createdAt - x.createdAt)
-      .slice(0, MAX_SCOPE_ASSIGNMENTS);
+      .sort((x, y) => y.createdAt - x.createdAt);
+    const scopeLimited = matchingAssignments.length > MAX_SCOPE_ASSIGNMENTS;
+    const scopeAssignments = matchingAssignments.slice(0, MAX_SCOPE_ASSIGNMENTS);
     const studentsInScope = new Set<string>();
     for (let i = 0; i < scopeAssignments.length; i += 30) {
       const ids = scopeAssignments.slice(i, i + 30).map((a) => a.id);
@@ -122,11 +131,15 @@ async function handleGet(req: NextRequest, { caller, requestId }: AuthorizedCont
       }
     }
 
+    // Keep both sides of each fraction in the same assignment and class window.
+    const scope = new Map(scopeAssignments.map((a) => [a.id, a.courseId]));
+    const scopedEvents = events.filter(
+      (e) => scope.has(e.assignmentId) && scope.get(e.assignmentId) === e.courseId,
+    );
+
     // Names only for the students the report will list.
     const filteredStudentIds = [
-      ...new Set(
-        filterEvents(events, { ...filters, includePending: true }).map((e) => e.studentId),
-      ),
+      ...new Set(filterEvents(scopedEvents, filters).map((e) => e.studentId)),
     ].slice(0, MAX_NAMED_STUDENTS);
     const names: Record<string, string> = {};
     if (filteredStudentIds.length) {
@@ -136,12 +149,17 @@ async function handleGet(req: NextRequest, { caller, requestId }: AuthorizedCont
       for (const d of docs) {
         const u = d.data();
         // Only the teacher's own students are named; anyone else stays "Student".
-        if (u && u.role === "student")
+        if (
+          u &&
+          u.role === "student" &&
+          (!u.teacherId || u.teacherId === caller.uid) &&
+          (!u.courseId || Object.hasOwn(classNames, u.courseId))
+        )
           names[d.id] = String(u.displayName || u.name || "Student").slice(0, 80);
       }
     }
 
-    const report = buildInsightsReport(events, filters, names, {
+    const report = buildInsightsReport(scopedEvents, filters, names, {
       classNames,
       studentsInScope: studentsInScope.size,
     });
@@ -152,6 +170,7 @@ async function handleGet(req: NextRequest, { caller, requestId }: AuthorizedCont
         .sort((x, y) => y.createdAt - x.createdAt)
         .map(({ createdAt: _c, ...a }) => (void _c, a)),
       truncated: eventSnap.size >= MAX_EVENTS,
+      scopeLimited,
       ...report,
     });
   } catch (error) {

@@ -111,6 +111,7 @@ export class MathIsland {
 
     const input = document.createElement("textarea");
     input.className = "mf-input";
+    if (el.closest('[inputmode="none"]')) input.inputMode = "none";
     input.setAttribute("autocapitalize", "off");
     input.setAttribute("autocomplete", "off");
     input.setAttribute("autocorrect", "off");

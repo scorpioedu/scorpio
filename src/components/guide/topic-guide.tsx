@@ -400,20 +400,18 @@ function TopicGuideBody({
   const inner = (level + 1) as Level;
   return (
     <div className={cn("min-w-0 space-y-6", className)}>
-      <section className="space-y-1 rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3">
-        <Heading
-          level={level}
-          className="text-xs font-semibold uppercase tracking-wider text-primary"
-        >
+      <section className="space-y-1">
+        <Heading level={level} className="sr-only">
           Big idea
         </Heading>
-        <Md className="prose-base font-medium">{guide.bigIdea}</Md>
+        <Md className="prose-base leading-relaxed sm:prose-lg">{guide.bigIdea}</Md>
       </section>
 
       {guide.picture && (
         <div>
           <Diagram
             source={guide.picture.diagram}
+            guided
             exportable
             share={{
               title: apTopic(guide.topic, course)?.title ?? `Topic ${guide.topic}`,

@@ -4,11 +4,13 @@ import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { WorkspacePreview } from "@/components/landing/workspace-preview";
 import { ModeToggle } from "@/components/mode-toggle";
+import { publicPageMetadata } from "@/lib/public-metadata";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = publicPageMetadata({
+  path: "/demos/teacher",
   title: "Teacher Dashboard Demo",
   description: "Explore a sample Scorpio physics classroom from the teacher dashboard.",
-};
+});
 
 export default function TeacherDemoPage() {
   return (
