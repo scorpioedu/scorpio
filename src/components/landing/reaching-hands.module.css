@@ -9,8 +9,17 @@
 }
 
 .freeWord {
-  aspect-ratio: 114 / 47;
+  width: min(100%, 38rem);
+  margin-inline: auto;
+  aspect-ratio: 1290 / 540;
   --art: url("/landing/free.svg");
+}
+
+@media (max-width: 36rem) {
+  .freeWord {
+    aspect-ratio: 940 / 400;
+    --art: url("/landing/free-small.svg");
+  }
 }
 
 .ink,

@@ -2,14 +2,34 @@ import { expect, test } from "@playwright/test";
 
 for (const width of [390, 1440]) {
   test(`homepage class report and vector question at ${width}px`, async ({ page, browserName }) => {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     const hero = page.locator("#home");
     const report = hero.getByRole("heading", { name: /8 of 22 students/ });
     const open = hero.getByRole("button", { name: "See the question" });
     await expect(report).toBeVisible();
-    await expect(hero.getByText("Sample class report")).toHaveCount(0);
+    await expect(hero.getByRole("heading", { level: 1 })).toHaveText(
+      "Assign AP Physics problems. See what to reteach.",
+    );
+    await expect(hero.getByText("Sample class report")).toBeVisible();
+    await expect(hero.locator('a[href="/demos/teacher"]')).toHaveCount(0);
+    await expect(page.locator("#warm-ups")).toHaveCount(0);
+    if (width === 1440) {
+      const nav = page.getByRole("navigation", { name: "Main" });
+      await expect(nav.getByRole("link", { name: "Teacher demo" })).toHaveAttribute(
+        "href",
+        "/demos/teacher",
+      );
+    }
+    await page.evaluate(() => document.fonts.ready);
+    const join = hero.getByRole("link", { name: "Join a class" });
+    await expect(join).toHaveAttribute("href", "/join");
+    const actionsBottom = await join.evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(await report.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(
+      actionsBottom,
+    );
+    await expect(open).toBeInViewport({ ratio: 1 });
     await expect(hero.getByText("What to review")).toHaveCount(0);
     await expect(hero.getByText("8 chose zero")).toBeVisible();
     await expect(hero.getByRole("button", { name: /Switch to/i })).toHaveCount(0);

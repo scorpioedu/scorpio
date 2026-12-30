@@ -66,7 +66,7 @@ function Screen({ title, children }: { title: string; children: React.ReactNode 
         </span>
         <span className="ml-2 text-xs text-muted-foreground">{title}</span>
       </div>
-      <div className="p-3 sm:p-4">{children}</div>
+      <div className="p-3 sm:p-5">{children}</div>
     </div>
   );
 }
@@ -76,7 +76,7 @@ const plannedUnits = apUnits(physics1.apCourse).slice(0, 3);
 const planDates = ["Sep 2", "Sep 22", "Oct 13"];
 
 const reteach = [
-  ["Friction drawn the wrong way", 8],
+  ["Normal force taken as mg", 8],
   ["Mass mixed up with weight", 5],
   ["Net force skipped", 3],
 ] as const;
@@ -85,8 +85,8 @@ const steps: HowStep[] = [
   {
     who: "You",
     label: "Plan",
-    title: "Pick a course and plan it",
-    text: "All four AP Physics courses are written, unit by unit. Put the units on your calendar and move them if you fall behind.",
+    title: "Plan a unit",
+    text: "Choose a course and schedule your units. Adjust the dates as your class moves along.",
     preview: (
       <Screen title="Courses">
         <div className="grid grid-cols-1 gap-1.5">
@@ -123,7 +123,7 @@ const steps: HowStep[] = [
     who: "You",
     label: "Assign",
     title: "Assign a problem set",
-    text: "Choose a class and a due date. Students join with a class code, so there are no accounts to set up for them.",
+    text: "Pick a class, set a due date and share the class code.",
     preview: (
       <Screen title="New assignment">
         <p className="text-base font-semibold">Newton’s second law</p>
@@ -151,8 +151,8 @@ const steps: HowStep[] = [
   {
     who: "Scorpio",
     label: "Mark",
-    title: "Marks answers as students work",
-    text: "Numeric and multiple-choice answers are marked on submit. A wrong answer is told which idea went wrong, from a list written by people. No AI.",
+    title: "Check answers",
+    text: "Scorpio checks numeric and multiple-choice answers as students work. You grade written steps.",
     preview: (
       <Screen title="Student view">
         <div className="rounded-lg bg-muted/60 p-3">
@@ -174,8 +174,8 @@ const steps: HowStep[] = [
   {
     who: "Scorpio",
     label: "Reteach",
-    title: "Tells you what to reteach",
-    text: "The class’s most common mix-ups, by how many students made them, so you know where to start the next lesson.",
+    title: "Spot common mistakes",
+    text: "See how many students made each mistake and decide what to revisit tomorrow.",
     preview: (
       <Screen title="Reteach list · Period 3">
         <div className="space-y-4">
@@ -208,8 +208,10 @@ export function WorkflowRows() {
       <div data-scroll-reveal className={reveal.stagger}>
         <Split id="features-heading" heading="How it works">
           <p className={statement}>
-            You assign, Scorpio marks
-            <span className="block text-muted-foreground">Then it tells you what to reteach.</span>
+            Follow one assignment
+            <span className="block text-muted-foreground">
+              From your calendar to the class report.
+            </span>
           </p>
         </Split>
       </div>

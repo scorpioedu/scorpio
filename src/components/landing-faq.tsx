@@ -75,6 +75,48 @@ const faqs = [
   },
 ];
 
+// Home already covers the course list, the free plan and the optional AI credit.
+const classroomFaqs = [
+  {
+    index: "setup",
+    question: "How do I get my first class started?",
+    answer:
+      "Request teacher access. Once approved, create a class, choose your course and share the class code. Students select “Join a class” and enter the code.",
+  },
+  {
+    index: "grading",
+    question: "What does Scorpio grade automatically?",
+    answer:
+      "Scorpio checks numeric and multiple-choice answers against the answer key without AI. You review written work and decide the grade, even if you use an AI draft.",
+  },
+  {
+    index: "cost",
+    question: "Can I teach a whole course for free?",
+    answer:
+      "Yes. Every problem set, class report and grade export is free. You can keep AI off for the entire course. Only optional AI use beyond your monthly credit costs money.",
+  },
+  {
+    index: "lms",
+    question: "Can I move grades to Google Classroom or Canvas?",
+    answer:
+      "You can export a CSV of grades. Scorpio doesn’t sync grades directly with Google Classroom or Canvas yet.",
+  },
+  {
+    index: "privacy",
+    question: "What should I check before inviting students?",
+    answer: (
+      <>
+        Review Scorpio’s{" "}
+        <Link className="text-foreground underline underline-offset-4" href="/privacy">
+          privacy policy
+        </Link>{" "}
+        with your school. It explains which student records Scorpio stores, who can access them and
+        what changes when you enable AI.
+      </>
+    ),
+  },
+];
+
 const contactLinks = [
   { icon: Mail, label: "Email", href: "/contact" },
   {
@@ -90,12 +132,20 @@ const contactLinks = [
  * `omit` drops questions by their index, for a page that already answers them above; the
  * remaining questions are numbered again from 01.
  */
-export function LandingFAQ({ minimal = false, omit = [] }: { minimal?: boolean; omit?: string[] }) {
+export function LandingFAQ({
+  minimal = false,
+  omit = [],
+  classroom = false,
+}: {
+  minimal?: boolean;
+  omit?: string[];
+  classroom?: boolean;
+}) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   const toggle = (i: number) => setOpenIndex((prev) => (prev === i ? null : i));
 
-  const shown = faqs
+  const shown = (classroom ? classroomFaqs : faqs)
     .filter((f) => !omit.includes(f.index))
     .map((f, i) => ({ ...f, number: String(i + 1).padStart(2, "0") }));
 

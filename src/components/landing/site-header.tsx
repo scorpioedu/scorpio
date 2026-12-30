@@ -55,11 +55,6 @@ const platformMenu: Menu = {
           label: "Demos",
           desc: "The tour video and a sample classroom",
         },
-        {
-          href: "/demos/teacher",
-          label: "Teacher demo",
-          desc: "Click around a class with sample data",
-        },
       ],
     },
     {
@@ -100,7 +95,7 @@ const resourcesMenu: Menu = {
         {
           href: "/teachers/resources",
           label: "Teacher resources",
-          desc: "Project or print five-minute AP Physics 1 warm-ups",
+          desc: "Questions, worksheets and teaching guides",
         },
         {
           href: "/research",
@@ -145,12 +140,15 @@ const resourcesMenu: Menu = {
   },
 };
 
+const teacherDemo = { id: "teacher-demo", label: "Teacher demo", href: "/demos/teacher" };
+
 const navItems: NavItem[] = [
   { id: "platform", label: "Platform", menu: platformMenu },
   // Study on the public site: the lessons, each with its practice (the hub is /lessons).
   { id: "study", label: "Study", href: "/lessons" },
   { id: "pricing", label: "Pricing", href: "/pricing" },
   { id: "resources", label: "Resources", menu: resourcesMenu },
+  teacherDemo,
 ];
 
 const linkClass =
@@ -178,6 +176,7 @@ export function SiteHeader({ activeSection, autoHide = true }: SiteHeaderProps) 
   const isHomePage = pathname === "/";
 
   const currentNav = (() => {
+    if (pathname === teacherDemo.href) return teacherDemo.id;
     if (pathname.startsWith("/demos")) return "platform";
     if (pathname.startsWith("/lessons") || pathname.startsWith("/study")) return "study";
     if (pathname === "/ai") return "raise";
@@ -415,6 +414,7 @@ export function SiteHeader({ activeSection, autoHide = true }: SiteHeaderProps) 
               >
                 <ul role="list" className="list-none">
                   {[
+                    teacherDemo,
                     { label: "Study", href: "/lessons" },
                     { label: "Pricing", href: "/pricing" },
                   ].map((l) => (
