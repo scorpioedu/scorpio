@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, RotateCw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import styles from "./hero-flow.module.css";
 import { OrbitEarth } from "./orbit-earth";
@@ -84,7 +84,7 @@ function SatelliteOrbit({ showVectors, playing, onFinish }: DiagramProps) {
     >
       <defs>
         <linearGradient id={`${id}-track`} x1="0" y1="0" x2="0" y2="1">
-          <stop stopColor="currentColor" stopOpacity=".19" />
+          <stop stopColor="currentColor" stopOpacity=".55" />
           <stop offset="1" stopColor="currentColor" stopOpacity=".74" />
         </linearGradient>
         <linearGradient
@@ -114,8 +114,14 @@ function SatelliteOrbit({ showVectors, playing, onFinish }: DiagramProps) {
         strokeWidth="2.5"
       />
 
-      <OrbitEarth />
-      <circle cx="200" cy="103" r="51" opacity=".6" strokeWidth="1.25" />
+      <g transform="translate(200 103) scale(1.32) translate(-200 -103)" stroke="var(--foreground)">
+        <pattern id={`${id}-ocean`} width="2.4" height="2.4" patternUnits="userSpaceOnUse">
+          <circle cx="1.2" cy="1.2" r=".5" fill="var(--foreground)" stroke="none" />
+        </pattern>
+        <circle cx="200" cy="103" r="51" fill={`url(#${id}-ocean)`} opacity=".6" stroke="none" />
+        <OrbitEarth />
+        <circle cx="200" cy="103" r="51" opacity=".58" strokeWidth=".75" />
+      </g>
 
       <circle cx="372" cy="103" r="3.5" fill="currentColor" stroke="var(--card)" />
       <g transform="translate(200 103)">
@@ -164,7 +170,7 @@ function Report({ onOpen }: { onOpen: () => void }) {
           {Array.from({ length: CLASS_SIZE }, (_, index) => (
             <span
               key={index}
-              className={`h-1.5 flex-1 rounded-full @min-[38rem]:h-2 ${index < MISSED_ACCELERATION ? "bg-current" : "bg-foreground/20"}`}
+              className={`h-2.5 flex-1 rounded-[3px] @min-[30rem]:h-3.5 ${index < MISSED_ACCELERATION ? "bg-current" : "bg-foreground/20"}`}
             />
           ))}
         </div>
@@ -175,9 +181,9 @@ function Report({ onOpen }: { onOpen: () => void }) {
           </span>
         </div>
       </div>
-      <div className="flex flex-col gap-3 border-t border-border pt-4 @min-[38rem]:flex-row @min-[38rem]:items-center @min-[38rem]:justify-between @min-[38rem]:gap-4">
-        <p className="max-w-[40ch] text-pretty text-[15px] leading-snug text-muted-foreground">
-          How can a satellite accelerate without speeding up?
+      <div className="flex flex-col gap-3 border-t border-border pt-4 @min-[30rem]:flex-row @min-[30rem]:items-center @min-[30rem]:justify-between @min-[30rem]:gap-4">
+        <p className="hidden @min-[30rem]:block text-pretty text-[15px] leading-snug text-muted-foreground">
+          Why does the satellite accelerate?
         </p>
         <button
           type="button"
@@ -272,6 +278,7 @@ export function HeroFlow() {
   const [answer, setAnswer] = useState<Pair | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const labelId = useId();
+  const replayId = useId();
   const interacted = useRef(false);
 
   // Announce the new view without moving focus on the initial page load.
@@ -300,7 +307,20 @@ export function HeroFlow() {
           if (event.pointerType === "mouse") play();
         }}
       >
-        {question && (
+        {!question ? (
+          <div className="flex min-h-6 items-center justify-between text-sm font-medium text-muted-foreground @min-[30rem]:text-[15px]">
+            Sample class report
+            <button
+              type="button"
+              id={replayId}
+              aria-label="Replay satellite orbit"
+              onClick={play}
+              className="-my-2.5 -mr-3 grid size-11 place-items-center rounded-full hover:bg-muted hover:text-foreground motion-reduce:hidden"
+            >
+              <RotateCw size={18} aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
           <div
             className={`${styles.meta} flex min-h-7 items-center justify-between gap-1 text-xs @xs:text-[13px] @min-[38rem]:text-sm`}
           >
@@ -323,7 +343,7 @@ export function HeroFlow() {
           ref={heading}
           id={labelId}
           tabIndex={-1}
-          className="max-w-[38ch] text-balance text-[clamp(1.3rem,4.4cqw,1.75rem)] font-[540] leading-[1.16] tracking-[-0.033em] text-card-foreground outline-none"
+          className="text-balance text-[clamp(1.3rem,5cqw,1.8125rem)] font-[540] leading-[1.16] tracking-[-0.033em] text-card-foreground outline-none"
         >
           {question ? (
             "At the far right of the orbit, which pair shows velocity and acceleration?"
@@ -342,12 +362,22 @@ export function HeroFlow() {
             onFinish={() => setPlaying(false)}
             showVectors={answer !== null && isCorrect(answer)}
           />
-          <button
-            type="button"
-            className="absolute inset-0 rounded-lg motion-reduce:hidden"
-            onClick={play}
-            aria-label="Replay satellite orbit"
-          />
+          {question ? (
+            <button
+              type="button"
+              className="absolute inset-0 rounded-lg motion-reduce:hidden"
+              onClick={play}
+              aria-label="Replay satellite orbit"
+            />
+          ) : (
+            // Extend the header button’s tap target to the orbit without a second tab stop.
+            <label
+              htmlFor={replayId}
+              className="absolute inset-0 cursor-pointer motion-reduce:hidden"
+            >
+              <span className="sr-only">Replay satellite orbit</span>
+            </label>
+          )}
         </div>
         {question ? (
           <Answers answer={answer} onAnswer={setAnswer} labelId={labelId} />

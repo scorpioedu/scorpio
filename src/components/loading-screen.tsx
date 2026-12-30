@@ -65,7 +65,7 @@ export function LoadingScreen() {
                 <span
                   key={index}
                   className={styles.letter}
-                  style={{ animationDelay: `${150 + index * 18}ms` }}
+                  style={{ animationDelay: `${75 + index * 12}ms` }}
                 >
                   {letter}
                 </span>

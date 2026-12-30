@@ -31,7 +31,7 @@ const grid = [
   ),
 ];
 
-const widths = [1, 1.5, 2, 2.5, 3];
+const widths = [1, 1.5, 2.1, 2.65, 3.1];
 
 function earthPaths(elapsed: number) {
   const angle = 87 * RAD + (2 * Math.PI * elapsed) / TURN_MS;
@@ -65,7 +65,7 @@ function earthPaths(elapsed: number) {
     const p = project(sample);
     if (!p) continue;
     const light = Math.max(0, p.z * 0.55 - p.x * 0.55 - p.y * 0.62);
-    const size = Math.min(widths.length - 1, Math.round((2 + 2 * light) * Math.min(1, p.z * 2.5)));
+    const size = Math.min(widths.length - 1, Math.round((2 + 2 * light) * Math.min(1, p.z * 1.6)));
     paths[size] += `M${p.xy}h0`;
   }
   return [lines, ...paths];
@@ -93,12 +93,13 @@ export function OrbitEarth() {
       frame = requestAnimationFrame(tick);
     };
 
-    const observer = new IntersectionObserver(([entry]) => {
+    // Observe the stationary viewport. Several crossings can arrive in one frame during entry.
+    const observer = new IntersectionObserver((entries) => {
       cancelAnimationFrame(frame);
       last = 0;
-      if (entry.isIntersecting) frame = requestAnimationFrame(tick);
+      if (entries.at(-1)?.isIntersecting) frame = requestAnimationFrame(tick);
     });
-    observer.observe(group);
+    observer.observe(group.ownerSVGElement ?? group);
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -110,9 +111,9 @@ export function OrbitEarth() {
       ref={globe}
       data-earth=""
       transform="translate(200 103) rotate(14) scale(.1)"
-      stroke="color-mix(in oklab, currentColor 64%, var(--foreground))"
+      stroke="var(--foreground)"
     >
-      <path strokeWidth="7" opacity=".35" d={initial[0]} />
+      <path strokeWidth="4" opacity=".1" d={initial[0]} />
       {widths.map((width, i) => (
         <path key={width} d={initial[i + 1]} strokeWidth={10 * width} />
       ))}

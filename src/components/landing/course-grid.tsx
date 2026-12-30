@@ -1,99 +1,74 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { apUnits } from "@/data/ap";
-import { CURRICULA, hasContent } from "@/data/curricula";
+import { CURRICULA } from "@/data/curricula";
 import { publicCourses } from "@/lib/guides/public";
-import reveal from "./home-reveal.module.css";
-import { card, Section, Split, statement } from "./split-kit";
+import styles from "./course-grid.module.css";
+import { Section } from "./split-kit";
 
-const SHOWN_UNITS = 3;
-
-const COUNT = ["No", "One", "Two", "Three", "Four", "Five", "Six"];
-
-/**
- * The AP courses, read from the curriculum data so the counts never drift from what teachers get.
- * Only courses with problems are counted as written; one that is only an outline says "Planned".
- * Each card is one link to that course's free lessons, which is how students reach them from here.
- */
 export async function CourseGrid() {
-  const written = CURRICULA.filter(hasContent).length;
   const lessonHref = new Map((await publicCourses()).map((c) => [c.id, c.href]));
+  const courses = CURRICULA.map((course) => {
+    const sets = course.sets.filter((set) => set.draftIds.length > 0);
+    return {
+      id: course.id,
+      name: course.name.replace("Electricity and Magnetism", "E&M"),
+      href: lessonHref.get(course.id) ?? "/lessons",
+      units: apUnits(course.apCourse).length,
+      sets: sets.length,
+      coveredUnits: new Set(sets.map((set) => set.unit)).size,
+    };
+  });
+  const totalSets = courses.reduce((total, course) => total + course.sets, 0);
+  const totalUnits = courses.reduce((total, course) => total + course.coveredUnits, 0);
+
   return (
     <Section id="courses" labelledBy="courses-heading">
-      <div data-scroll-reveal className={reveal.stagger}>
-        <Split id="courses-heading" heading="Courses">
-          <p className={statement}>
-            {COUNT[written] ?? written} AP Physics {written === 1 ? "course" : "courses"}, already
-            written
+      <div className="grid md:grid-cols-[37%_minmax(0,1fr)] md:gap-x-[4%]">
+        <h2
+          id="courses-heading"
+          className="sr-only text-lg font-medium tracking-tight text-muted-foreground md:not-sr-only md:col-start-1 md:row-start-1 md:pt-3"
+        >
+          Courses
+        </h2>
+        <p
+          data-scroll-reveal
+          className="text-[clamp(2rem,10vw,3.5rem)] leading-[1.03] font-medium tracking-[-0.05em] md:col-start-2 md:row-start-1 md:text-[clamp(2.5rem,5.35vw,4.25rem)]"
+        >
+          {totalSets} problem sets <span className="block">across {totalUnits} units.</span>
+        </p>
+        <div aria-hidden="true" data-halftone="bulb" data-scroll-reveal className={styles.bulb} />
+        <div id="lessons" className="scroll-mt-20 md:col-start-2 md:row-start-2">
+          <p className="text-[17px] tracking-[-0.015em] text-muted-foreground md:mt-8 md:text-xl">
+            Choose a course to study for free.
           </p>
-        </Split>
-      </div>
-
-      <ul
-        id="lessons"
-        role="list"
-        className="mt-9 grid scroll-mt-20 list-none grid-cols-[minmax(0,1fr)] gap-2 sm:mt-20 md:grid-cols-2 xl:grid-cols-4"
-      >
-        {CURRICULA.map((c, i) => {
-          const units = apUnits(c.apCourse);
-          const sets = c.sets.filter((s) => s.draftIds.length > 0).length;
-          const planned = !hasContent(c);
-          return (
-            <li
-              key={c.id}
-              data-scroll-reveal
-              style={{ "--reveal-delay": `${i * 70}ms` } as React.CSSProperties}
-              className="row-span-4 grid min-w-0 grid-rows-subgrid gap-y-0"
-            >
-              <Link
-                href={lessonHref.get(c.id) ?? "/lessons"}
-                className={`${card} group row-span-4 max-sm:p-5 grid min-w-0 grid-rows-subgrid gap-y-0 transition-colors duration-300 hover:border-primary/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
-              >
-                <div className="flex items-baseline justify-between gap-4">
-                  <h3 className="text-balance text-lg font-medium tracking-tight">
-                    {/* The full E&M name wraps to three lines in a narrow card. */}
-                    {c.name.replace("Electricity and Magnetism", "E&M")}
-                  </h3>
-                  <p className="shrink-0 text-sm text-muted-foreground">{units.length} units</p>
-                </div>
-
-                <p className="mt-2 flex items-baseline gap-2 sm:mt-6">
-                  <span
-                    className={`text-[1.75rem] sm:text-[2.1rem] font-medium tabular-nums tracking-tight ${planned ? "text-muted-foreground" : ""}`}
-                  >
-                    {planned ? "Planned" : sets}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {planned ? "not written yet" : "problem sets"}
-                  </span>
-                </p>
-
-                <ol
-                  role="list"
-                  className={`${reveal.ticks} mt-3 grid list-none grid-cols-[minmax(0,1fr)] gap-1.5 border-t border-border pt-3 text-[15px] sm:mt-6 sm:gap-2.5 sm:pt-5`}
+          <ul role="list" className="mt-5 list-none divide-y divide-border border-y md:mt-14">
+            {courses.map((course) => (
+              <li key={course.id}>
+                <Link
+                  href={course.href}
+                  className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:gap-x-8 lg:py-7 xl:gap-x-12"
                 >
-                  {units.slice(0, SHOWN_UNITS).map((u) => (
-                    <li key={u.unit} className="flex gap-3">
-                      <span className="w-5 shrink-0 text-right font-mono text-xs leading-6 tabular-nums text-primary">
-                        {String(u.unit).padStart(2, "0")}
-                      </span>
-                      <span className="min-w-0 truncate">{u.title}</span>
-                    </li>
-                  ))}
-                </ol>
-
-                <p className="mt-4 flex items-center justify-between gap-2 text-sm sm:mt-6 text-muted-foreground transition-colors group-hover:text-foreground">
-                  Student? Study it free
-                  <ArrowRight
+                  <h3 className="text-[19px] leading-tight font-medium tracking-[-0.03em] transition-colors group-hover:text-accent-foreground md:text-[clamp(1.25rem,2vw,1.55rem)]">
+                    {course.name}
+                  </h3>
+                  <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground tabular-nums lg:gap-x-8 lg:text-base xl:gap-x-12">
+                    <span>{course.units} units</span>
+                    <span aria-hidden="true" className="lg:hidden">
+                      ·
+                    </span>
+                    <span>{course.sets ? `${course.sets} problem sets` : "Planned"}</span>
+                  </span>
+                  <ArrowUpRight
                     aria-hidden="true"
-                    className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                    className="col-start-2 row-span-2 row-start-1 size-5 text-accent-foreground motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 lg:col-start-3 lg:row-span-1 lg:size-6"
                   />
-                </p>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </Section>
   );
 }

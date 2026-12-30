@@ -4,7 +4,7 @@ import reveal from "@/components/landing/home-reveal.module.css";
 import { LandingHero } from "@/components/landing/LandingHero";
 import { SiteFooter } from "@/components/landing/site-footer";
 import { ColumnGuides } from "@/components/landing/line-art";
-import { FreeForever } from "@/components/landing/split-sections";
+import { FreeForever, HomeCTA } from "@/components/landing/split-sections";
 import { WorkflowRows } from "@/components/landing/workflow-rows";
 import { LandingFAQ } from "@/components/landing-faq";
 import { LoadingScreen } from "@/components/loading-screen";
@@ -29,8 +29,8 @@ export default function Home() {
 
         <FreeForever />
 
-        {/* Free, AI and its cost are answered in the section above. */}
-        <LandingFAQ minimal omit={["02", "06", "07"]} />
+        <LandingFAQ minimal classroom />
+        <HomeCTA />
       </main>
 
       <SiteFooter reveal />

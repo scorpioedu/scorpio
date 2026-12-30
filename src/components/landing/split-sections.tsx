@@ -6,8 +6,8 @@ import { CircleLink, PrimaryPill, SecondaryPill, Split, statement } from "./spli
 /* ── Free, not for profit, pilots ───────────────────────────────────────── */
 
 /*
- * One section for how Scorpio is run and what it costs, ending in the sign-up buttons: not for
- * profit, free to teach with, AI off for students and at cost, and a pilot for departments. Scorpio is not a registered nonprofit and has
+ * How Scorpio is run, what it costs and how to pilot it in a department.
+ * Scorpio is not a registered nonprofit and has
  * not applied for 501(c)(3) status, so the copy says "not for profit" about how it is run and
  * never "nonprofit organization", "charity", "donate" or that an application is underway.
  * Keep the AI facts in step with plan-cards.tsx; the full numbers live on /pricing.
@@ -66,33 +66,38 @@ export function FreeForever() {
             </CircleLink>
           </div>
         </div>
-
-        <div
-          id="cta"
-          data-scroll-reveal
-          className={`${reveal.stagger} mt-20 scroll-mt-20 border-t border-border/60 pt-16 sm:mt-28 sm:pt-20`}
-        >
-          <Split id="cta-heading" heading="Get started">
-            <p className={statement}>
-              Try it with one unit
-              <span className="block text-muted-foreground">
-                Teachers request access, students join with a class code
-              </span>
-            </p>
-            <div className="mt-10 flex flex-wrap gap-3">
-              <PrimaryPill href="/request-access">Request teacher access</PrimaryPill>
-              <SecondaryPill href="mailto:rushil@scorpioedu.org?subject=Department%20demo">
-                Request a department demo
-              </SecondaryPill>
-            </div>
-          </Split>
-        </div>
       </div>
     </section>
   );
 }
 
 const blurb = "mt-3 flex-1 text-pretty text-[15px] leading-[1.6] text-muted-foreground";
+
+export function HomeCTA() {
+  return (
+    <section id="cta" aria-labelledby="cta-heading" className="scroll-mt-20">
+      <div
+        data-scroll-reveal
+        className={`${reveal.stagger} mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-24`}
+      >
+        <Split id="cta-heading" heading="Get started">
+          <p className={statement}>
+            Try Scorpio with your next unit.
+            <span className="block text-muted-foreground">
+              Start with one class and a ready-made problem set.
+            </span>
+          </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <PrimaryPill href="/request-access">Request teacher access</PrimaryPill>
+            <SecondaryPill href="mailto:rushil@scorpioedu.org?subject=Department%20demo">
+              Request a department demo
+            </SecondaryPill>
+          </div>
+        </Split>
+      </div>
+    </section>
+  );
+}
 
 /** "For every teacher, Scorpio is" over the halftone "free" and the three plain facts. Home and /pricing. */
 export function FreeWord({ className = "" }: { className?: string }) {

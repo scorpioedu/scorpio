@@ -1,11 +1,21 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { BookOpen, ChevronDown, Check, Copy, Presentation, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { activityPath, type WarmUp } from "@/data/warm-ups";
 import { Diagram } from "./diagram";
 import styles from "./warm-ups.module.css";
+
+// The public page renders before its click handlers load. PDF links work immediately.
+const noSubscribe = () => () => {};
+function useActionsReady() {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+}
 
 export function Question({ item }: { item: WarmUp }) {
   return (
@@ -33,11 +43,13 @@ export function Question({ item }: { item: WarmUp }) {
 }
 
 export function Project({ item, onProject }: { item: WarmUp; onProject?: () => void }) {
+  const ready = useActionsReady();
   const modal = useRef<HTMLDialogElement>(null);
   const [revealed, setRevealed] = useState(false);
   return (
     <>
       <Button
+        disabled={!ready}
         className="h-11 dark:bg-primary/85 dark:hover:bg-primary/75 motion-safe:active:scale-[0.98]"
         onClick={() => {
           onProject?.();
@@ -96,6 +108,7 @@ export function Project({ item, onProject }: { item: WarmUp; onProject?: () => v
 }
 
 function CopyActivity({ item }: { item: WarmUp }) {
+  const ready = useActionsReady();
   const [fallback, setFallback] = useState("");
   const [copied, setCopied] = useState(false);
   async function copy() {
@@ -111,7 +124,7 @@ function CopyActivity({ item }: { item: WarmUp }) {
   }
   return (
     <>
-      <Button variant="ghost" className="h-11" onClick={copy} aria-live="polite">
+      <Button disabled={!ready} variant="ghost" className="h-11" onClick={copy} aria-live="polite">
         {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
         {copied ? "Link copied" : "Copy activity link"}
       </Button>
@@ -139,6 +152,7 @@ export function Actions({
   pdf: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const ready = useActionsReady();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -146,6 +160,7 @@ export function Actions({
         <Project item={item} onProject={() => setOpen(false)} />
         {pdf}
         <Button
+          disabled={!ready}
           aria-expanded={open}
           aria-controls="guide"
           variant="secondary"

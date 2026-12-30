@@ -4,86 +4,90 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon as AnimatedArrowLeft } from "@animateicons/react/lucide/arrow-left-icon";
 import { HouseIcon as AnimatedHouse } from "@animateicons/react/lucide/house-icon";
-import { FieldLines } from "@/components/landing/field-lines";
-import intro from "@/components/landing/hero-intro.module.css";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Button } from "@/components/ui/button";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { Logo } from "@/components/ui/logo";
+import styles from "./not-found.module.css";
+
+function FallingApple() {
+  return (
+    <div aria-hidden="true" className={styles.illustration}>
+      <svg viewBox="-320 -400 640 420" className="block w-full" fill="currentColor">
+        <g fontSize="299" fontWeight="640">
+          <text x="-120" textAnchor="end">
+            4
+          </text>
+          <text x="133">4</text>
+        </g>
+        <g
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="text-accent-foreground"
+        >
+          <path
+            d="M-70 -306v70 M-39 -383v118 M2 -332v39 M46 -391v106 M78 -348v33 M114 -305v62"
+            strokeWidth="2.2"
+            strokeDasharray="1 6"
+            opacity=".77"
+          />
+          <path d="M-122 -296v84m-9 -11 9 11 9 -11" strokeWidth="2.6" />
+        </g>
+      </svg>
+    </div>
+  );
+}
 
 export default function NotFound() {
   const router = useRouter();
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-background">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 opacity-40 dark:opacity-50"
-      >
-        <FieldLines flip={false} />
-      </div>
-
-      <header className="relative z-10 flex items-center justify-between px-6 py-5 lg:px-10 lg:py-6">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+      <header className="relative mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 sm:h-21 sm:px-8">
         <Link
           href="/"
-          className="flex items-center gap-2.5 rounded-md text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          className="flex min-h-11 items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           aria-label="Scorpio home"
         >
           <Logo size={22} aria-hidden="true" />
-          <span className="font-inter text-[17px] font-black tracking-tight">Scorpio</span>
+          <span className="font-inter text-[18px] font-black tracking-tight">Scorpio</span>
         </Link>
         <ModeToggle />
       </header>
 
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-10 pt-2 sm:px-8">
-        <div
-          style={{ "--d": 40 } as React.CSSProperties}
-          className={`${intro.step} w-full max-w-xl rounded-3xl border border-border/80 bg-card/95 p-8 shadow-lg shadow-black/[0.03] backdrop-blur-sm dark:shadow-black/25 sm:p-11`}
-        >
-          <div className="mb-6 flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium tracking-wide text-primary">
-              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-              Page not found
-            </span>
-            <span className="rounded-lg border border-border/70 bg-muted/70 px-3 py-1 font-mono text-xs font-semibold tracking-wider text-muted-foreground">
-              404
-            </span>
-          </div>
-
-          <h1 className="text-[clamp(1.75rem,3.4vw,2.35rem)] font-medium leading-[1.1] tracking-[-0.04em] text-foreground">
-            This page doesn&apos;t exist.
-          </h1>
-          <p className="mt-3 text-pretty text-base leading-relaxed text-muted-foreground">
-            The link may be out of date, or the page may have moved.
-          </p>
-
-          <div className="mt-8 flex flex-col gap-3 border-t border-border/60 pt-7 sm:flex-row">
-            <Button
-              asChild
-              className="h-12 flex-1 gap-2 rounded-full px-6 text-[15px] font-medium shadow-sm shadow-primary/20"
-            >
-              <Link href="/">
-                <ClickIcon icon={AnimatedHouse} className="size-4" />
-                Back home
-              </Link>
-            </Button>
-            <Button
-              variant="outline"
-              className="h-12 gap-2 rounded-full px-6 text-[15px] font-medium"
-              onClick={() => {
-                if (window.history.length > 1) router.back();
-                else router.push("/");
-              }}
-            >
-              <ClickIcon icon={AnimatedArrowLeft} className="size-4" />
-              Go back
-            </Button>
-          </div>
+      <main className={styles.main}>
+        <FallingApple />
+        <h1 className="mt-10 text-4xl leading-[1.1] font-[550] tracking-[-0.045em] sm:mt-11 sm:text-5xl">
+          <span className="sr-only">404 — </span>Page not found
+        </h1>
+        <p className="mt-3 text-[17px] text-muted-foreground sm:text-xl">
+          This link may be out of date.
+        </p>
+        <div className="mt-8 flex w-full max-w-80 flex-wrap justify-center gap-3 sm:mt-9 sm:max-w-[338px]">
+          <Button asChild className="h-12.5 flex-[1.1] gap-3 text-base">
+            <Link href="/">
+              <ClickIcon icon={AnimatedHouse} aria-hidden="true" />
+              Back home
+            </Link>
+          </Button>
+          <Button
+            variant="secondary"
+            className="h-12.5 flex-1 gap-3 text-base"
+            onClick={() => {
+              if (window.history.length > 1) router.back();
+              else router.push("/");
+            }}
+          >
+            <ClickIcon icon={AnimatedArrowLeft} aria-hidden="true" />
+            Go back
+          </Button>
         </div>
       </main>
 
-      <footer className="relative z-10 px-6 pb-6 text-center">
-        <p className="text-xs tracking-[-0.01em] text-muted-foreground/80">To reason is human.</p>
+      <footer className="flex min-h-16 items-center justify-center text-[15px] text-muted-foreground sm:min-h-21">
+        To reason is human.
       </footer>
     </div>
   );

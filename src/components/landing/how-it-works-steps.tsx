@@ -215,23 +215,17 @@ export function HowItWorksSteps({ steps }: { steps: HowStep[] }) {
                 data-open={open || undefined}
                 className={`${styles.panel} relative flex flex-col justify-center [grid-area:1/1]`}
               >
-                <div className="mx-auto w-full max-w-md">
+                <div className="mx-auto w-full max-w-lg">
                   <p className="flex items-center justify-between gap-2 lg:hidden">
                     <span className="text-balance text-[17px] font-medium leading-tight tracking-tight">
                       {s.title}
                     </span>
                     <span className="shrink-0 text-xs font-medium text-primary">{s.who}</span>
                   </p>
-                  <p className="hidden text-xs font-medium text-muted-foreground lg:block">
-                    Step {i + 1} of {steps.length} ·{" "}
-                    <span className={s.who === "Scorpio" ? "text-primary" : ""}>
-                      {s.who === "You" ? "You do this" : "Scorpio does this"}
-                    </span>
-                  </p>
-                  <p className="mt-2 text-pretty text-sm leading-normal sm:text-[15px] sm:leading-relaxed">
+                  <p className="mt-2 text-pretty text-sm leading-normal sm:text-[15px] sm:leading-relaxed lg:mt-0">
                     {s.text}
                   </p>
-                  <div className="mt-3 sm:mt-5">{s.preview}</div>
+                  <div className="mt-4 sm:mt-6">{s.preview}</div>
                 </div>
               </div>
             );

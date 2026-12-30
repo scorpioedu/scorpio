@@ -1,0 +1,46 @@
+.wrench {
+  mask: url("/landing/wrench.svg") center / contain no-repeat;
+}
+
+@media (max-width: 959px) {
+  .wrench {
+    mask-image: url("/landing/wrench-small.svg");
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.actions > [data-slot="button"] {
+  flex-grow: 1;
+  height: 2.875rem;
+  padding-inline: 0.5rem;
+}
+
+.actions > a {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.actions > a:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+@media (min-width: 640px) {
+  .actions {
+    gap: 0.75rem;
+  }
+
+  .actions > [data-slot="button"] {
+    flex-grow: 0;
+    height: 3.25rem;
+    padding-inline: clamp(1rem, 2.1vw, 1.875rem);
+    font-size: 1rem;
+  }
+}

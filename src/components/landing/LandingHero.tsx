@@ -36,7 +36,7 @@ const schools = [
     src: "/school-logos/SageRidgeSchool.svg",
     w: 244,
     h: 130,
-    height: 34,
+    height: 44,
     shown: true,
   },
   {
@@ -45,7 +45,7 @@ const schools = [
     src: "/school-logos/ChantillyHighSchool.png",
     w: 247,
     h: 142,
-    height: 32,
+    height: 42,
     shown: true,
   },
   {
@@ -78,7 +78,7 @@ export function LandingHero() {
         <h1 className="text-[min(clamp(2.15rem,4.2vw,3.5rem),calc((100vw-2.5rem)/13.8))] font-medium leading-[1.12] tracking-[-0.045em] sm:text-[clamp(2.5rem,5.4vw,3.5rem)] sm:leading-[1.14] sm:tracking-[-0.035em] xl:leading-[1.08]">
           <span className="block text-balance">
             <Words words={LINE_ONE} start={120} />
-          </span>
+          </span>{" "}
           <span className="block text-balance text-muted-foreground">
             <Words words={LINE_TWO} start={LINE_TWO_AT} />
           </span>
@@ -127,7 +127,7 @@ export function LandingHero() {
             style={at(940)}
             className={`${intro.step} h-12 w-full rounded-full px-6 sm:w-auto motion-safe:active:scale-[0.98] motion-reduce:transition-none`}
           >
-            <Link href="/signup?role=student">Join as a student</Link>
+            <Link href="/join">Join a class</Link>
           </Button>
         </div>
 
@@ -165,7 +165,7 @@ export function LandingHero() {
               </p>
               <ul
                 role="list"
-                className="mt-6 flex list-none flex-wrap items-center gap-x-5 gap-y-4"
+                className="mt-6 flex list-none flex-wrap items-center gap-x-7 gap-y-4"
               >
                 {schools
                   .filter((school) => school.shown)
