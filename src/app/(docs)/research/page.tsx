@@ -168,6 +168,7 @@ export default function ResearchPage() {
   return (
     <article className="w-full pb-20">
       <DocHeader
+        illustration="microscope"
         title="Research & Methodology"
         summary="Scorpio: A Verifiable Framework for Enforcing Socratic Scaffolding in Physics LLMs Beyond Fine-Tuning. Our research formalizes a four-layer architecture that structures verifiable AI behavior at inference time, achieving a 0% Direct Answer Rate and significant pedagogical gains."
         meta="Paper updated February 16, 2026"

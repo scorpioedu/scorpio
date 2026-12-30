@@ -198,6 +198,7 @@ Scorpio prioritizes reducing energy and paper use. We plan to support long-term 
   return (
     <article className="w-full pb-20">
       <DocHeader
+        illustration="sprout"
         title="Sustainability"
         summary="Scorpio is opt-in for AI: students get none unless their teacher turns it on for the class. When it is on, each hint uses electricity, and cooling servers can use water. Digital assignments can also save paper. This page explains how we estimate those costs and what we do to keep them down."
         meta={footprint.meta}

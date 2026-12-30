@@ -52,6 +52,7 @@ export default function AboutClient() {
   return (
     <article className="w-full pb-20">
       <DocHeader
+        illustration="book"
         eyebrow="To reason is human."
         title="About Scorpio"
         summary="Scorpio is AP Physics homework and study, built so students do the thinking: problems checked by a person, answers marked as they work, and AI only where a teacher chooses it."
