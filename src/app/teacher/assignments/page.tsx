@@ -2,6 +2,7 @@
 
 // Every assignment the teacher owns. Rename, change a due date, share or archive right on the row;
 // select several to move their due dates together. Open one for its results, problems and settings.
+import { HalftoneIllustration } from "@/components/halftone-illustration";
 import { RouteLoading } from "@/components/route-loading";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
@@ -432,6 +433,9 @@ function AssignmentsPageInner() {
             <RouteLoading layout="records" label="Loading assignments…" />
           ) : !rows || visible.length === 0 ? (
             <div role="status" className="px-5 py-10 text-center text-sm text-muted-foreground">
+              {rows?.length === 0 && status !== "archived" && (
+                <HalftoneIllustration kind="pencil" className="mx-auto mb-3 w-28" />
+              )}
               {!rows
                 ? "Could not load assignments. Reopen Assignments to try again."
                 : status === "archived"

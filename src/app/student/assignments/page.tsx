@@ -1,5 +1,6 @@
 "use client";
 
+import { HalftoneIllustration } from "@/components/halftone-illustration";
 import { RouteLoading } from "@/components/route-loading";
 import { Suspense, useCallback, useMemo, useState } from "react";
 import Link from "next/link";
@@ -438,7 +439,12 @@ function StudentAssignmentsInner() {
             ) : notInClass ? (
               <JoinClassPrompt what="your assignments" />
             ) : toDo.length === 0 ? (
-              <p className="p-6 text-sm text-muted-foreground">
+              <p className="p-6 text-center text-sm text-muted-foreground">
+                {handedIn.length > 0 ? (
+                  <HalftoneIllustration kind="laurel" className="mx-auto mb-3 w-20" />
+                ) : (
+                  <HalftoneIllustration kind="pencil" className="mx-auto mb-3 w-28" />
+                )}
                 {assignments.length === 0
                   ? "No coursework assigned yet."
                   : "You’re all caught up. Nothing is left to hand in."}
