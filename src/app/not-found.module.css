@@ -1,0 +1,56 @@
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 1rem clamp(1rem, 100svh - 42rem, 20svh);
+}
+
+@media (min-width: 40rem) {
+  .main {
+    /* Only the narrow falling trail extends into the space between the header controls. */
+    margin-top: -2rem;
+    padding-bottom: clamp(1rem, 100svh - 48rem, 14svh);
+  }
+}
+
+.illustration {
+  position: relative;
+  pointer-events: none;
+  width: min(84vw, 40rem, 72svh);
+  font-family: var(--font-figtree), sans-serif;
+}
+
+/* The apple shares the digits' 640 × 420 coordinate system. */
+.illustration::after {
+  content: "";
+  position: absolute;
+  width: 42.65%;
+  aspect-ratio: 420 / 432;
+  left: 51%;
+  top: 65.5%;
+  transform: translate(-50%, -50%) rotate(13deg);
+  background: currentColor;
+  mask: url("/landing/apple.svg") center / contain no-repeat;
+}
+
+@media (max-width: 36rem) {
+  .illustration::after {
+    mask-image: url("/landing/apple-small.svg");
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .illustration::after {
+    animation: drop 560ms ease-out backwards;
+  }
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -68%) rotate(6deg);
+  }
+}

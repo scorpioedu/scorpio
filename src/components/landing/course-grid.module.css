@@ -1,0 +1,39 @@
+.bulb {
+  position: relative;
+  width: min(58vw, 16rem);
+  aspect-ratio: 540 / 660;
+  margin: 0.5rem auto 1.25rem;
+  pointer-events: none;
+}
+
+/* Both masks share the same viewBox so the filament meets the wires at every size. */
+.bulb::before,
+.bulb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mask: center / contain no-repeat;
+}
+
+.bulb::before {
+  background: var(--foreground);
+  mask-image: url("/landing/course-bulb-small.svg");
+}
+
+.bulb::after {
+  background: var(--accent-foreground);
+  mask-image: url("/landing/course-bulb-light.svg");
+}
+
+@media (min-width: 48rem) {
+  .bulb {
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: center;
+    width: 100%;
+    margin: 3.5rem 0 0;
+  }
+
+  .bulb::before {
+    mask-image: url("/landing/course-bulb.svg");
+  }
+}
