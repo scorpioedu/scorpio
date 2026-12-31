@@ -6,7 +6,7 @@ import { adminDb } from "@/lib/firebase-admin";
 import { DRAFTS_OFF, gradeDraftsAllowed } from "../../../../functions/src/student-ai-policy";
 import { providerMatchesDisclosure } from "@/lib/student-ai-server";
 import { gradeResponse } from "@/lib/ai/grading";
-import { checkBudget, recordUsage } from "@/lib/usage-limit";
+import { checkBudget } from "@/lib/usage-limit";
 import { parseJsonBody } from "@/lib/api-schema";
 import { gradeBody } from "@/lib/schemas/api-bodies";
 import {
@@ -144,15 +144,6 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
             e instanceof Error ? e.message : String(e),
           ),
       );
-
-    if (organizationId && (result.usage.inputTokens > 0 || result.usage.outputTokens > 0)) {
-      await recordUsage(
-        organizationId,
-        "grading",
-        result.usage.inputTokens,
-        result.usage.outputTokens,
-      );
-    }
 
     // Anything the AI scored is a draft for the teacher, never a grade: it is stored where only
     // the teacher can read it and returned here for the grading page to show. A submission that is

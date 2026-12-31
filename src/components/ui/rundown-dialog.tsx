@@ -6,6 +6,8 @@ import {
   DialogContent,
   DialogFooter,
   DialogTrigger,
+  DialogTitle,
+  DialogDescription,
   DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -29,14 +31,12 @@ interface RundownDialogProps {
   steps: RundownStep[];
   title: string;
   triggerLabel?: string;
-  userRole: "teacher" | "student";
 }
 
 export function RundownDialog({
   steps,
   title,
   triggerLabel = "How Scorpio Works",
-  userRole,
 }: RundownDialogProps) {
   const [currentStep, setCurrentStep] = useState(0);
   const [open, setOpen] = useState(false);
@@ -55,10 +55,7 @@ export function RundownDialog({
 
   const handleOpenChange = (newOpen: boolean) => {
     setOpen(newOpen);
-    if (!newOpen) {
-      // Reset to first step when dialog closes
-      setTimeout(() => setCurrentStep(1), 300);
-    }
+    if (newOpen) setCurrentStep(0);
   };
 
   const step = steps[currentStep];
@@ -75,6 +72,10 @@ export function RundownDialog({
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-xl p-0 overflow-hidden sm:rounded-3xl border-none shadow-2xl">
+        <DialogTitle className="sr-only">{title}</DialogTitle>
+        <DialogDescription className="sr-only">
+          Step {currentStep + 1} of {steps.length}. {step.title}
+        </DialogDescription>
         <div className="relative">
           {/* Progress Bar */}
           <div className="absolute top-0 left-0 w-full h-1.5 bg-muted/30 z-50">

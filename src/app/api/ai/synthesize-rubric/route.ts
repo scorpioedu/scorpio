@@ -3,7 +3,7 @@ import { errorResponse } from "@/lib/api-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { synthesizeRubric } from "@/lib/ai/grading";
 import { adminDb } from "@/lib/firebase-admin";
-import { checkBudget, recordUsage } from "@/lib/usage-limit";
+import { checkBudget } from "@/lib/usage-limit";
 import { parseJsonBody } from "@/lib/api-schema";
 import { synthesizeRubricBody } from "@/lib/schemas/api-bodies";
 
@@ -36,14 +36,6 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
     }
 
     const rubric = await synthesizeRubric(questionText, topic || "General Scientific Query");
-
-    if (rubric.usage) {
-      try {
-        await recordUsage(organizationId, "generation", rubric.usage.inputTokens, rubric.usage.outputTokens);
-      } catch (usageError) {
-        console.error("Failed to record usage:", usageError);
-      }
-    }
 
     return NextResponse.json({ rubric: rubric.text });
   } catch (error: unknown) {

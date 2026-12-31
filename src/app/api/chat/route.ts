@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
 import chatbotConfig from "@/lib/chatbot-config.json";
 import { getNavigationResponse } from "@/lib/ai/chatbot";
-import { checkBudget, recordUsage } from "@/lib/usage-limit";
+import { checkBudget } from "@/lib/usage-limit";
 import { parseJsonBody } from "@/lib/api-schema";
 import { navigationChatBody } from "@/lib/schemas/api-bodies";
 
@@ -70,16 +70,6 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
       featuresContext,
       chatbotConfig.systemPrompt,
     );
-
-    // Record precise token-based usage
-    if (result.usage) {
-      await recordUsage(
-        organizationId,
-        "navigation",
-        result.usage.inputTokens,
-        result.usage.outputTokens,
-      );
-    }
 
     return NextResponse.json({
       text: result.text,

@@ -46,7 +46,6 @@ jest.mock("../src/lib/firebase-admin", () => ({
 }));
 jest.mock("../src/lib/usage-limit", () => ({
   checkBudget: jest.fn(async () => ({ allowed: true })),
-  recordUsage: jest.fn(async () => undefined),
 }));
 jest.mock("../src/lib/rate-limit", () => ({
   checkRateLimit: async () => ({ allowed: true }),

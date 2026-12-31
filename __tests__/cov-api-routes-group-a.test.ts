@@ -155,7 +155,6 @@ const mockBucket = jest.fn<{ file: typeof mockFile }, [string | undefined]>(() =
   file: mockFile,
 }));
 const mockCheckBudget = jest.fn();
-const mockRecordUsage = jest.fn();
 const mockPortfolio = jest.fn();
 const mockLimitsHelp = jest.fn();
 const mockParse = jest.fn();
@@ -175,7 +174,6 @@ jest.mock("../src/lib/rate-limit", () => ({
 }));
 jest.mock("../src/lib/usage-limit", () => ({
   checkBudget: (...a: unknown[]) => mockCheckBudget(...a),
-  recordUsage: (...a: unknown[]) => mockRecordUsage(...a),
 }));
 jest.mock("../src/lib/ai/network", () => ({
   generateStudentPortfolio: (...a: unknown[]) => mockPortfolio(...a),
@@ -220,7 +218,6 @@ beforeEach(() => {
   mockFile.mockClear();
   mockBucket.mockClear();
   mockCheckBudget.mockReset().mockResolvedValue({ allowed: true });
-  mockRecordUsage.mockReset().mockResolvedValue(undefined);
   mockPortfolio.mockReset();
   mockLimitsHelp.mockReset();
   mockParse.mockReset();
@@ -602,7 +599,7 @@ describe("POST /api/teacher/network/portfolio", () => {
     mockPortfolio.mockResolvedValue(result);
   });
 
-  test("generates, records usage against the teacher and merges the portfolio document", async () => {
+  test("generates and merges the portfolio document", async () => {
     mockDb.seed("tutor_sessions/b", {
       studentId: "s1",
       messages: [{ role: "user", content: "newer" }],
@@ -639,7 +636,6 @@ describe("POST /api/teacher/network/portfolio", () => {
       { role: "assistant", content: "reply" },
       { role: "user", content: "newer" },
     ]);
-    expect(mockRecordUsage).toHaveBeenCalledWith("org1", "portfolio", 100, 40, "t1");
     expect(writesTo("portfolios/s1")).toEqual([
       {
         op: "set",
@@ -685,12 +681,11 @@ describe("POST /api/teacher/network/portfolio", () => {
     expect(mockPortfolio.mock.calls[0][0]).toBe(expected);
   });
 
-  test("skips usage recording when the model reports none", async () => {
+  test("saves the portfolio when the model omits usage", async () => {
     seedChat();
     mockPortfolio.mockResolvedValue({ portfolio: result.portfolio });
     const res = await portfolio(req(body));
     expect(res.status).toBe(200);
-    expect(mockRecordUsage).not.toHaveBeenCalled();
     expect(writesTo("portfolios/s1")).toHaveLength(1);
   });
 
@@ -1032,7 +1027,7 @@ describe("POST /api/chat/limits", () => {
     });
   });
 
-  test("answers using network context, counts the network students and records usage", async () => {
+  test("answers using network context, counts the network students", async () => {
     const res = await chatLimits(req({ ...body, chatHistory: [{ role: "user", content: "hi" }] }));
     expect(res.status).toBe(200);
     expect(await json(res)).toEqual({ text: "You have 2 students" });
@@ -1051,7 +1046,6 @@ describe("POST /api/chat/limits", () => {
         studentCount: 2,
       },
     );
-    expect(mockRecordUsage).toHaveBeenCalledWith("org1", "navigation", 12, 7);
   });
 
   test("fills defaults for a sparse organization and a missing chat history", async () => {
@@ -1069,11 +1063,10 @@ describe("POST /api/chat/limits", () => {
     });
   });
 
-  test("does not record usage when none is reported", async () => {
+  test("returns the answer when the model omits usage", async () => {
     mockLimitsHelp.mockResolvedValue({ text: "ok" });
     const res = await chatLimits(req(body));
     expect(await json(res)).toEqual({ text: "ok" });
-    expect(mockRecordUsage).not.toHaveBeenCalled();
   });
 
   test("a failing student count is logged and reported as zero, not an error", async () => {
@@ -1119,7 +1112,7 @@ describe("POST /api/chat/limits", () => {
     expect(await json(res)).toEqual({ error: "Organization not found" });
   });
 
-  test("a model failure is a generic 500 and no usage is recorded", async () => {
+  test("a model failure is a generic 500", async () => {
     mockLimitsHelp.mockRejectedValue(new Error("upstream"));
     const res = await chatLimits(req(body));
     expect(res.status).toBe(500);
@@ -1127,7 +1120,6 @@ describe("POST /api/chat/limits", () => {
       error: "Internal server error",
       requestId: expect.any(String),
     });
-    expect(mockRecordUsage).not.toHaveBeenCalled();
   });
 });
 
@@ -1446,26 +1438,23 @@ describe("POST /api/ai/parse", () => {
     });
   });
 
-  test("returns parsed questions and records usage for the organization", async () => {
+  test("returns parsed questions after checking the organization budget", async () => {
     const res = await aiParse(req(body));
     expect(res.status).toBe(200);
     expect(await json(res)).toEqual({ questions: [{ id: "q1", text: "What is 2+2?" }] });
     expect(mockCheckBudget).toHaveBeenCalledWith("org1", "generation");
     expect(mockParse).toHaveBeenCalledWith("1. What is 2+2?");
-    expect(mockRecordUsage).toHaveBeenCalledWith("org1", "parse", 30, 9);
   });
 
-  test("missing token counts record as zero", async () => {
+  test("returns questions for empty token metadata", async () => {
     mockParse.mockResolvedValue({ questions: [], usage: {} });
-    await aiParse(req(body));
-    expect(mockRecordUsage).toHaveBeenCalledWith("org1", "parse", 0, 0);
+    expect(await json(await aiParse(req(body)))).toEqual({ questions: [] });
   });
 
-  test("no usage reported means nothing is recorded", async () => {
+  test("returns questions when usage is omitted", async () => {
     mockParse.mockResolvedValue({ questions: [] });
     const res = await aiParse(req(body));
     expect(await json(res)).toEqual({ questions: [] });
-    expect(mockRecordUsage).not.toHaveBeenCalled();
   });
 
   test("400 when text is missing", async () => {
@@ -1496,7 +1485,7 @@ describe("POST /api/ai/parse", () => {
     expect(mockParse).not.toHaveBeenCalled();
   });
 
-  test("a parser failure is a generic 500 and no usage is recorded", async () => {
+  test("a parser failure is a generic 500", async () => {
     mockParse.mockRejectedValue(new Error("model error"));
     const res = await aiParse(req(body));
     expect(res.status).toBe(500);
@@ -1504,6 +1493,5 @@ describe("POST /api/ai/parse", () => {
       error: "Internal server error",
       requestId: expect.any(String),
     });
-    expect(mockRecordUsage).not.toHaveBeenCalled();
   });
 });

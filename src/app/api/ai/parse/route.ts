@@ -3,7 +3,7 @@ import { errorResponse } from "@/lib/api-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { parseQuestionsFromText } from "@/lib/ai/assignment";
 import { adminDb } from "@/lib/firebase-admin";
-import { checkBudget, recordUsage } from "@/lib/usage-limit";
+import { checkBudget } from "@/lib/usage-limit";
 import { parseJsonBody } from "@/lib/api-schema";
 import { aiParseBody } from "@/lib/schemas/api-bodies";
 
@@ -37,18 +37,6 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
 
     // 3. Perform AI Parsing
     const result = await parseQuestionsFromText(text);
-
-    // 4. Record cumulative usage from result or totalPromptTokens/totalCandidateTokens logic inside the function
-    // For simplicity, we'll assume the result already summed usage. 
-    // parseQuestionsFromText returns combined usage.
-    if (result.usage) {
-      await recordUsage(
-        organizationId, 
-        "parse", 
-        result.usage.inputTokens || 0, 
-        result.usage.outputTokens || 0
-      );
-    }
 
     return NextResponse.json({ questions: result.questions });
   } catch (error: unknown) {

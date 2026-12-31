@@ -7,7 +7,7 @@ jest.mock('next/headers', () => ({ cookies: async () => ({ set: mockCookieSet, d
 const mockVerifyIdToken = jest.fn();
 const mockCreateSessionCookie = jest.fn();
 const mockProfile = jest.fn();
-const mockUpdate = jest.fn(async (..._a: unknown[]) => {});
+const mockUpdate = jest.fn<Promise<void>, unknown[]>().mockResolvedValue(undefined);
 jest.mock('../src/lib/firebase-admin', () => ({
   adminAuth: {
     verifyIdToken: (...a: unknown[]) => mockVerifyIdToken(...a),

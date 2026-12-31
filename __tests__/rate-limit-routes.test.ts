@@ -12,7 +12,7 @@ jest.mock('../src/lib/firebase-admin', () => ({
 }));
 // Route modules import model clients and billing code that need credentials; the limiter runs before any of it.
 jest.mock('../src/lib/ai/config', () => ({ model: { generateContent: jest.fn() } }));
-jest.mock('../src/lib/usage-limit', () => ({ checkBudget: jest.fn(), recordUsage: jest.fn() }));
+jest.mock('../src/lib/usage-limit', () => ({ checkBudget: jest.fn() }));
 jest.mock('../functions/src/metering', () => ({ reserveBudget: jest.fn(), settleBudget: jest.fn(), estimateMaximumCost: jest.fn() }));
 
 import { RATE_LIMITS, type RateLimitKind } from '../src/lib/rate-limit-config';

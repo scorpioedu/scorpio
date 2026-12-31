@@ -304,16 +304,16 @@ describe('auth helpers', () => {
   describe('deleteFullAccount', () => {
     it('rejects when not signed in as that uid', async () => {
       const m = load();
-      await expect(m.deleteFullAccount('u1', 'student')).rejects.toThrow('Sign in to delete your account');
+      await expect(m.deleteFullAccount('u1')).rejects.toThrow('Sign in to delete your account');
       mockAuth.currentUser = { uid: 'other', getIdToken: jest.fn() };
-      await expect(m.deleteFullAccount('u1', 'student')).rejects.toThrow('Sign in to delete your account');
+      await expect(m.deleteFullAccount('u1')).rejects.toThrow('Sign in to delete your account');
       expect(fetchMock).not.toHaveBeenCalled();
     });
     it('deletes the account then logs out', async () => {
       mockAuth.currentUser = { uid: 'u1', getIdToken: jest.fn().mockResolvedValue('tok') };
       fetchMock.mockResolvedValue(okResponse());
       mockSignOut.mockResolvedValue(undefined);
-      await load().deleteFullAccount('u1', 'student');
+      await load().deleteFullAccount('u1');
       expect(fetchMock.mock.calls[0][0]).toBe('/api/account');
       expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
       expect(fetchMock.mock.calls[1]).toEqual(['/api/auth/session', { method: 'DELETE' }]);
@@ -322,7 +322,7 @@ describe('auth helpers', () => {
     it('throws the API error and does not log out', async () => {
       mockAuth.currentUser = { uid: 'u1', getIdToken: jest.fn().mockResolvedValue('tok') };
       fetchMock.mockResolvedValue(failResponse({ error: 'Denied' }));
-      await expect(load().deleteFullAccount('u1', 'student')).rejects.toThrow('Denied');
+      await expect(load().deleteFullAccount('u1')).rejects.toThrow('Denied');
       expect(mockSignOut).not.toHaveBeenCalled();
     });
   });

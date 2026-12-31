@@ -35,7 +35,6 @@ jest.mock("../src/lib/auth-verify", () => ({
 const mockCheckBudget = jest.fn();
 jest.mock("../src/lib/usage-limit", () => ({
   checkBudget: (...a: unknown[]) => mockCheckBudget(...a),
-  recordUsage: jest.fn(async () => undefined),
 }));
 const mockExplain = jest.fn();
 const mockSolve = jest.fn();

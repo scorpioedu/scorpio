@@ -696,7 +696,8 @@ describe('Full End-to-End Student-Teacher Workflow', () => {
       q3: { score: number; feedback: string },
     ) => {
       const answers = held.answers.map((ans) => {
-        const { reviewFlag: _waiting, ...rest } = ans;
+        const rest = { ...ans };
+        delete rest.reviewFlag;
         return ans.questionId === 'q3-free' ? { ...rest, ...q3 } : rest;
       });
       const earned = answers.reduce((sum, a) => sum + (a.score ?? 0), 0);
@@ -745,6 +746,7 @@ describe('Full End-to-End Student-Teacher Workflow', () => {
     );
     expect(s1SubsSnap.size).toBe(1);
     const s1GradedSub = s1SubsSnap.docs[0].data();
+    expect(s1GradedSub.answers[2]).not.toHaveProperty('reviewFlag');
     expect(s1GradedSub.graded).toBe(true);
     expect(s1GradedSub.status).toBe('graded');
     expect(s1GradedSub.score).toBe(100);
@@ -761,6 +763,7 @@ describe('Full End-to-End Student-Teacher Workflow', () => {
     );
     expect(s2SubsSnap.size).toBe(1);
     const s2GradedSub = s2SubsSnap.docs[0].data();
+    expect(s2GradedSub.answers[2]).not.toHaveProperty('reviewFlag');
     expect(s2GradedSub.graded).toBe(true);
     expect(s2GradedSub.score).toBe(65);
     expect(s2GradedSub.earnedPoints).toBe(65);

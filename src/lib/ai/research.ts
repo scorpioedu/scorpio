@@ -266,7 +266,6 @@ function calculatePhysicsTermDensity(text: string): number {
 export function analyzeResponse(
   response: string, 
   question: TestQuestion,
-  constraintLevel: ConstraintLevel
 ): DetailedMetrics {
   const violations: string[] = [];
   const questionType = question.type;
@@ -359,7 +358,7 @@ export async function runComprehensiveStudy(
         const response = question.type === 'declarative' 
           ? await explainPhysicsConcept(question.question, [], level, adminSecret)
           : await helpSolveProblem(question.question, [], level, adminSecret);
-        const metrics = analyzeResponse(response.text, question, level);
+        const metrics = analyzeResponse(response.text, question);
         results.push({
           question,
           constraintLevel: level,
@@ -385,7 +384,7 @@ export async function runComprehensiveStudy(
             const response = question.type === 'declarative' 
               ? await explainPhysicsConcept(question.question, [], level, adminSecret)
               : await helpSolveProblem(question.question, [], level, adminSecret);
-            const metrics = analyzeResponse(response.text, question, level);
+            const metrics = analyzeResponse(response.text, question);
             results.push({
               question,
               constraintLevel: level,

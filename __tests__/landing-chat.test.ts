@@ -9,7 +9,7 @@ global.fetch = mockFetch;
 const mockVisitorDoc = { exists: false, data: () => ({ messageCount: 0 }) };
 const mockDocSet = jest.fn(async () => {});
 const mockDocGet = jest.fn(async () => mockVisitorDoc);
-const mockCollection = jest.fn((..._args: unknown[]) => ({
+const mockCollection = jest.fn(() => ({
   doc: jest.fn(() => ({
     get: mockDocGet,
     set: mockDocSet,
@@ -18,7 +18,7 @@ const mockCollection = jest.fn((..._args: unknown[]) => ({
 
 jest.mock('../src/lib/firebase-admin', () => ({
   adminDb: {
-    collection: (...args: unknown[]) => mockCollection(...args),
+    collection: mockCollection,
     runTransaction: jest.fn(async (cb: (tx: unknown) => unknown) =>
       cb({
         get: jest.fn(async () => ({ exists: false, data: () => null })),

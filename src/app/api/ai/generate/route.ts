@@ -3,7 +3,7 @@ import { errorResponse } from "@/lib/api-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { generateAssignmentQuestions } from "@/lib/ai/assignment";
 import { adminDb } from "@/lib/firebase-admin";
-import { checkBudget, recordUsage } from "@/lib/usage-limit";
+import { checkBudget } from "@/lib/usage-limit";
 import { parseJsonBody } from "@/lib/api-schema";
 import { aiGenerateBody } from "@/lib/schemas/api-bodies";
 
@@ -39,20 +39,6 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
     //    one answer-check call per batch; each call reserves and settles its own budget (ai/config.ts),
     //    and the whole request costs one "generate" rate-limit token.
     const result = await generateAssignmentQuestions(topic, count, difficulty, questionType, context ?? undefined);
-
-    // 4. Record usage (Silent fail to not block response)
-    if (result.usage) {
-      try {
-        await recordUsage(
-          organizationId, 
-          "generation", 
-          result.usage.inputTokens || 0, 
-          result.usage.outputTokens || 0
-        );
-      } catch (usageError) {
-        console.error("Failed to record usage:", usageError);
-      }
-    }
 
     // Each question carries `answerCheck` ("agrees" | "disagrees" | "unchecked") for the editor;
     // `message` is set when fewer questions were made than asked for.

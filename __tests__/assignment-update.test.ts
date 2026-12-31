@@ -79,7 +79,11 @@ const mc = (id: string, correct: string, extra: Data = {}) => ({
   correctAnswer: correct,
   ...extra,
 });
-const publicQ = ({ correctAnswer: _c, ...q }: Data) => q;
+function publicQ(question: Data) {
+  const copy = { ...question };
+  delete copy.correctAnswer;
+  return copy;
+}
 
 beforeEach(() => {
   mockDocs.clear();

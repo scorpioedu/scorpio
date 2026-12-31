@@ -182,7 +182,7 @@ IMPORTANT: Return ONLY a valid JSON object matching this structure:
     };
     try {
       parsed = JSON.parse(text);
-    } catch (e) {
+    } catch {
       // Robust backup: sanitize common AI JSON formatting errors
       const sanitized = text
         .replace(/\\n/g, "__NL__")
@@ -194,7 +194,7 @@ IMPORTANT: Return ONLY a valid JSON object matching this structure:
 
       try {
         parsed = JSON.parse(sanitized);
-      } catch (e2) {
+      } catch {
         throw new AiOutputError("AI returned invalid JSON for the portfolio");
       }
     }

@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { getNetworkLimitsHelp } from '@/lib/ai/network';
 import type { NetworkLimitsContext } from '@/lib/ai/network';
-import { checkBudget, recordUsage } from '@/lib/usage-limit';
+import { checkBudget } from '@/lib/usage-limit';
 import { parseJsonBody } from '@/lib/api-schema';
 import { limitsChatBody } from '@/lib/schemas/api-bodies';
 
@@ -76,11 +76,6 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
 
     // 6. Generate response
     const result = await getNetworkLimitsHelp(message, chatHistory || [], ctx);
-
-    // 7. Record usage
-    if (result.usage) {
-      await recordUsage(organizationId, 'navigation', result.usage.inputTokens, result.usage.outputTokens);
-    }
 
     return NextResponse.json({ text: result.text });
   } catch (error: unknown) {

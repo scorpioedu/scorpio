@@ -2,8 +2,8 @@ const mockCookieGet = jest.fn();
 const mockCookies = jest.fn();
 const mockVerifySessionCookie = jest.fn();
 const mockDocGet = jest.fn();
-const mockDoc = jest.fn((_id: string) => ({ get: mockDocGet }));
-const mockCollection = jest.fn((_name: string) => ({ doc: mockDoc }));
+const mockDoc = jest.fn<{ get: typeof mockDocGet }, [string]>(() => ({ get: mockDocGet }));
+const mockCollection = jest.fn<{ doc: typeof mockDoc }, [string]>(() => ({ doc: mockDoc }));
 
 jest.mock("server-only", () => ({}), { virtual: true });
 

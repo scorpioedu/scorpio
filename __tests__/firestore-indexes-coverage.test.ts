@@ -41,7 +41,7 @@ const QUERIES: Q[] = [
   { collection: "assignments", eq: ["teacherId"], order: [{ field: "createdAt", dir: D }], kind: "required", where: "src/app/teacher/page-client.tsx" },
   { collection: "courses", eq: ["teacherId"], order: [{ field: "createdAt", dir: D }], kind: "required", where: "index predates audit (courses sorted by createdAt)" },
   { collection: "tutor_sessions", eq: ["studentId"], order: [{ field: "updatedAt", dir: D }], kind: "required", where: "src/app/api/student/tutor/route.ts, src/app/api/teacher/network/portfolio/route.ts" },
-  { collection: "usage_analytics", eq: ["organizationId"], order: [{ field: "timestamp", dir: D }], kind: "required", where: "src/components/admin/usage-analytics.tsx" },
+  { collection: "usage_analytics", eq: ["organizationId"], order: [{ field: "timestamp", dir: D }], kind: "required", where: "src/components/admin/use-usage-entries.ts" },
   { collection: "submissions", eq: ["status"], order: [{ field: "submittedAt", dir: A }], kind: "required", where: "functions/src/grading-runner.ts (RT-05)" },
   { collection: "ai_reservations", eq: ["status"], order: [{ field: "createdAt", dir: A }], kind: "required", where: "functions/src/metering.ts (RT-04)" },
   // --- recommended (multiple equality / in filters) ---

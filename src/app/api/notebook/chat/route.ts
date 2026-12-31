@@ -3,7 +3,7 @@ import { withAuthorizedRequest, type AuthorizedContext } from "@/lib/auth-verify
 import { errorResponse } from "@/lib/api-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb, adminFieldWithValue } from "@/lib/firebase-admin";
-import { checkBudget, recordUsage } from "@/lib/usage-limit";
+import { checkBudget } from "@/lib/usage-limit";
 import { getNotebookAssistantResponse } from "@/lib/ai/notebook";
 import { parseJsonBody } from "@/lib/api-schema";
 import { notebookChatBody } from "@/lib/schemas/api-bodies";
@@ -72,17 +72,6 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
         scrubPII(notebookContent as string, [studentData?.displayName || ""]),
       );
       const responseText = result.content;
-
-      // 4. Record Usage and Increment Notebook Count
-      if (result.usage) {
-        await recordUsage(
-          organizationId,
-          "notebook",
-          result.usage.inputTokens,
-          result.usage.outputTokens,
-          studentId,
-        );
-      }
 
       await orgRef.update({
         notebookUsageCurrent: adminFieldWithValue.increment(1),

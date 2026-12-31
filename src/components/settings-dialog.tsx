@@ -101,7 +101,7 @@ export function SettingsDialog({
   const handleDeleteAccount = async () => {
     if (!user) return;
     try {
-      await deleteFullAccount(user.uid, role || "student");
+      await deleteFullAccount(user.uid);
       toast.success("Account deleted.");
       setOpen(false);
       router.push("/signup");

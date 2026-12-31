@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { diagramsOn, explainPhysicsConcept, helpSolveProblem } from "@/lib/ai/tutor";
 import { isApCourseId } from "@/data/ap";
 import { adminDb } from "@/lib/firebase-admin";
-import { checkBudget, recordUsage } from "@/lib/usage-limit";
+import { checkBudget } from "@/lib/usage-limit";
 import { verifyCallerIdentity } from "@/lib/auth-verify";
 import { parseJsonBody } from "@/lib/api-schema";
 import { tutorBody } from "@/lib/schemas/api-bodies";
@@ -125,17 +125,6 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
             studentNames,
             ...(course ? [course] : []),
           );
-
-    // 4. Record usage if possible
-    if (result.usage) {
-      await recordUsage(
-        organizationId,
-        "tutor",
-        result.usage.inputTokens,
-        result.usage.outputTokens,
-        userId,
-      );
-    }
 
     return NextResponse.json({ response: result.text });
   } catch (error) {

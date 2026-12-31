@@ -94,10 +94,8 @@ jest.mock("../src/lib/ai/tutor", () => ({
   assistTeacher: (...a: unknown[]) => mockAssistTeacher(...a),
 }));
 const mockCheckBudget = jest.fn();
-const mockRecordUsage = jest.fn();
 jest.mock("../src/lib/usage-limit", () => ({
   checkBudget: (...a: unknown[]) => mockCheckBudget(...a),
-  recordUsage: (...a: unknown[]) => mockRecordUsage(...a),
 }));
 const mockCheckoutCreate = jest.fn();
 jest.mock("../src/lib/polar", () => ({
@@ -147,7 +145,6 @@ beforeEach(() => {
     mockSolve,
     mockAssistTeacher,
     mockCheckoutCreate,
-    mockRecordUsage,
   ])
     m.mockReset();
   mockCtxOrg = "";
@@ -212,7 +209,7 @@ describe("POST /api/ai/generate", () => {
     expect(mockGenerateQuestions).not.toHaveBeenCalled();
   });
 
-  test("returns questions and records usage", async () => {
+  test("returns questions", async () => {
     mockDocs.set("users/u1", { organizationId: "o1" });
     mockGenerateQuestions.mockResolvedValue({
       questions: [{ id: "q" }],
@@ -222,7 +219,6 @@ describe("POST /api/ai/generate", () => {
     expect(await res.json()).toEqual({ questions: [{ id: "q" }] });
     expect(mockGenerateQuestions).toHaveBeenCalledWith("Kinematics", 3, "easy", "text", "ctx");
     expect(mockCheckBudget).toHaveBeenCalledWith("o1", "generation");
-    expect(mockRecordUsage).toHaveBeenCalledWith("o1", "generation", 5, 6);
   });
 
   test("passes the answer checks through, and says so when fewer questions were made", async () => {
@@ -243,7 +239,6 @@ describe("POST /api/ai/generate", () => {
     expect(mockGenerateQuestions).toHaveBeenCalledTimes(1);
     expect(mockGenerateQuestions).toHaveBeenCalledWith("Kinematics", 20, "easy", "text", "ctx");
     expect(mockCheckBudget).toHaveBeenCalledTimes(1);
-    expect(mockRecordUsage).toHaveBeenCalledWith("o1", "generation", 9, 4);
   });
 
   test.each([[21], [50], [0], ["3"]])("400 for a count outside 1 to 20 (%j)", async (count) => {
@@ -252,28 +247,28 @@ describe("POST /api/ai/generate", () => {
     expect(mockGenerateQuestions).not.toHaveBeenCalled();
   });
 
-  test("zero-fills missing token counts", async () => {
+  test("empty token metadata does not affect the generated questions", async () => {
     mockDocs.set("users/u1", { organizationId: "o1" });
     mockGenerateQuestions.mockResolvedValue({ questions: [], usage: {} });
-    await call(generatePost, body);
-    expect(mockRecordUsage).toHaveBeenCalledWith("o1", "generation", 0, 0);
+    expect(await (await call(generatePost, body)).json()).toEqual({ questions: [] });
   });
 
-  test("a usage-recording failure does not fail the request", async () => {
+  test("a single generation returns questions without exposing provider usage", async () => {
     mockDocs.set("users/u1", { organizationId: "o1" });
     mockGenerateQuestions.mockResolvedValue({
       questions: [{ id: "q" }],
       usage: { inputTokens: 1, outputTokens: 1 },
     });
-    mockRecordUsage.mockRejectedValue(new Error("ledger down"));
-    expect((await call(generatePost, body)).status).toBe(200);
+    const res = await call(generatePost, body);
+    expect(res.status).toBe(200);
+    expect(await res.json()).not.toHaveProperty("usage");
+    expect(mockGenerateQuestions).toHaveBeenCalledTimes(1);
   });
 
-  test("no usage means nothing is recorded", async () => {
+  test("accepts a generation result without usage", async () => {
     mockDocs.set("users/u1", { organizationId: "o1" });
     mockGenerateQuestions.mockResolvedValue({ questions: [] });
-    await call(generatePost, body);
-    expect(mockRecordUsage).not.toHaveBeenCalled();
+    expect(await (await call(generatePost, body)).json()).toEqual({ questions: [] });
   });
 
   test("a provider failure becomes a generic 500", async () => {
@@ -312,7 +307,7 @@ describe("POST /api/ai/synthesize-rubric", () => {
     expect(mockSynthRubric).not.toHaveBeenCalled();
   });
 
-  test("returns the rubric and records usage", async () => {
+  test("returns the rubric", async () => {
     mockDocs.set("users/u1", { organizationId: "o1" });
     mockSynthRubric.mockResolvedValue({
       text: "RUBRIC",
@@ -320,24 +315,22 @@ describe("POST /api/ai/synthesize-rubric", () => {
     });
     const res = await call(rubricPost, body);
     expect(await res.json()).toEqual({ rubric: "RUBRIC" });
+    expect(mockCheckBudget).toHaveBeenCalledWith("o1", "generation");
     expect(mockSynthRubric).toHaveBeenCalledWith("Why?", "Optics");
-    expect(mockRecordUsage).toHaveBeenCalledWith("o1", "generation", 2, 3);
   });
 
-  test("defaults the topic and tolerates a usage-recording failure", async () => {
+  test("defaults the topic", async () => {
     mockDocs.set("users/u1", { organizationId: "o1" });
     mockSynthRubric.mockResolvedValue({ text: "R", usage: { inputTokens: 1, outputTokens: 1 } });
-    mockRecordUsage.mockRejectedValue(new Error("ledger down"));
     const res = await call(rubricPost, { questionText: "Why?", userId: "u1" });
     expect(res.status).toBe(200);
     expect(mockSynthRubric).toHaveBeenCalledWith("Why?", "General Scientific Query");
   });
 
-  test("no usage means nothing is recorded; provider failure is a generic 500", async () => {
+  test("accepts a rubric without usage and returns a generic 500 on provider failure", async () => {
     mockDocs.set("users/u1", { organizationId: "o1" });
     mockSynthRubric.mockResolvedValueOnce({ text: "R" });
-    await call(rubricPost, body);
-    expect(mockRecordUsage).not.toHaveBeenCalled();
+    expect(await (await call(rubricPost, body)).json()).toEqual({ rubric: "R" });
     mockSynthRubric.mockRejectedValueOnce(new Error("boom"));
     const res = await call(rubricPost, body);
     expect(res.status).toBe(500);
@@ -383,7 +376,7 @@ describe("POST /api/chat (navigation assistant)", () => {
     expect(await res.json()).toEqual({ error: "No budget" });
   });
 
-  test("usage is billed to the inherited organisation", async () => {
+  test("checks the inherited organisation budget", async () => {
     mockDocs.set("users/u1", { role: "teacher", teacherId: "t1" });
     mockDocs.set("users/t1", { organizationId: "teacherOrg" });
     mockNav.mockResolvedValue({ text: "go there", usage: { inputTokens: 4, outputTokens: 9 } });
@@ -394,7 +387,6 @@ describe("POST /api/chat (navigation assistant)", () => {
     expect(mockNav.mock.calls[0][0]).toBe("where is X");
     expect(mockNav.mock.calls[0][1]).toBe("student");
     expect(mockCheckBudget).toHaveBeenCalledWith("teacherOrg", "navigation");
-    expect(mockRecordUsage).toHaveBeenCalledWith("teacherOrg", "navigation", 4, 9);
   });
 
   test.each([[{ role: "student", teacherId: "t1" }], [{ organizationId: "o1" }]])(
@@ -410,14 +402,13 @@ describe("POST /api/chat (navigation assistant)", () => {
     },
   );
 
-  test("teacher role uses a different feature list and prompts; no usage means no record", async () => {
+  test("teacher role uses a different feature list and prompts", async () => {
     mockDocs.set("users/u1", { role: "teacher", organizationId: "o1" });
     mockNav.mockResolvedValue({ text: "ok" });
     const teacher = await (await call(navPost, { ...body, userRole: "teacher" })).json();
     const student = await (await call(navPost, body)).json();
     expect(teacher.suggestedPrompts).not.toEqual(student.suggestedPrompts);
     expect(mockNav.mock.calls[0][2]).not.toBe(mockNav.mock.calls[1][2]);
-    expect(mockRecordUsage).not.toHaveBeenCalled();
   });
 
   test("a provider failure is a generic 500", async () => {
@@ -484,7 +475,7 @@ describe("POST /api/notebook/chat", () => {
     expect(mockWrites).toHaveLength(0);
   });
 
-  test("returns content, records usage and increments the notebook counter", async () => {
+  test("returns content and increments the notebook counter", async () => {
     seedOrg({ notebookUsageCurrent: 3 });
     mockNotebook.mockResolvedValue({
       content: "answer",
@@ -492,7 +483,7 @@ describe("POST /api/notebook/chat", () => {
     });
     const res = await call(notebookPost, body);
     expect(await res.json()).toEqual({ content: "answer" });
-    expect(mockRecordUsage).toHaveBeenCalledWith("o1", "notebook", 8, 2, "s1");
+    expect(mockCheckBudget).toHaveBeenCalledWith("o1", "notebook", "s1");
     expect(mockWrites).toEqual([
       { op: "update", path: "organizations/o1", data: { notebookUsageCurrent: { increment: 1 } } },
     ]);
@@ -511,7 +502,6 @@ describe("POST /api/notebook/chat", () => {
     const [sentMessages, sentNotebook] = mockNotebook.mock.calls[0];
     expect(JSON.stringify(sentMessages)).not.toContain("Ada Lovelace");
     expect(sentNotebook).not.toContain("Ada Lovelace");
-    expect(mockRecordUsage).not.toHaveBeenCalled();
   });
 
   test("a provider failure is a generic 500", async () => {
@@ -588,7 +578,7 @@ describe("POST /api/student/tutor", () => {
     expect(mockExplain).not.toHaveBeenCalled();
   });
 
-  test("concept mode explains with the classmates scrubbed and records usage", async () => {
+  test("concept mode explains with the classmates scrubbed", async () => {
     seedStudent();
     mockQueryDocs = [
       { id: "a", data: () => ({ displayName: "Bob" }) },
@@ -601,12 +591,12 @@ describe("POST /api/student/tutor", () => {
     });
     const res = await call(tutorPost, body);
     expect(await res.json()).toEqual({ response: "think about force" });
+    expect(mockCheckBudget).toHaveBeenCalledWith("o1", "tutor", "s1");
     expect(mockExplain).toHaveBeenCalledWith("Why?", [], "FULL", ["Bob", "Cy", "Ada"]);
     expect(mockSolve).not.toHaveBeenCalled();
-    expect(mockRecordUsage).toHaveBeenCalledWith("o1", "tutor", 3, 4, "s1");
   });
 
-  test("other modes use the problem helper; own name is not duplicated; no usage is not billed", async () => {
+  test("other modes use the problem helper; own name is not duplicated", async () => {
     mockQueryDocs = [{ id: "a", data: () => ({ displayName: "Ada" }) }];
     mockSolve.mockResolvedValue({ text: "step 1" });
     seedStudent({ courseId: "c1" });
@@ -614,7 +604,6 @@ describe("POST /api/student/tutor", () => {
     const res = await call(tutorPost, { ...body, mode: "problem", assignmentId: "a1" });
     expect(await res.json()).toEqual({ response: "step 1" });
     expect(mockSolve).toHaveBeenCalledWith("Why?", [], "STRICT_CONCISE", "ctx", ["Ada"]);
-    expect(mockRecordUsage).not.toHaveBeenCalled();
   });
 
   test("queries the caller own id as teacher when the student has no teacher", async () => {
@@ -970,7 +959,7 @@ describe("POST /api/teacher/raise", () => {
     expect(mockAssistTeacher).not.toHaveBeenCalled();
   });
 
-  test("answers with the roster scrubbed and records usage under teacher_raise", async () => {
+  test("answers with the roster scrubbed and checks the teacher_raise budget", async () => {
     mockCtxOrg = "o1";
     mockQueryDocs = [
       { id: "a", data: () => ({ displayName: "Bob" }) },
@@ -986,9 +975,9 @@ describe("POST /api/teacher/raise", () => {
     expect(mockAssistTeacher).toHaveBeenCalledWith("Write a torque problem", body.chatHistory, [
       "Bob",
     ]);
+    expect(mockCheckBudget).toHaveBeenCalledWith("o1", "teacher_raise", "u1");
     expect(mockQueryLog).toEqual(
       expect.arrayContaining(["where:teacherId,==,u1", "where:role,==,student"]),
     );
-    expect(mockRecordUsage).toHaveBeenCalledWith("o1", "teacher_raise", 5, 9, "u1");
   });
 });

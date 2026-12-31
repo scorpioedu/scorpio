@@ -17,9 +17,9 @@ const BASE = {
   aiPaidCents: 0,
 } as const;
 
-export function newOrganizationDefaults(_path: OrganizationCreationPath) {
-  return { ...BASE };
-}
+export const newOrganizationDefaults: (path: OrganizationCreationPath) => typeof BASE = () => ({
+  ...BASE,
+});
 
 export const DEFAULT_PILOT_BUDGET_CENTS = 1000;
 export const DEFAULT_PILOT_COHORT = "fall-2026";

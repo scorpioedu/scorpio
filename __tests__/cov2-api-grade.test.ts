@@ -27,10 +27,8 @@ jest.mock("../src/lib/auth-verify", () => ({
 }));
 jest.mock("../src/lib/ai/grading", () => ({ gradeResponse: jest.fn() }));
 const mockCheckBudget = jest.fn();
-const mockRecordUsage = jest.fn();
 jest.mock("../src/lib/usage-limit", () => ({
   checkBudget: (...a: unknown[]) => mockCheckBudget(...a),
-  recordUsage: (...a: unknown[]) => mockRecordUsage(...a),
 }));
 
 import { POST } from "../src/app/api/grade/route";
@@ -47,7 +45,6 @@ beforeEach(() => {
   mockDocs.clear();
   mockUpdates.length = 0;
   mockCheckBudget.mockReset().mockResolvedValue({ allowed: true });
-  mockRecordUsage.mockReset().mockResolvedValue(undefined);
   jest.spyOn(console, "error").mockImplementation(() => undefined);
 });
 afterEach(() => jest.restoreAllMocks());
@@ -113,6 +110,5 @@ describe("POST /api/grade sparse documents", () => {
       graded: true,
       status: "graded",
     });
-    expect(mockRecordUsage).not.toHaveBeenCalled();
   });
 });

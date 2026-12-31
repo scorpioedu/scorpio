@@ -111,7 +111,6 @@ function LoginForm() {
         throw new Error(errData.error || "Failed to create session");
       }
 
-      // Hard redirect is safer for ensuring middleware catches the new session
       const sessionData = await response.json();
       let target =
         sessionData.role === "teacher"
@@ -134,6 +133,7 @@ function LoginForm() {
           target = "/student";
         }
       }
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Start a fresh request with the new session cookie, bypassing prefetched signed-out routes.
       window.location.assign(target);
     } catch (err: unknown) {
       console.error("[Login] Detailed Error:", err);

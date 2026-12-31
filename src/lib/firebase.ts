@@ -432,9 +432,9 @@ export async function cleanupStudentData(studentId: string, courseId?: string, u
 
 /**
  * Completely removes a user's entire account including all stored data (submissions, storage files, profile).
- * Should be called while the user is still logged in (to delete Auth account) or by an admin.
+ * The server authorizes deletion using the signed-in user’s ID token.
  */
-export async function deleteFullAccount(uid: string, role: string) {
+export async function deleteFullAccount(uid: string) {
   const user = auth.currentUser;
   if (!user || user.uid !== uid) throw new Error("Sign in to delete your account");
   const response = await fetch("/api/account", {

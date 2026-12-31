@@ -43,10 +43,8 @@ jest.mock("../src/lib/ai/notebook", () => ({
   getNotebookAssistantResponse: (...a: unknown[]) => mockAssistant(...a),
 }));
 const mockCheckBudget = jest.fn();
-const mockRecordUsage = jest.fn();
 jest.mock("../src/lib/usage-limit", () => ({
   checkBudget: (...a: unknown[]) => mockCheckBudget(...a),
-  recordUsage: (...a: unknown[]) => mockRecordUsage(...a),
 }));
 
 import { POST } from "../src/app/api/notebook/chat/route";
@@ -72,7 +70,6 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue({ content: "answer", usage: { inputTokens: 3, outputTokens: 4 } });
   mockCheckBudget.mockReset().mockResolvedValue({ allowed: true });
-  mockRecordUsage.mockReset().mockResolvedValue({ success: true });
   jest.spyOn(console, "error").mockImplementation(() => undefined);
 });
 afterEach(() => jest.restoreAllMocks());
@@ -174,7 +171,7 @@ describe("notebook chat limits and generation", () => {
     expect(mockAssistant).not.toHaveBeenCalled();
   });
 
-  test("scrubs messages and notebook content with the student name, records usage and increments the counter", async () => {
+  test("scrubs messages and notebook content with the student name and increments the counter", async () => {
     docs.set("organizations/org1", {});
     const res = await call({ ...base, notebookContent: "my notes" });
     expect(res.status).toBe(200);
@@ -182,7 +179,6 @@ describe("notebook chat limits and generation", () => {
       [{ role: "user", content: "scrubbed(what is a vector?|Ada)" }],
       "scrubbed(my notes|Ada)",
     );
-    expect(mockRecordUsage).toHaveBeenCalledWith("org1", "notebook", 3, 4, "stu1");
     expect(updates).toEqual([
       { path: "organizations/org1", data: { notebookUsageCurrent: { increment: 1 } } },
     ]);
@@ -196,12 +192,11 @@ describe("notebook chat limits and generation", () => {
     expect(mockScrub).toHaveBeenCalledWith("what is a vector?", [""]);
   });
 
-  test("a response without usage skips usage recording but still increments the counter", async () => {
+  test("a response without usage still increments the counter", async () => {
     docs.set("organizations/org1", {});
     mockAssistant.mockResolvedValue({ content: "no usage" });
     const res = await call(base);
     expect(await res.json()).toEqual({ content: "no usage" });
-    expect(mockRecordUsage).not.toHaveBeenCalled();
     expect(updates).toHaveLength(1);
   });
 

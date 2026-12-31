@@ -3,7 +3,7 @@ import { errorResponse } from "@/lib/api-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb, adminFieldWithValue } from "@/lib/firebase-admin";
 import { generateStudentPortfolio } from "@/lib/ai/network";
-import { checkBudget, recordUsage } from "@/lib/usage-limit";
+import { checkBudget } from "@/lib/usage-limit";
 import { parseJsonBody } from "@/lib/api-schema";
 import { studentAiAllowed } from "@/lib/student-ai-server";
 import { portfolioBody } from "@/lib/schemas/api-bodies";
@@ -89,18 +89,6 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
 
     const result = await generateStudentPortfolio(studentName, allChatHistory);
     const portfolio = result.portfolio;
-    const usage = result.usage;
-
-    // 3.1 Record Usage
-    if (usage) {
-      await recordUsage(
-        organizationId,
-        "portfolio",
-        usage.inputTokens,
-        usage.outputTokens,
-        teacherId, // Recorded against the teacher who initiated the generation
-      );
-    }
 
     const portfolioData = {
       studentId,

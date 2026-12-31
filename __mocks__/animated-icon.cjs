@@ -8,9 +8,13 @@ const cache = new Map();
 function stub(name) {
   if (!cache.has(name)) {
     const Icon = React.forwardRef(function AnimatedIconStub(
-      { size = 24, duration: _duration, isAnimated: _isAnimated, color: _color, ...props },
+      { size = 24, ...props },
       ref,
     ) {
+      // Do not forward animation-only props to the DOM.
+      delete props.duration;
+      delete props.isAnimated;
+      delete props.color;
       React.useImperativeHandle(ref, () => ({ startAnimation() {}, stopAnimation() {} }));
       return React.createElement(
         "div",

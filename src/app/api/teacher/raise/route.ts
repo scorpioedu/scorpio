@@ -3,7 +3,7 @@ import { errorResponse } from "@/lib/api-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { assistTeacher } from "@/lib/ai/tutor";
 import { adminDb } from "@/lib/firebase-admin";
-import { checkBudget, recordUsage } from "@/lib/usage-limit";
+import { checkBudget } from "@/lib/usage-limit";
 import { parseJsonBody } from "@/lib/api-schema";
 import { teacherRaiseBody } from "@/lib/schemas/api-bodies";
 
@@ -38,9 +38,6 @@ async function handlePost(req: NextRequest, { caller, organizationId, requestId 
     if (!budget.allowed) return NextResponse.json({ error: budget.error }, { status: 403 });
 
     const result = await assistTeacher(message, chatHistory ?? [], studentNames);
-    if (result.usage) {
-      await recordUsage(organizationId, "teacher_raise", result.usage.inputTokens, result.usage.outputTokens, caller.uid);
-    }
     return NextResponse.json({ response: result.text });
   } catch (error) {
     return errorResponse(error, "teacher raise", requestId);

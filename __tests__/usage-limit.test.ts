@@ -1,5 +1,5 @@
 /**
- * RT-19 / E-007: checkBudget's user-facing contract (messages, lookups, failure modes) and recordUsage.
+ * RT-19 / E-007: checkBudget's user-facing contract (messages, lookups, failure modes).
  * The allow/deny decision table lives in budget-policy.test.ts and budget-characterization.test.ts;
  * this file pins what checkBudget tells the caller and which documents it reads.
  */
@@ -27,7 +27,7 @@ jest.mock('../src/lib/firebase-admin', () => ({
   },
 }));
 
-import { checkBudget, recordUsage } from '../src/lib/usage-limit';
+import { checkBudget } from '../src/lib/usage-limit';
 
 const month = new Date().toISOString().slice(0, 7);
 // Credit model: a fresh network has this month's free $1; a funded one also has paid credit.
@@ -166,13 +166,5 @@ describe('checkBudget lookups', () => {
     users.u = {};
     await checkBudget('o', 'tutor', 'u');
     expect(reads).toEqual(['organizations/o', 'users/u']);
-  });
-});
-
-describe('recordUsage', () => {
-  test('is a no-op that reports success (usage is settled transactionally by the provider call)', async () => {
-    expect(await recordUsage('o', 'grading', 100, 50, 'u')).toEqual({ success: true });
-    expect(await recordUsage(undefined, 'grading', 0, 0)).toEqual({ success: true });
-    expect(reads).toEqual([]);
   });
 });

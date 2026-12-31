@@ -188,7 +188,7 @@ async function generateBatch(
     // No comment stripping: a "//" regex corrupts any string containing a URL. The result is
     // validated by validateAndNormalizeQuestions below.
     parsedData = JSON.parse(cleanJson);
-  } catch (parseError) {
+  } catch {
     console.error("Error parsing AI JSON:", cleanJson);
     try {
       // Very aggressive recovery for truncated JSON
@@ -225,7 +225,7 @@ async function generateBatch(
       }
 
       parsedData = JSON.parse(recovery);
-    } catch (e) {
+    } catch {
       // Check if truncate reason was tokens
       const isTruncated = response.candidates?.[0]?.finishReason === "MAX_TOKENS";
 

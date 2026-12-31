@@ -59,18 +59,3 @@ export async function checkBudget(
     return { allowed: false, error: "System check failed" };
   }
 }
-
-/**
- * Records exact token usage after an AI request is completed.
- * This is called from the backend API routes using 'usageMetadata' returned from the model.
- */
-export async function recordUsage(
-  _organizationId: string | undefined | null,
-  _type: string,
-  _inputTokens: number,
-  _outputTokens: number,
-  _userId?: string,
-): Promise<{ success: boolean; overLimit?: boolean }> {
-  // Provider calls settle usage transactionally, even when downstream parsing fails.
-  return { success: true };
-}

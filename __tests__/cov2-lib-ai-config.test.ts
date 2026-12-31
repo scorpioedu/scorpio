@@ -150,9 +150,14 @@ describe('gating and budget', () => {
     expect(mockReserve).not.toHaveBeenCalled();
   });
 
-  it('reserves with the org, type, user and estimated cost, and settles actual usage', async () => {
-    const res = await inOrg(() => model.generateContent('x'));
-    expect(mockReserve).toHaveBeenCalledWith({ kind: 'db' }, 'org1', 'grading', 'u1', 42);
+  it.each([
+    'grading', 'ai-generate', 'ai-parse', 'ai-rubric', 'navigation',
+    'notebook', 'portfolio', 'teacher_raise', 'tutor',
+  ])('reserves and settles exactly once per provider call for %s', async (type) => {
+    const res = await inOrg(() => model.generateContent('x'), { type });
+    expect(mockReserve).toHaveBeenCalledTimes(1);
+    expect(mockReserve).toHaveBeenCalledWith({ kind: 'db' }, 'org1', type, 'u1', 42);
+    expect(mockSettle).toHaveBeenCalledTimes(1);
     expect(mockSettle).toHaveBeenCalledWith({ kind: 'db' }, 'res-1', 3, 4);
     const r = await res.response;
     expect(r.text()).toBe('ab');

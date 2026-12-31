@@ -362,7 +362,6 @@ export function WorkspacePreview() {
                     description="Review submissions, manage physics sections, and track assignment progress."
                   >
                     <RundownDialog
-                      userRole="teacher"
                       title="Teacher Portal Guide"
                       triggerLabel="Guide"
                       steps={[

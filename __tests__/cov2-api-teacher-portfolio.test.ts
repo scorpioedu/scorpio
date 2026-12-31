@@ -32,10 +32,8 @@ jest.mock('../src/lib/auth-verify', () => ({
 const mockGenerate = jest.fn();
 jest.mock('../src/lib/ai/network', () => ({ generateStudentPortfolio: (...a: unknown[]) => mockGenerate(...a) }));
 const mockCheckBudget = jest.fn();
-const mockRecordUsage = jest.fn();
 jest.mock('../src/lib/usage-limit', () => ({
   checkBudget: (...a: unknown[]) => mockCheckBudget(...a),
-  recordUsage: (...a: unknown[]) => mockRecordUsage(...a),
 }));
 
 import { POST } from '../src/app/api/teacher/network/portfolio/route';
@@ -57,7 +55,6 @@ beforeEach(() => {
   docs.set('courses/c1', { teacherId: 't1', studentAi: true });
   mockGenerate.mockReset().mockResolvedValue({ portfolio, usage: { inputTokens: 5, outputTokens: 6 } });
   mockCheckBudget.mockReset().mockResolvedValue({ allowed: true });
-  mockRecordUsage.mockReset().mockResolvedValue(undefined);
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 afterEach(() => jest.restoreAllMocks());
@@ -162,7 +159,6 @@ describe('portfolio generation', () => {
     expect(sets).toHaveLength(1);
     expect(sets[0]).toMatchObject({ path: 'portfolios/stu1', opts: { merge: true } });
     expect(sets[0].data).toMatchObject({ lastUpdated: 'SERVER_TS', aiSummary: 'sum' });
-    expect(mockRecordUsage).toHaveBeenCalledWith('org1', 'portfolio', 5, 6, 't1');
   });
 
   test('the student name falls back from displayName to name to a placeholder', async () => {
@@ -196,11 +192,10 @@ describe('portfolio generation', () => {
     expect(history[49].content).toBe('m59');
   });
 
-  test('a result without usage skips usage recording but still saves', async () => {
+  test('a result without usage still saves', async () => {
     mockGenerate.mockResolvedValue({ portfolio });
     const res = await call(ids);
     expect(res.status).toBe(200);
-    expect(mockRecordUsage).not.toHaveBeenCalled();
     expect(sets).toHaveLength(1);
   });
 

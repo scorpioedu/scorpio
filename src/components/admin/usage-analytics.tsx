@@ -1,9 +1,8 @@
 "use client";
 
 import { RouteLoading } from "@/components/route-loading";
-import { useEffect, useState, useMemo } from "react";
-import { collection, query, where, limit, orderBy, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { useState, useMemo } from "react";
+import { useUsageEntries, type UsageEntry } from "./use-usage-entries";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import {
   Table,
@@ -55,15 +54,6 @@ import {
 import { Tooltip as UITooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { motion } from "framer-motion";
 
-interface UsageEntry {
-  id: string;
-  type: string;
-  inputTokens: number;
-  outputTokens: number;
-  costCents: number;
-  timestamp: Date;
-}
-
 interface DailyUsage {
   date: string;
   totalCost: number;
@@ -79,112 +69,95 @@ interface TypeDistribution {
 }
 
 export function UsageAnalytics({ organizationId }: { organizationId: string | null }) {
-  const [usage, setUsage] = useState<UsageEntry[]>([]);
-  const [dailyData, setDailyData] = useState<DailyUsage[]>([]);
-  const [typeDistribution, setTypeDistribution] = useState<TypeDistribution[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  if (!organizationId) return <p role="status">Choose a network to view usage.</p>;
+
+  // Changing networks or retrying must discard the last snapshot before the next paint.
+  return (
+    <UsageSubscription
+      key={`${organizationId}-${attempt}`}
+      organizationId={organizationId}
+      retry={() => setAttempt((value) => value + 1)}
+    />
+  );
+}
+
+function UsageSubscription({ organizationId, retry }: { organizationId: string; retry: () => void }) {
+  const result = useUsageEntries(organizationId);
+  if (result.status === "loading") return <RouteLoading layout="report" label="Loading usage…" />;
+  if (result.status === "error") {
+    return (
+      <div role="alert" className="space-y-3 rounded-lg border p-5">
+        <p>We couldn’t load usage for this network. Try again in a moment.</p>
+        <Button variant="outline" onClick={retry}>Retry</Button>
+      </div>
+    );
+  }
+  return <UsageReport usage={result.entries} organizationId={organizationId} />;
+}
+
+function UsageReport({ usage, organizationId }: { usage: UsageEntry[]; organizationId: string }) {
   const [hoveredTrendIdx, setHoveredTrendIdx] = useState<number | null>(null);
+  const { dailyData, typeDistribution } = useMemo(() => {
+    // Process for chart (last 7-14 days grouping)
+    const dailyMap = new Map<string, DailyUsage>();
+    usage.forEach((entry) => {
+      const d = entry.timestamp.toLocaleDateString([], { month: "short", day: "numeric" });
+      const existing = dailyMap.get(d) || {
+        date: d,
+        totalCost: 0,
+        queries: 0,
+        input: 0,
+        output: 0,
+      };
+      existing.totalCost += entry.costCents / 100; // Store in dollars for chart ease
+      existing.queries += 1;
+      existing.input += entry.inputTokens;
+      existing.output += entry.outputTokens;
+      dailyMap.set(d, existing);
+    });
 
-  useEffect(() => {
-    if (!organizationId) return;
-    setError(null);
-    setLoading(true);
+    // Process for Type Distribution
+    const typeMap = new Map<string, number>();
+    usage.forEach((entry) => {
+      typeMap.set(entry.type, (typeMap.get(entry.type) || 0) + 1);
+    });
 
-    const q = query(
-      collection(db, "usage_analytics"),
-      where("organizationId", "==", organizationId),
-      orderBy("timestamp", "desc"),
-      limit(250), // Detailed overview of recent history
-    );
+    const typeColors: Record<string, string> = {
+      navigation: "#3b82f6", // blue-500
+      tutor: "#a855f7", // purple-500
+      grading: "#10b981", // emerald-500
+      practice: "#f97316", // orange-500
+      parsing: "#f59e0b", // amber-500
+      security: "#f43f5e", // rose-500
+      notebook: "#0ea5e9", // sky-500
+      generation: "#ec4899", // pink-500
+      portfolio: "#6366f1", // indigo-500
+      other: "#71717a", // zinc-500
+    };
 
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const entries = snapshot.docs.map((doc) => ({
-          id: doc.id,
-          ...doc.data(),
-          timestamp: doc.data().timestamp?.toDate() || new Date(),
-        })) as UsageEntry[];
+    const distData: TypeDistribution[] = Array.from(typeMap.entries())
+      .map(([name, value]) => ({
+        name,
+        value,
+        color: typeColors[name] || typeColors.other,
+      }))
+      .sort((a, b) => b.value - a.value);
 
-        setUsage(entries);
+    // Sort chronological
+    const sortedDaily = Array.from(dailyMap.values()).reverse();
 
-        // Process for chart (last 7-14 days grouping)
-        const dailyMap = new Map<string, DailyUsage>();
-        entries.forEach((entry) => {
-          const d = entry.timestamp.toLocaleDateString([], { month: "short", day: "numeric" });
-          const existing = dailyMap.get(d) || {
-            date: d,
-            totalCost: 0,
-            queries: 0,
-            input: 0,
-            output: 0,
-          };
-          existing.totalCost += entry.costCents / 100; // Store in dollars for chart ease
-          existing.queries += 1;
-          existing.input += entry.inputTokens;
-          existing.output += entry.outputTokens;
-          dailyMap.set(d, existing);
-        });
+    // Ensure we have at least 2 points for proper AreaChart rendering (handles first date visibility)
+    if (sortedDaily.length === 1) {
+      const firstDate = new Date(usage[usage.length - 1].timestamp);
+      const prevDate = new Date(firstDate);
+      prevDate.setDate(prevDate.getDate() - 1);
+      const prevDateStr = prevDate.toLocaleDateString([], { month: "short", day: "numeric" });
+      sortedDaily.unshift({ date: prevDateStr, totalCost: 0, queries: 0, input: 0, output: 0 });
+    }
 
-        // Process for Type Distribution
-        const typeMap = new Map<string, number>();
-        entries.forEach((entry) => {
-          typeMap.set(entry.type, (typeMap.get(entry.type) || 0) + 1);
-        });
-
-        const typeColors: Record<string, string> = {
-          navigation: "#3b82f6", // blue-500
-          tutor: "#a855f7", // purple-500
-          grading: "#10b981", // emerald-500
-          practice: "#f97316", // orange-500
-          parsing: "#f59e0b", // amber-500
-          security: "#f43f5e", // rose-500
-          notebook: "#0ea5e9", // sky-500
-          generation: "#ec4899", // pink-500
-          portfolio: "#6366f1", // indigo-500
-          other: "#71717a", // zinc-500
-        };
-
-        const distData = Array.from(typeMap.entries())
-          .map(([name, value]) => ({
-            name,
-            value,
-            color: typeColors[name] || typeColors.other,
-          }))
-          .sort((a, b) => b.value - a.value);
-
-        setTypeDistribution(distData);
-
-        // Sort chronological
-        const sortedDaily = Array.from(dailyMap.values()).reverse();
-
-        // Ensure we have at least 2 points for proper AreaChart rendering (handles first date visibility)
-        if (sortedDaily.length === 1) {
-          const firstDate = new Date(entries[entries.length - 1].timestamp);
-          const prevDate = new Date(firstDate);
-          prevDate.setDate(prevDate.getDate() - 1);
-          const prevDateStr = prevDate.toLocaleDateString([], { month: "short", day: "numeric" });
-          sortedDaily.unshift({ date: prevDateStr, totalCost: 0, queries: 0, input: 0, output: 0 });
-        }
-
-        setDailyData(sortedDaily);
-
-        setLoading(false);
-      },
-      (err) => {
-        console.error("Firestore error in UsageAnalytics:", err);
-        if (err.message.includes("index")) {
-          setError("Index Deployment Required. Run: firebase deploy --only firestore:indexes");
-        } else {
-          setError("Failed to load analytics: " + err.message);
-        }
-        setLoading(false);
-      },
-    );
-
-    return () => unsubscribe();
-  }, [organizationId]);
+    return { dailyData: sortedDaily, typeDistribution: distData };
+  }, [usage]);
 
   const stats = useMemo(() => {
     const totalCostCents = usage.reduce((acc, curr) => acc + (curr.costCents || 0), 0);
@@ -259,13 +232,11 @@ export function UsageAnalytics({ organizationId }: { organizationId: string | nu
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `usage-report-${organizationId?.slice(0, 8)}-${new Date().toISOString().split("T")[0]}.${extension}`;
+    link.download = `usage-report-${organizationId.slice(0, 8)}-${new Date().toISOString().split("T")[0]}.${extension}`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
-
-  if (loading) return <RouteLoading layout="report" label="Loading usage…" />;
 
   return (
     <div className="space-y-6 relative">

@@ -56,10 +56,8 @@ jest.mock("../src/lib/ai/grading", () => ({
   gradeResponse: (...a: unknown[]) => mockGradeResponse(...a),
 }));
 const mockCheckBudget = jest.fn();
-const mockRecordUsage = jest.fn();
 jest.mock("../src/lib/usage-limit", () => ({
   checkBudget: (...a: unknown[]) => mockCheckBudget(...a),
-  recordUsage: (...a: unknown[]) => mockRecordUsage(...a),
 }));
 
 import { POST } from "../src/app/api/grade/route";
@@ -114,7 +112,6 @@ beforeEach(() => {
   mockDbNull = false;
   mockGradeResponse.mockReset();
   mockCheckBudget.mockReset().mockResolvedValue({ allowed: true });
-  mockRecordUsage.mockReset().mockResolvedValue(undefined);
   jest.spyOn(console, "error").mockImplementation(() => undefined);
 });
 afterEach(() => jest.restoreAllMocks());
@@ -254,7 +251,6 @@ describe("POST /api/grade scoring", () => {
     expect(answers[1]).toMatchObject({ score: 0, feedback: "Incorrect." });
     expect(answers[2]).toMatchObject({ score: 20, feedback: "Correct.", method: "numeric" });
     expect(answers[3]).toMatchObject({ score: 0, reviewFlag: expect.stringMatching(/answer key/) });
-    expect(mockRecordUsage).not.toHaveBeenCalled();
   });
 
   test("numeric answers use a tolerance: 41 is within 3% of 42, 40 is not", async () => {
@@ -317,7 +313,7 @@ describe("POST /api/grade AI grading", () => {
   const drafted = () =>
     (mockSets[0]?.data.answers ?? {}) as Record<string, Record<string, unknown>>;
 
-  test("scales the AI score by points, records usage, and scrubs known student names", async () => {
+  test("scales the AI score by points and scrubs known student names", async () => {
     seedAi();
     mockStudentsQuery = [{ displayName: "Bob" }, { name: "Cy" }, {}];
     mockGradeResponse.mockResolvedValue({
@@ -349,7 +345,7 @@ describe("POST /api/grade AI grading", () => {
     expect(reference).toBe("Newton first law");
     expect(rubric).toBe("Be precise");
     expect(names).toEqual(["Bob", "Cy", "Ada"]);
-    expect(mockRecordUsage).toHaveBeenCalledWith("org1", "grading", 100, 40);
+    expect(mockCheckBudget).toHaveBeenCalledWith("org1", "grading");
     expect(mockSets).toEqual([
       {
         path: "submission_drafts/s1",
@@ -389,7 +385,6 @@ describe("POST /api/grade AI grading", () => {
     mockGradeResponse.mockResolvedValue({ score: 10, feedback: "great" });
     await call({ submissionId: "s1" });
     expect(mockGradeResponse.mock.calls[0][3]).toEqual(["Ada"]);
-    expect(mockRecordUsage).not.toHaveBeenCalled();
     expect(drafted().q1.reasoning).toBe("");
   });
 
@@ -428,7 +423,7 @@ describe("POST /api/grade AI grading", () => {
     expect(mockGradeResponse).not.toHaveBeenCalled();
   });
 
-  test("needsReview parks the submission, bills the tokens and returns 200 pendingReview", async () => {
+  test("needsReview parks the submission and returns 200 pendingReview", async () => {
     seedAi();
     mockGradeResponse.mockResolvedValue({
       score: 10,
@@ -445,7 +440,6 @@ describe("POST /api/grade AI grading", () => {
       reason: "suspected injection",
       drafts: { q1: expect.objectContaining({ score: 20, reviewFlag: "suspected injection" }) },
     });
-    expect(mockRecordUsage).toHaveBeenCalledWith("org1", "grading", 7, 3);
     // The grader's own warning is for the teacher; the student's copy only says it is waiting.
     expect(drafted().q1).toMatchObject({
       score: 20,
@@ -473,11 +467,10 @@ describe("POST /api/grade AI grading", () => {
     ]);
   });
 
-  test("needsReview without reason or usage uses the default message and records nothing", async () => {
+  test("needsReview without reason or usage uses the default message", async () => {
     seedAi();
     mockGradeResponse.mockResolvedValue({ score: 10, feedback: "", needsReview: true });
     await call({ submissionId: "s1" });
-    expect(mockRecordUsage).not.toHaveBeenCalled();
     expect(mockUpdates[0].data.gradingError).toBe("Teacher review required");
   });
 

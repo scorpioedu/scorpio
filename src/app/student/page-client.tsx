@@ -309,7 +309,6 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
         description={`${getGreeting()}, ${profile?.displayName?.split(" ")[0] || "Student"}.`}
       >
         <RundownDialog
-          userRole="student"
           triggerLabel="Help"
           title="How Scorpio is laid out"
           steps={[

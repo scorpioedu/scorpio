@@ -482,7 +482,6 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
         description={`Welcome, ${(profile?.displayName || user?.displayName || "").trim().split(/\s+/)[0] || "teacher"}.`}
       >
         <RundownDialog
-          userRole="teacher"
           triggerLabel="Guide"
           title="Teacher guide"
           steps={[
