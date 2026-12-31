@@ -60,8 +60,7 @@ import { Trash2Icon as AnimatedTrash2 } from "@animateicons/react/lucide/trash-2
 import { UploadIcon as AnimatedUpload } from "@animateicons/react/lucide/upload-icon";
 import { UserPlusIcon as AnimatedUserPlus } from "@animateicons/react/lucide/user-plus-icon";
 import { UsersIcon as AnimatedUsers } from "@animateicons/react/lucide/users-icon";
-import { BlockMath } from "react-katex";
-import "katex/dist/katex.min.css";
+import { Latex } from "@/components/latex";
 import { toast } from "@/lib/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -2340,7 +2339,7 @@ export function VaultPage({
                 />
                 <div className="bg-muted/40 border border-border p-5 rounded-2xl flex items-center justify-center min-h-[80px] shadow-inner">
                   {newFormula.latex ? (
-                    <BlockMath math={newFormula.latex} />
+                    <Latex display math={newFormula.latex} />
                   ) : (
                     <span className="text-muted-foreground text-sm italic">Live preview</span>
                   )}
@@ -2584,7 +2583,7 @@ export function VaultPage({
               </CardHeader>
               <CardContent className="pt-2">
                 <div className="bg-background rounded-2xl p-6 text-center shadow-sm flex flex-col items-center justify-center min-h-[100px] overflow-x-auto">
-                  <BlockMath math={formula.latex} />
+                  <Latex display math={formula.latex} />
                 </div>
               </CardContent>
             </Card>

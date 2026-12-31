@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
+import { TableKit } from "@tiptap/extension-table";
+import { allowedNoteLink, noteToHtml, noteToMarkdown } from "@/lib/notebook-markdown";
 import TextAlign from "@tiptap/extension-text-align";
 import Placeholder from "@tiptap/extension-placeholder";
 import { AlignCenter, AlignLeft, AlignRight, Code, Heading3, RemoveFormatting } from "lucide-react";
@@ -23,7 +24,7 @@ import { cn } from "@/lib/utils";
 
 interface RichTextEditorProps {
   content: string;
-  onChange: (html: string) => void;
+  onChange: (markdown: string) => void;
   placeholder?: string;
 }
 
@@ -74,13 +75,13 @@ export function RichTextEditor({
   onChange,
   placeholder = "Start taking class notes, formulas, or key takeaways…",
 }: RichTextEditorProps) {
-  const isInternalUpdate = useRef(false);
+  const currentMarkdown = useRef<string | null>(null);
   const [activeFormats, setActiveFormats] = useState<string[]>([]);
 
   const editor = useEditor({
     extensions: [
-      StarterKit,
-      Underline,
+      StarterKit.configure({ link: { isAllowedUri: allowedNoteLink } }),
+      TableKit,
       TextAlign.configure({
         types: ["heading", "paragraph"],
       }),
@@ -88,17 +89,11 @@ export function RichTextEditor({
         placeholder,
       }),
     ],
-    content,
     immediatelyRender: false,
     onUpdate: ({ editor }) => {
-      if (!isInternalUpdate.current) {
-        isInternalUpdate.current = true;
-        onChange(editor.getHTML());
-        // Wait for parent HTML -> Markdown -> HTML roundtrip before accepting external updates
-        setTimeout(() => {
-          isInternalUpdate.current = false;
-        }, 200);
-      }
+      const markdown = noteToMarkdown(editor.getHTML());
+      currentMarkdown.current = markdown;
+      onChange(markdown);
     },
     onTransaction: ({ editor }) => {
       const active: string[] = [];
@@ -128,20 +123,12 @@ export function RichTextEditor({
     },
   });
 
-  // Keep the editor content in sync with external changes (e.g., switching notebooks or Firestore sync)
+  // Apply only external changes. Opening or switching a notebook must never trigger
+  // a save, and rapid typing must not drop edits or reset the cursor.
   useEffect(() => {
-    if (editor && !isInternalUpdate.current) {
-      const currentHtml = editor.getHTML();
-      if (content !== currentHtml) {
-        const { from, to } = editor.state.selection;
-        editor.commands.setContent(content);
-        try {
-          editor.commands.setTextSelection({ from, to });
-        } catch {
-          // Selection range may be invalid after switching documents
-        }
-      }
-    }
+    if (!editor || currentMarkdown.current === content) return;
+    editor.commands.setContent(noteToHtml(content), { emitUpdate: false });
+    currentMarkdown.current = content;
   }, [content, editor]);
 
   if (!editor) {

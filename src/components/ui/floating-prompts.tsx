@@ -3,8 +3,7 @@
 import { motion, useMotionValue, useSpring, useTransform, AnimatePresence } from "framer-motion";
 import { MessageSquare, Brain, Calculator, GraduationCap, type LucideIcon } from "lucide-react";
 import { useState, useEffect } from "react";
-import "katex/dist/katex.min.css";
-import { InlineMath } from "react-katex";
+import { Latex } from "@/components/latex";
 import { RaiseLogo } from "@/components/ui/raise-logo";
 
 interface PromptCardProps {
@@ -155,7 +154,7 @@ export const FloatingPrompts = () => {
           I can&apos;t give you the answer, but let&apos;s look at the free-body diagram first. The
           sum of forces is:
           <div className="mt-2 py-1 px-2.5 bg-primary/8 rounded-lg border border-primary/20 overflow-x-hidden text-xs">
-            <InlineMath math="\sum F_y = N - mg \cos \theta = 0" />
+            <Latex math="\sum F_y = N - mg \cos \theta = 0" />
           </div>
         </>
       ),
@@ -171,7 +170,7 @@ export const FloatingPrompts = () => {
         <>
           Start with the balance of gravitational and centripetal force:
           <div className="mt-2 py-1 px-2.5 bg-primary/8 rounded-lg border border-primary/20 overflow-x-hidden text-xs">
-            <InlineMath math="v = \sqrt{\frac{GM}{r}}" />
+            <Latex math="v = \sqrt{\frac{GM}{r}}" />
           </div>
         </>
       ),
@@ -188,7 +187,7 @@ export const FloatingPrompts = () => {
         <>
           Not always. Think about an object on a slope. The normal force component is restricted by:
           <div className="mt-2 py-1 px-2.5 bg-primary/8 rounded-lg border border-primary/20 overflow-x-hidden text-xs">
-            <InlineMath math="F_n = m \cdot g \cos(\phi)" />
+            <Latex math="F_n = m \cdot g \cos(\phi)" />
           </div>
         </>
       ),
@@ -204,7 +203,7 @@ export const FloatingPrompts = () => {
         <>
           Recall the condition for constructive interference. The path difference must satisfy:
           <div className="mt-2 py-1 px-2.5 bg-primary/8 rounded-lg border border-primary/20 overflow-x-hidden text-xs">
-            <InlineMath math="\Delta L = n\lambda" />
+            <Latex math="\Delta L = n\lambda" />
           </div>
         </>
       ),

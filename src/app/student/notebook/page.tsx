@@ -77,8 +77,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
-import TurndownService from "turndown";
-import Showdown from "showdown";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RaiseImpactNote } from "@/components/student/raise-impact-note";
 
@@ -95,14 +93,6 @@ interface Message {
   role: "user" | "assistant";
   content: string;
 }
-
-const turndown = new TurndownService();
-const converter = new Showdown.Converter({
-  tables: true,
-  strikethrough: true,
-  tasklists: true,
-  simplifiedAutoLink: true,
-});
 
 const RichTextEditor = dynamic(
   () => import("@/components/rich-text-editor").then((mod) => mod.RichTextEditor),
@@ -221,9 +211,6 @@ export default function NotebookPage() {
       (orgData?.aiUsageCurrent || 0) >= (orgData?.aiBudgetLimit || 0)) ||
     (notebookAiLimit > 0 && studentUsage >= (orgData?.aiNotebookLimitPerStudent || 0));
 
-  const getHtml = (md: string) => converter.makeHtml(md);
-  const getMarkdown = (html: string) => turndown.turndown(html);
-
   const scrollRef = useRef<HTMLDivElement>(null);
   const helpPanelRef = useRef<HTMLElement>(null);
 
@@ -270,8 +257,12 @@ export default function NotebookPage() {
     unsubscribers.push(
       onSnapshot(
         q,
+        { includeMetadataChanges: true },
         (snapshot) => {
-          if (cancelled) return;
+          // A local create appears in the list before the server can authorize a direct
+          // document listener. Wait for the write acknowledgement before selecting it.
+          if (cancelled || snapshot.metadata.hasPendingWrites) return;
+          if (snapshot.empty && snapshot.metadata.fromCache) return;
           const handleSnapshot = async () => {
             const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as Notebook);
 
@@ -489,8 +480,7 @@ export default function NotebookPage() {
     }
   };
 
-  const handleRichTextChange = (html: string) => {
-    const md = getMarkdown(html);
+  const handleRichTextChange = (md: string) => {
     if (md !== content) {
       setContent(md);
       setHasUnsavedChanges(true);
@@ -783,7 +773,7 @@ export default function NotebookPage() {
           <div className="flex-1 overflow-hidden">
             {isEditing ? (
               editorMode === "rich-text" ? (
-                <RichTextEditor content={getHtml(content)} onChange={handleRichTextChange} />
+                <RichTextEditor content={content} onChange={handleRichTextChange} />
               ) : (
                 <div className="h-full w-full bg-card">
                   <textarea
@@ -1242,7 +1232,7 @@ export default function NotebookPage() {
               <RouteLoading layout="reader" label="Loading notebooks…" />
             ) : isEditing ? (
               editorMode === "rich-text" ? (
-                <RichTextEditor content={getHtml(content)} onChange={handleRichTextChange} />
+                <RichTextEditor content={content} onChange={handleRichTextChange} />
               ) : (
                 <div className="h-full w-full bg-card">
                   <textarea
