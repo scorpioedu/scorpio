@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { WarmUpLink } from "./warm-up-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ClickIcon } from "@/components/ui/click-icon";
@@ -27,7 +29,12 @@ export default function TeacherDemoPage() {
           <span className="font-semibold text-foreground">Teacher demo</span>
           {" · "}Sample data resets when you reload.
         </p>
-        <ModeToggle />
+        <div className="flex flex-wrap items-center gap-2">
+          <Suspense fallback={null}>
+            <WarmUpLink />
+          </Suspense>
+          <ModeToggle />
+        </div>
       </header>
       <WorkspacePreview />
     </main>

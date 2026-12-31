@@ -4,6 +4,7 @@ import { PrimaryPill, SecondaryPill } from "@/components/landing/split-kit";
 import { Actions, Question } from "@/components/warm-ups/project";
 import { Guide, StudentPdf, StudentSheet } from "@/components/warm-ups/materials";
 import { library, warmUps } from "@/data/warm-ups";
+import { warmUpPath } from "@/lib/warm-up-intent";
 import { resourceMetadata } from "../metadata";
 
 export const dynamicParams = false;
@@ -52,13 +53,17 @@ export default async function WarmUpPage(props: Props) {
       <div className="mt-10">
         <h2 className="text-2xl font-medium tracking-tight">What would you reteach?</h2>
         <p className="my-4 max-w-2xl text-pretty text-muted-foreground">
-          This warm-up collects no responses. With teacher access, assign the full 10-question set{" "}
+          This warm-up collects no responses. With teacher access, choose up to 10 questions from{" "}
           <strong className="font-medium text-foreground">{item.set}</strong> to see patterns in
           your class’s online answers.
         </p>
         <div className="flex flex-wrap gap-3">
-          <PrimaryPill href="/demos/teacher">Explore teacher demo (sample data)</PrimaryPill>
-          <SecondaryPill href="/request-access">Request teacher access</SecondaryPill>
+          <PrimaryPill href={warmUpPath("/demos/teacher", item.slug)}>
+            Explore teacher demo (sample data)
+          </PrimaryPill>
+          <SecondaryPill href={warmUpPath("/request-access", item.slug)}>
+            Request teacher access
+          </SecondaryPill>
         </div>
       </div>
     </article>

@@ -112,6 +112,8 @@ export const updateAssignmentBody = z
 // Copies a readable assignment (own, global, or same-network) into a new private one owned by the
 // caller; the answer key is copied server-side and never returned.
 export const cloneAssignmentBody = z.object({
+  // Welcome and Course assign a published set once per class. Ordinary forks remain independent.
+  ensureSingle: z.boolean().optional(),
   sourceId: docId,
   courseId: docId.nullish(),
   title: z.string().trim().min(1).max(1000).optional(),
@@ -173,6 +175,8 @@ export const requestAccessSubmitBody = z.object({
   institution: z.string().max(500),
   role: z.string().max(500),
   message: z.string().max(10000).nullish(),
+  /** A public resource slug. The server only stores known activities. */
+  warmUpSlug: z.string().max(64).nullish(),
   /** A teacher's referral code from the ?ref= link; unknown codes are ignored server-side. */
   ref: z.string().max(40).nullish(),
   /** Courses the teacher says they teach (labels from the form); optional. */
@@ -247,6 +251,8 @@ export const updateCourseBody = z
     archived: z.boolean(),
     // Whether students in the class may use Raise (src/lib/student-ai.ts). Off unless set.
     studentAi: z.boolean(),
+    // Optional grade drafts require a separate choice of the provider the teacher saw.
+    gradeDraftProvider: z.literal("claude").nullable(),
     // Whether the class is on paper: worksheets only, nothing assigned online (src/lib/class-mode.ts).
     onPaper: z.boolean(),
   })

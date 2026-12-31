@@ -4,7 +4,7 @@ export interface BillingStore {
   organizationId: string;
   userId?: string;
   type: string;
-  /** Roster / user names the central scrubber in callGeminiDirect must mask. Optional: omit for none. */
+  /** Roster / user names the central scrubber in the AI transport must mask. Optional: omit for none. */
   scrubNames?: string[];
 }
 

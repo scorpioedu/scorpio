@@ -63,7 +63,7 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
 
     const budgetCheck = await checkBudget(organizationId, "notebook", studentId);
     if (budgetCheck.allowed) {
-      // 3. Generate AI Response using centralized gemini helper
+      // 3. Generate the notebook reply through the shared transport.
       const result = await getNotebookAssistantResponse(
         messages.map((m) => ({
           ...m,

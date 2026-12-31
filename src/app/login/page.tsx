@@ -6,9 +6,9 @@ import { Suspense, useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   classInvitePath,
-  inviteAuthPath,
+  accountNavigation,
   networkInvitePath,
-  studyNextPath,
+  selectAccountTab,
 } from "@/lib/onboarding-links";
 import { login } from "@/lib/firebase";
 import { confettiOnArrival } from "@/lib/confetti";
@@ -60,28 +60,14 @@ function LoginShell() {
 }
 
 function LoginForm() {
-  const params = useSearchParams();
-  const teacherInvite = params.get("teacherInvite") || "";
-  const classCode = params.get("classCode") || "";
-  const studyNext = studyNextPath(params.get("next"));
-  const initialRole: "teacher" | "student" =
-    teacherInvite || params.get("role") === "teacher" ? "teacher" : "student";
-  const signUpPath = teacherInvite
-    ? inviteAuthPath("signup", "network", teacherInvite)
-    : classCode
-      ? inviteAuthPath("signup", "class", classCode)
-      : studyNext
-        ? `/signup?next=${encodeURIComponent(studyNext)}`
-        : "/signup";
-  const forgotParams = new URLSearchParams();
-  if (teacherInvite) forgotParams.set("teacherInvite", teacherInvite);
-  if (classCode) forgotParams.set("classCode", classCode);
-  if (studyNext) forgotParams.set("next", studyNext);
-  const forgotPasswordPath = forgotParams.size
-    ? `/forgot-password?${forgotParams.toString()}`
-    : "/forgot-password";
+  const navigation = accountNavigation(useSearchParams());
+  const { role: activeRole, path } = navigation;
+  const teacherInvite = activeRole === "teacher" ? navigation.teacherInvite : "";
+  const classCode = activeRole === "student" ? navigation.classCode : "";
+  const studyNext = activeRole === "student" ? navigation.studyNext : null;
+  const signUpPath = path("signup");
+  const forgotPasswordPath = path("forgot-password");
   const { user, role, loading: authLoading } = useAuth();
-  const [activeRole, setActiveRole] = useState<"teacher" | "student">(initialRole);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -90,14 +76,12 @@ function LoginForm() {
     (joined: "teacher" | "student") => {
       window.location.href =
         joined === "teacher"
-          ? teacherInvite
-            ? networkInvitePath(teacherInvite)
-            : "/teacher"
+          ? "/teacher" // Creating the teacher profile has already redeemed the invite.
           : classCode
             ? classInvitePath(classCode)
             : (studyNext ?? "/student");
     },
-    [teacherInvite, classCode, studyNext],
+    [classCode, studyNext],
   );
 
   const handleLogin = async (loginRole: "teacher" | "student") => {
@@ -164,7 +148,7 @@ function LoginForm() {
 
   // Signed in with no profile: the sign-up code was never entered.
   if (user && role === null) {
-    return <FinishSignup signUpPath={signUpPath} onVerified={finishSignup} />;
+    return <FinishSignup key={user.uid} signUpPath={signUpPath} onVerified={finishSignup} />;
   }
 
   const isTeacher = activeRole === "teacher";
@@ -173,18 +157,20 @@ function LoginForm() {
     <>
       <AccountHeading>Welcome back.</AccountHeading>
 
-      {(classCode || teacherInvite) && (
+      {(isTeacher ? teacherInvite : classCode) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs">
           <span className="text-muted-foreground">
-            {teacherInvite ? "Teacher network invite attached" : "Signing in to join class"}
+            {isTeacher ? "Teacher invitation attached" : "Signing in to join class"}
           </span>
-          <span className="break-all font-mono font-medium">{teacherInvite || classCode}</span>
+          <span className="break-all font-mono font-medium">
+            {isTeacher ? teacherInvite : classCode}
+          </span>
         </div>
       )}
       <AccountTabs
         role={activeRole}
         onChange={(role) => {
-          setActiveRole(role);
+          selectAccountTab(role, !navigation.teacherInvite);
           setError("");
         }}
       >

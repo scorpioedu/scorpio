@@ -1,5 +1,5 @@
 /**
- * Branch coverage for callGeminiDirect / model.startChat in src/lib/ai/config.ts.
+ * Branch coverage for model.generateContent / model.startChat in src/lib/ai/config.ts.
  * fetch and the metering functions are mocked; no real service is contacted.
  */
 const mockReserve = jest.fn();
@@ -15,10 +15,13 @@ import { model } from '../src/lib/ai/config';
 import { billingContext } from '../src/lib/billing-context';
 import { AiBudgetError, AiInputError, AiProviderError } from '../src/lib/ai/errors';
 
-const okResponse = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as unknown as Response;
-const goodBody = { candidates: [{ content: { parts: [{ text: 'a' }, { text: 'b' }] } }], usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 4, thoughtsTokenCount: 5 } };
+const okResponse = (body: unknown) => Response.json(body);
+const goodBody = {
+  content: [{ type: 'text', text: 'a' }, { type: 'text', text: 'b' }],
+  usage: { input_tokens: 3, output_tokens: 4 },
+};
 
-const ENV = ['GEMINI_API_KEY', 'NEXT_PUBLIC_APP_URL'] as const;
+const ENV = ['ANTHROPIC_API_KEY', 'CLAUDE_API_KEY', 'AI_PROVIDER'] as const;
 const saved: Record<string, string | undefined> = {};
 let fetchSpy: jest.SpyInstance;
 
@@ -26,11 +29,12 @@ beforeEach(() => {
   mockReserve.mockReset().mockResolvedValue('res-1');
   mockSettle.mockReset().mockResolvedValue(undefined);
   ENV.forEach(k => { saved[k] = process.env[k]; });
-  process.env.GEMINI_API_KEY = 'test-key-not-real';
-  delete process.env.NEXT_PUBLIC_APP_URL;
+  process.env.ANTHROPIC_API_KEY = 'test-key-not-real';
+  delete process.env.CLAUDE_API_KEY;
+  process.env.AI_PROVIDER = 'claude';
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-  fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue(okResponse(goodBody));
+  fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async () => okResponse(goodBody));
 });
 afterEach(() => {
   ENV.forEach(k => { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; });
@@ -44,64 +48,52 @@ const body = () => JSON.parse((fetchSpy.mock.calls[0][1] as { body: string }).bo
 
 describe('request construction', () => {
   it('rejects when the server key is not configured', async () => {
-    delete process.env.GEMINI_API_KEY;
-    await expect(asResearch(() => model.generateContent('hi'))).rejects.toThrow('Set the server-only GEMINI_API_KEY');
+    delete process.env.ANTHROPIC_API_KEY;
+    await expect(asResearch(() => model.generateContent('hi'))).rejects.toThrow('Set the server-only ANTHROPIC_API_KEY');
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('turns string entries in contents into text parts and keeps content objects', async () => {
     await asResearch(() => model.generateContent({ contents: ['plain', { role: 'user', parts: [{ text: 'obj' }] }] }));
-    expect(body().contents).toEqual([{ parts: [{ text: 'plain' }] }, { role: 'user', parts: [{ text: 'obj' }] }]);
+    expect(body().messages).toEqual([{ role: 'user', content: 'plain\n\nobj' }]);
   });
 
   it('uses req.prompt when there are no contents', async () => {
     await asResearch(() => model.generateContent({ prompt: 'from prompt' }));
-    expect(body().contents).toEqual([{ parts: [{ text: 'from prompt' }] }]);
+    expect(body().messages).toEqual([{ role: 'user', content: 'from prompt' }]);
   });
 
   it('sends empty contents when neither contents nor prompt are given', async () => {
     await asResearch(() => model.generateContent({}));
-    expect(body().contents).toEqual([]);
+    expect(body().messages).toEqual([]);
   });
 
   it('treats a null request like an empty options object', async () => {
     await asResearch(() => model.generateContent(null as never));
     const sent = body();
-    expect(sent.contents).toEqual([]);
-    expect(sent.generationConfig.maxOutputTokens).toBe(2048);
-    expect('systemInstruction' in sent).toBe(false);
+    expect(sent.messages).toEqual([]);
+    expect(sent.max_tokens).toBe(2048);
+    expect('system' in sent).toBe(false);
   });
 
   it('wraps a bare string request as a single text part', async () => {
     await asResearch(() => model.generateContent('bare'));
-    expect(body().contents).toEqual([{ parts: [{ text: 'bare' }] }]);
+    expect(body().messages).toEqual([{ role: 'user', content: 'bare' }]);
   });
 
-  it('defaults to 2048 output tokens and the stock safety settings', async () => {
-    await asResearch(() => model.generateContent('x'));
-    expect(body().generationConfig).toMatchObject({ temperature: 0.7, maxOutputTokens: 2048, thinkingConfig: { thinkingBudget: 0 } });
-    expect(body().safetySettings).toHaveLength(4);
-  });
-
-  it('caps requested output tokens at 8192 and honours caller temperature and safety settings', async () => {
-    const safety = [{ category: 'X', threshold: 'Y' }];
-    await asResearch(() => model.generateContent({ contents: ['x'], generationConfig: { maxOutputTokens: 99999, temperature: 0.1 }, safetySettings: safety }));
-    expect(body().generationConfig).toMatchObject({ maxOutputTokens: 8192, temperature: 0.1 });
-    expect(body().safetySettings).toEqual(safety);
+  it('caps output tokens and drops unsupported legacy options', async () => {
+    await asResearch(() => model.generateContent({
+      contents: ['x'], generationConfig: { maxOutputTokens: 99999, temperature: 0.1 },
+      safetySettings: [{ category: 'X', threshold: 'Y' }],
+    }));
+    expect(body().max_tokens).toBe(8192);
+    expect(body()).not.toHaveProperty('temperature');
+    expect(body()).not.toHaveProperty('safetySettings');
   });
 
   it('keeps a smaller requested token budget', async () => {
     await asResearch(() => model.generateContent({ contents: ['x'], generationConfig: { maxOutputTokens: 100 } }));
-    expect(body().generationConfig.maxOutputTokens).toBe(100);
-  });
-
-  it('sends the APP_URL as Referer when set and the default otherwise', async () => {
-    await asResearch(() => model.generateContent('x'));
-    expect((fetchSpy.mock.calls[0][1] as { headers: Record<string, string> }).headers.Referer).toBe('https://scorpioedu.org');
-    fetchSpy.mockClear();
-    process.env.NEXT_PUBLIC_APP_URL = 'https://example.test';
-    await asResearch(() => model.generateContent('x'));
-    expect((fetchSpy.mock.calls[0][1] as { headers: Record<string, string> }).headers.Referer).toBe('https://example.test');
+    expect(body().max_tokens).toBe(100);
   });
 });
 
@@ -111,36 +103,36 @@ describe('PII scrubbing', () => {
 
   it('masks emails only at the default contact level', async () => {
     await asResearch(() => model.generateContent({ contents: [{ parts: [{ text: `${MAIL} ${PHONE}` }] }] }));
-    expect(body().contents[0].parts[0].text).toBe(`[EMAIL] ${PHONE}`);
+    expect(body().messages[0].content).toBe(`[EMAIL] ${PHONE}`);
   });
 
   it('also masks phone numbers at the full level', async () => {
     await asResearch(() => model.generateContent({ scrubLevel: 'full', contents: [{ parts: [{ text: `${MAIL} ${PHONE}` }] }] }));
-    expect(body().contents[0].parts[0].text).toBe('[EMAIL] [PHONE]');
+    expect(body().messages[0].content).toBe('[EMAIL] [PHONE]');
   });
 
   it('masks names supplied through the billing context', async () => {
     await inOrg(() => model.generateContent({ contents: [{ parts: [{ text: 'Zebediah asked' }] }] }), { scrubNames: ['Zebediah'] });
-    expect(body().contents[0].parts[0].text).not.toContain('Zebediah');
+    expect(body().messages[0].content).not.toContain('Zebediah');
   });
 
-  it('passes non-text parts, null parts and null contents through unchanged', async () => {
+  it('omits non-text parts, null parts and null contents', async () => {
     const inline = { inlineData: { mimeType: 'image/png', data: 'AAA' } };
     await asResearch(() => model.generateContent({ contents: [{ parts: [inline, null as never, { text: 5 as never }] }, null as never] }));
-    expect(body().contents).toEqual([{ parts: [inline, null, { text: 5 }] }, null]);
+    expect(body().messages).toEqual([]);
   });
 
-  it('leaves contents without a parts array untouched', async () => {
+  it('omits contents without a parts array', async () => {
     await asResearch(() => model.generateContent({ contents: [{ role: 'user' } as never] }));
-    expect(body().contents).toEqual([{ role: 'user' }]);
+    expect(body().messages).toEqual([]);
   });
 
   it('scrubs an object systemInstruction and a string one', async () => {
     await asResearch(() => model.generateContent({ contents: ['x'], systemInstruction: { parts: [{ text: `mail ${MAIL}` }] } }));
-    expect(body().systemInstruction).toEqual({ parts: [{ text: 'mail [EMAIL]' }] });
+    expect(body().system).toBe('mail [EMAIL]');
     fetchSpy.mockClear();
     await asResearch(() => model.generateContent({ contents: ['x'], systemInstruction: `mail ${MAIL}` }));
-    expect(body().systemInstruction).toEqual({ parts: [{ text: 'mail [EMAIL]' }] });
+    expect(body().system).toBe('mail [EMAIL]');
   });
 });
 
@@ -161,14 +153,14 @@ describe('gating and budget', () => {
   it('reserves with the org, type, user and estimated cost, and settles actual usage', async () => {
     const res = await inOrg(() => model.generateContent('x'));
     expect(mockReserve).toHaveBeenCalledWith({ kind: 'db' }, 'org1', 'grading', 'u1', 42);
-    expect(mockSettle).toHaveBeenCalledWith({ kind: 'db' }, 'res-1', 3, 9);
+    expect(mockSettle).toHaveBeenCalledWith({ kind: 'db' }, 'res-1', 3, 4);
     const r = await res.response;
     expect(r.text()).toBe('ab');
-    expect(r.usageMetadata).toEqual(goodBody.usageMetadata);
+    expect(r.usageMetadata).toMatchObject({promptTokenCount: 3, candidatesTokenCount: 4, totalTokenCount: 7});
   });
 
   it('settles zero counts when usage metadata omits them', async () => {
-    fetchSpy.mockResolvedValue(okResponse({ candidates: [], usageMetadata: {} }));
+    fetchSpy.mockResolvedValue(okResponse({ content: [], usage: {} }));
     await inOrg(() => model.generateContent('x'));
     expect(mockSettle).toHaveBeenCalledWith({ kind: 'db' }, 'res-1', 0, 0);
   });
@@ -202,15 +194,16 @@ describe('provider failures', () => {
     fetchSpy.mockRejectedValue(new Error('socket hang up'));
     const err = await inOrg(() => model.generateContent('abcdefgh')).catch(e => e);
     expect(err).toBeInstanceOf(AiProviderError);
-    expect(err.message).toBe('AI provider request failed: socket hang up');
+    expect(err.message).toMatch(/^AI provider request failed: /);
+    expect(err.message).not.toContain('socket hang up');
     const inputBytes = Buffer.byteLength((fetchSpy.mock.calls[0][1] as { body: string }).body);
     expect(mockSettle).toHaveBeenCalledWith({ kind: 'db' }, 'res-1', Math.ceil(inputBytes / 4), 0);
   });
 
-  it('reports "unknown" when a non-object is thrown by fetch', async () => {
+  it('handles non-object fetch failures', async () => {
     fetchSpy.mockRejectedValue('boom');
     const err = await asResearch(() => model.generateContent('x')).catch(e => e);
-    expect(err.message).toBe('AI provider request failed: unknown');
+    expect(err.message).toMatch(/^AI provider request failed: /);
   });
 
   it('logs and still throws AiProviderError when settling after a fetch failure also fails', async () => {
@@ -229,7 +222,7 @@ describe('provider failures', () => {
   });
 
   it('releases the hold with zero cost on a non-2xx status', async () => {
-    fetchSpy.mockResolvedValue({ ok: false, status: 503 } as unknown as Response);
+    fetchSpy.mockResolvedValue(Response.json({}, { status: 503, headers: { 'x-should-retry': 'false' } }));
     const err = await inOrg(() => model.generateContent('x')).catch(e => e);
     expect(err).toBeInstanceOf(AiProviderError);
     expect(err.message).toBe('AI provider returned 503');
@@ -237,44 +230,44 @@ describe('provider failures', () => {
   });
 
   it('does not settle on a non-2xx status when no reservation exists', async () => {
-    fetchSpy.mockResolvedValue({ ok: false, status: 500 } as unknown as Response);
+    fetchSpy.mockResolvedValue(Response.json({}, { status: 500, headers: { 'x-should-retry': 'false' } }));
     await expect(asResearch(() => model.generateContent('x'))).rejects.toThrow('AI provider returned 500');
     expect(mockSettle).not.toHaveBeenCalled();
   });
 
   it('maps an unreadable body to AiProviderError and settles the estimate', async () => {
-    fetchSpy.mockResolvedValue({ ok: true, status: 200, json: async () => { throw new SyntaxError('bad json'); } } as unknown as Response);
+    fetchSpy.mockResolvedValue(new Response('bad json', { headers: { 'content-type': 'application/json' } }));
     const err = await inOrg(() => model.generateContent('x')).catch(e => e);
-    expect(err.message).toBe('AI provider returned an unreadable body: bad json');
+    expect(err.message).toMatch(/^AI provider returned an unreadable body: /);
     expect(mockSettle).toHaveBeenCalledTimes(1);
   });
 
   it('warns and settles the estimate when usageMetadata is missing on a reserved call', async () => {
-    fetchSpy.mockResolvedValue(okResponse({ candidates: [{ content: { parts: [{ text: 'z' }] } }] }));
+    fetchSpy.mockResolvedValue(okResponse({ content: [{ type: 'text', text: 'z' }] }));
     const res = await inOrg(() => model.generateContent('x'));
-    expect(console.warn).toHaveBeenCalledWith('[AI] provider returned no usageMetadata; settling with the input-size estimate');
+    expect(console.warn).toHaveBeenCalledWith('[AI] provider returned no usage; settling with the input-size estimate');
     expect(mockSettle).toHaveBeenCalledTimes(1);
     expect((await res.response).usageMetadata).toEqual({ promptTokenCount: 0, candidatesTokenCount: 0, totalTokenCount: 0 });
   });
 
-  it('does not warn about missing usage on an unreserved call and returns empty text and candidates', async () => {
+  it('does not warn about missing usage on an unreserved call and returns empty text', async () => {
     fetchSpy.mockResolvedValue(okResponse({}));
     const res = await asResearch(() => model.generateContent('x'));
     const r = await res.response;
     expect(console.warn).not.toHaveBeenCalled();
     expect(r.text()).toBe('');
-    expect(r.candidates).toEqual([]);
+    expect(r.candidates[0].content?.parts).toEqual([{ text: '' }]);
   });
 });
 
 describe('startChat', () => {
-  const reply = (text: string) => okResponse({ candidates: [{ content: { parts: [{ text }] } }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 } });
+  const reply = (text: string) => okResponse({ content: [{ type: 'text', text }], usage: { input_tokens: 1, output_tokens: 1 } });
 
   it('starts with an empty history when no options are given and records both turns', async () => {
     fetchSpy.mockResolvedValue(reply('answer'));
     const chat = model.startChat();
     await asResearch(() => chat.sendMessage('question'));
-    expect(body().contents).toEqual([{ role: 'user', parts: [{ text: 'question' }] }]);
+    expect(body().messages).toEqual([{ role: 'user', content: 'question' }]);
     expect(await chat.getHistory()).toEqual([
       { role: 'user', parts: [{ text: 'question' }] },
       { role: 'model', parts: [{ text: 'answer' }] },
@@ -287,9 +280,9 @@ describe('startChat', () => {
     const seed = [{ role: 'user', parts: [{ text: 'earlier' }] }];
     const chat = model.startChat({ history: seed, generationConfig: { temperature: 0.3 }, safetySettings: safety, scrubLevel: 'full' });
     await asResearch(() => chat.sendMessage({ role: 'user', parts: [{ text: 'call 555-123-4567' }] }));
-    expect(body().contents).toEqual([seed[0], { role: 'user', parts: [{ text: 'call [PHONE]' }] }]);
-    expect(body().generationConfig.temperature).toBe(0.3);
-    expect(body().safetySettings).toEqual(safety);
+    expect(body().messages).toEqual([{ role: 'user', content: 'earlier\n\ncall [PHONE]' }]);
+    expect(body()).not.toHaveProperty('temperature');
+    expect(body()).not.toHaveProperty('safetySettings');
     expect(seed).toHaveLength(1);
   });
 

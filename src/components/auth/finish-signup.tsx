@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { logout, requestEmailCode, startSession, type SignupResult } from "@/lib/firebase";
 import { VerifyEmailStep } from "@/components/auth/verify-email-step";
 import { Button } from "@/components/ui/button";
@@ -10,7 +9,7 @@ import { errorMessage } from "@/lib/error-utils";
 
 type Role = "teacher" | "student";
 
-/** Shown on the sign-in page to an account that signed in before entering its sign-up code. */
+/** Resume a signed-in account on either auth page if verification was interrupted. */
 export function FinishSignup({
   signUpPath,
   onVerified,
@@ -59,8 +58,14 @@ export function FinishSignup({
       )}
       {problem && (
         <div className="flex flex-col gap-3">
-          <Button asChild>
-            <Link href={signUpPath}>Go to sign up</Link>
+          <Button
+            onClick={async () => {
+              // Otherwise /signup would immediately attempt to resume this same failed signup.
+              await logout();
+              window.location.assign(signUpPath);
+            }}
+          >
+            Go to sign up
           </Button>
           <Button variant="ghost" onClick={() => logout()}>
             Sign out

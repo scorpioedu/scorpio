@@ -3,7 +3,6 @@ const mockApp = { name: 'app' };
 const mockAuth = { currentUser: null as null | { uid: string; getIdToken: jest.Mock } };
 const mockDb = { kind: 'db' };
 const mockStorage = { kind: 'storage' };
-const mockAi = { generateThing: jest.fn(() => 'generated'), prop: 'value' };
 
 const mockGetApps = jest.fn();
 const mockInitializeApp = jest.fn(() => mockApp);
@@ -28,7 +27,6 @@ const mockDocFn = jest.fn((...args: unknown[]) => ({ path: args.slice(1).join('/
 const mockRef = jest.fn((_s: unknown, path: string) => ({ fullPath: path }));
 const mockUploadResumable = jest.fn();
 const mockGetDownloadURL = jest.fn();
-const mockGetAI = jest.fn(() => mockAi);
 
 jest.mock('firebase/app', () => ({ initializeApp: (...a: unknown[]) => (mockInitializeApp as (...x: unknown[]) => unknown)(...a), getApps: () => mockGetApps() }));
 jest.mock('firebase/app-check', () => ({
@@ -63,7 +61,6 @@ jest.mock('firebase/storage', () => ({
   uploadBytes: jest.fn(), getDownloadURL: (...a: unknown[]) => mockGetDownloadURL(...a),
   uploadBytesResumable: (...a: unknown[]) => mockUploadResumable(...a), deleteObject: jest.fn(),
 }));
-jest.mock('firebase/ai', () => ({ getAI: (...a: unknown[]) => (mockGetAI as (...x: unknown[]) => unknown)(...a), GoogleAIBackend: function () { /* backend marker */ } }));
 
 type FirebaseModule = typeof import('../src/lib/firebase');
 const g = globalThis as unknown as Record<string, unknown>;
@@ -187,20 +184,10 @@ describe('App Check (browser)', () => {
   });
 });
 
-describe('getGenAIInstance and genAI proxy', () => {
-  it('creates the AI instance once', () => {
-    const m = load();
-    expect(m.getGenAIInstance()).toBe(mockAi);
-    expect(m.getGenAIInstance()).toBe(mockAi);
-    expect(mockGetAI).toHaveBeenCalledTimes(1);
-    expect(mockGetAI).toHaveBeenCalledWith(mockApp, expect.objectContaining({ useLimitedUseAppCheckTokens: true }));
-  });
-  it('lazily proxies properties and binds functions to the instance', () => {
-    const m = load();
-    expect(mockGetAI).not.toHaveBeenCalled();
-    expect((m.genAI as unknown as typeof mockAi).prop).toBe('value');
-    expect((m.genAI as unknown as typeof mockAi).generateThing()).toBe('generated');
-  });
+test('browser Firebase exports no model client', () => {
+  const client = jest.requireActual('../src/lib/firebase');
+  expect(client).not.toHaveProperty('genAI');
+  expect(client).not.toHaveProperty('getGenAIInstance');
 });
 
 describe('auth helpers', () => {

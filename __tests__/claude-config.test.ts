@@ -22,7 +22,9 @@ const ENV = [
   "ANTHROPIC_API_KEY",
   "CLAUDE_API_KEY",
   "GEMINI_API_KEY",
-  "NEXT_PUBLIC_APP_URL",
+  "ANTHROPIC_BASE_URL",
+  "ANTHROPIC_AUTH_TOKEN",
+  "ANTHROPIC_PROFILE",
 ] as const;
 const saved: Record<string, string | undefined> = {};
 let fetchSpy: jest.SpyInstance;
@@ -140,12 +142,12 @@ describe("request", () => {
     expect(body().max_tokens).toBe(8192);
   });
 
-  it("uses AI_MODEL and falls back to CLAUDE_API_KEY", async () => {
-    process.env.AI_MODEL = "claude-test-model";
+  it("supports the Anthropic key alias with the pinned model", async () => {
+    process.env.AI_MODEL = "claude-haiku-5-5";
     delete process.env.ANTHROPIC_API_KEY;
     process.env.CLAUDE_API_KEY = "alias-key-not-real";
     await asResearch(() => model.generateContent("x"));
-    expect(body().model).toBe("claude-test-model");
+    expect(body().model).toBe("claude-haiku-5-5");
     expect(sentKey()).toBe("alias-key-not-real");
   });
 
@@ -382,52 +384,61 @@ describe("failures", () => {
   });
 });
 
-describe("AI_PROVIDER unset", () => {
-  const geminiBody = {
-    candidates: [{ content: { parts: [{ text: "g" }] }, finishReason: "STOP" }],
-    usageMetadata: { promptTokenCount: 3, candidatesTokenCount: 4, thoughtsTokenCount: 5 },
-  };
-  it.each([undefined, "gemini"])(
-    "AI_PROVIDER=%s still sends the original Gemini body",
+describe("Anthropic only", () => {
+  it.each([undefined, "", "gemini", "claude ", "CLAUDE", "other"])(
+    "rejects AI_PROVIDER=%s before reserving budget or sending any text",
     async (value) => {
       if (value === undefined) delete process.env.AI_PROVIDER;
       else process.env.AI_PROVIDER = value;
       process.env.GEMINI_API_KEY = "gem-key-not-real";
-      fetchSpy.mockImplementation(
-        async () =>
-          ({ ok: true, status: 200, json: async () => geminiBody }) as unknown as Response,
+      await expect(inOrg(() => model.generateContent("x"))).rejects.toThrow(
+        "AI_PROVIDER must be claude",
       );
-      const res = await inOrg(() =>
-        model.generateContent({ systemInstruction: "S", contents: ["x"] }),
+      await expect(asResearch(() => model.startChat().sendMessage("x"))).rejects.toThrow(
+        "AI_PROVIDER",
       );
-      expect(String(fetchSpy.mock.calls[0][0])).toBe(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=gem-key-not-real",
-      );
-      const sent = body();
-      expect(Object.keys(sent).sort()).toEqual([
-        "contents",
-        "generationConfig",
-        "safetySettings",
-        "systemInstruction",
-      ]);
-      expect(sent.contents).toEqual([{ parts: [{ text: "x" }] }]);
-      expect(sent.generationConfig).toEqual({
-        temperature: 0.7,
-        maxOutputTokens: 2048,
-        thinkingConfig: { thinkingBudget: 0 },
-      });
-      expect(sent.systemInstruction).toEqual({ parts: [{ text: "S" }] });
-      expect(sent.safetySettings).toHaveLength(4);
-      expect((await res.response).text()).toBe("g");
-      expect(mockSettle).toHaveBeenCalledWith({ kind: "db" }, "res-1", 3, 9);
+      expect(mockReserve).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
     },
   );
 
-  it("unset still requires GEMINI_API_KEY even when a Claude key is present", async () => {
-    delete process.env.AI_PROVIDER;
-    await expect(asResearch(() => model.generateContent("x"))).rejects.toThrow(
-      "Set the server-only GEMINI_API_KEY",
-    );
+  it.each(["gemini-3.8-flash", "claude-other"])(
+    "rejects mismatched model %s",
+    async (modelName) => {
+      process.env.AI_MODEL = modelName;
+      await expect(inOrg(() => model.generateContent("x"))).rejects.toThrow("AI_MODEL must be");
+      expect(mockReserve).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    },
+  );
+
+  it("pins the Anthropic origin and key, disables redirects and ignores SDK routing overrides", async () => {
+    process.env.ANTHROPIC_BASE_URL = "https://example.invalid";
+    process.env.ANTHROPIC_AUTH_TOKEN = "untrusted-token";
+    process.env.ANTHROPIC_PROFILE = "untrusted-profile";
+    process.env.ANTHROPIC_API_KEY = "new-key-not-real";
+    await inOrg(() => model.generateContent("x"));
+    expect(callUrl()).toBe("https://api.anthropic.com/v1/messages");
+    expect(sentKey()).toBe("new-key-not-real");
+    expect(headerOf("authorization") ?? "").not.toContain("untrusted-token");
+    expect(fetchSpy.mock.calls[0][1].redirect).toBe("error");
+  });
+
+  it("rechecks credentials after a reservation and releases it if disabled", async () => {
+    mockReserve.mockImplementationOnce(async () => {
+      delete process.env.ANTHROPIC_API_KEY;
+      return "res-1";
+    });
+    await expect(inOrg(() => model.generateContent("x"))).rejects.toThrow("ANTHROPIC_API_KEY");
     expect(fetchSpy).not.toHaveBeenCalled();
+    expect(mockSettle).toHaveBeenCalledWith({ kind: "db" }, "res-1", 0, 0);
+  });
+
+  it("does not reuse a cached SDK client after the provider is disabled", async () => {
+    await inOrg(() => model.generateContent("x"));
+    delete process.env.AI_PROVIDER;
+    await expect(inOrg(() => model.generateContent("y"))).rejects.toThrow("AI_PROVIDER");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(mockReserve).toHaveBeenCalledTimes(1);
   });
 });

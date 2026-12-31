@@ -8,7 +8,7 @@ import { activeProviderInfo } from "@/lib/ai/provider-info";
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "Learn what Scorpio collects, how AI providers process information, and how to request export or deletion.",
+    "Learn what Scorpio collects, how Anthropic processes AI requests, and how to request export or deletion.",
 };
 
 const aiCompany = activeProviderInfo().company;
@@ -26,7 +26,12 @@ const sections = [
   },
   {
     title: "Sharing and disclosure",
-    content: `Scorpio does not sell student data. Firebase/Google Cloud hosts account and learning records. When an AI feature is used, its relevant text is processed by ${aiCompany}’s AI services. Polar processes billing events; email delivery providers process notification details. Authorized educators can access records within their permitted classroom or network scope. Text masking reduces some identifiers but does not guarantee anonymization.`,
+    content: `Scorpio does not sell student data. Firebase/Google Cloud hosts account and learning records. The web app and automatic grader use only ${aiCompany}’s Claude API for AI. Teachers must turn on Raise and give separate permission for AI grade drafts in class settings before automatic grading or regrading can send written answers or hard-to-read numeric responses to Anthropic. Turning Raise off also turns grade drafts off. Answer-key checks run without AI. Polar processes billing events. Amazon SES delivers signup codes and classroom notifications. Authorized educators can access records within their permitted classroom or network scope. Text masking reduces some identifiers but does not guarantee anonymization.`,
+  },
+  {
+    title: "Public website traffic",
+    content:
+      "We use Vercel Web Analytics to count visits to selected public pages, including demos, lessons and teacher resources. We send the public page address without query parameters or fragments. The referring site’s origin may be included. We skip visits with a more detailed referrer. We exclude sign-in, registration, access requests, invitations, shared study links and private portals. We do not send form entries, account IDs, answers or grades as analytics events.",
   },
   {
     title: "Technical security",
@@ -46,7 +51,7 @@ export default function PrivacyPage() {
       <DocHeader
         title="Privacy Policy"
         summary="Education requires trust. This policy describes how Scorpio keeps student data secure while enabling AI-assisted learning."
-        meta="Last updated December 8, 2026"
+        meta="Last updated December 31, 2026"
       />
 
       <DocSection number={1} title="Where your data goes">

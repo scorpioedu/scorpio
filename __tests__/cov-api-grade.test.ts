@@ -44,7 +44,7 @@ jest.mock("../src/lib/auth-verify", () => ({
   withAuthorizedRequest:
     (handler: (req: NextRequest, ctx: unknown) => Promise<Response>) => (req: NextRequest) =>
       handler(req, {
-        caller: { uid: "teacher1" },
+        caller: { uid: "t1" },
         profile: {},
         organizationId: "org1",
         body: {},
@@ -81,23 +81,25 @@ const seed = (
     rubric?: string;
   } = {},
 ) => {
+  mockDocs.set("courses/c1", { teacherId: "t1", studentAi: true, gradeDraftProvider: "claude" });
   mockDocs.set("submissions/s1", {
     assignmentId: "a1",
     studentId: "stu1",
     graded: opts.graded,
     answers: opts.answers ?? [],
   });
-  mockDocs.set(
-    "users/stu1",
-    opts.student ?? {
+  mockDocs.set("users/stu1", {
+    courseId: "c1",
+    ...(opts.student ?? {
       role: "student",
       organizationId: "org1",
       teacherId: "t1",
       displayName: "Ada",
-    },
-  );
+    }),
+  });
   mockDocs.set("assignments/a1", {
-    teacherId: "teacher1",
+    courseId: "c1",
+    teacherId: "t1",
     questions: opts.questions ?? [],
     rubric: opts.rubric,
   });
@@ -391,20 +393,39 @@ describe("POST /api/grade AI grading", () => {
     expect(drafted().q1.reasoning).toBe("");
   });
 
-  test("still grades when student-name lookup fails", async () => {
+  test.each([
+    { studentAi: true },
+    { gradeDraftProvider: "claude", studentAi: false },
+    { gradeDraftProvider: "gemini", studentAi: true },
+  ])(
+    "blocks redrafting without matching class approval %j and preserves released grades",
+    async (course) => {
+      seedAi({ graded: true });
+      mockDocs.set("courses/c1", { teacherId: "t1", ...course });
+      const res = await call({ submissionId: "s1" });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ code: "grade_drafts_off" });
+      expect(mockGradeResponse).not.toHaveBeenCalled();
+      expect(mockCheckBudget).not.toHaveBeenCalled();
+      expect(mockUpdates).toEqual([]);
+      expect(mockSets).toEqual([]);
+    },
+  );
+
+  test("blocks AI when student-name lookup fails", async () => {
     seedAi();
     mockStudentsQueryThrows = true;
     mockGradeResponse.mockResolvedValue({ score: 10, feedback: "great" });
     const res = await call({ submissionId: "s1" });
-    expect(res.status).toBe(200);
-    expect(mockGradeResponse.mock.calls[0][3]).toEqual([]);
+    expect(res.status).toBe(500);
+    expect(mockGradeResponse).not.toHaveBeenCalled();
   });
 
   test("skips the roster lookup for a student without a teacher", async () => {
     seedAi({ student: { role: "student", organizationId: "org1", name: "Zed" } });
     mockGradeResponse.mockResolvedValue({ score: 10, feedback: "great" });
     await call({ submissionId: "s1" });
-    expect(mockGradeResponse.mock.calls[0][3]).toEqual(["Zed"]);
+    expect(mockGradeResponse).not.toHaveBeenCalled();
   });
 
   test("needsReview parks the submission, bills the tokens and returns 200 pendingReview", async () => {

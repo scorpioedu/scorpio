@@ -157,10 +157,11 @@ describe("display helpers", () => {
     expect(depositCreditCents(1000)).toBe(900);
     expect(depositCreditCents(0)).toBe(0);
   });
-  test("a Raise hint doubles in price on 1 Jan 2027", () => {
+  test("Claude pricing stays constant across 1 Jan 2027", () => {
     const before = raiseHintCents(Date.parse("2026-12-31T23:00:00Z"));
     const after = raiseHintCents(Date.parse("2027-01-01T00:00:00Z"));
-    expect(after).toBeCloseTo(before * 2, 10);
+    expect(before).toBeCloseTo(0.02164, 10);
+    expect(after).toBeCloseTo(before, 10);
   });
   test("estimateHints rounds large counts and handles zero", () => {
     const now = Date.parse("2026-11-23T00:00:00Z");

@@ -27,7 +27,6 @@ import {
   getDownloadURL,
   uploadBytesResumable,
 } from "firebase/storage";
-import { getAI, GoogleAIBackend } from "firebase/ai";
 import { UserProfile } from "./types";
 import { clearPortalCache } from "./portal-cache";
 const firebaseConfig = {
@@ -42,7 +41,7 @@ const firebaseConfig = {
 // Initialize Firebase (prevent multiple instances)
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
-// Initialize App Check (client-side only, before Firebase AI / Vertex AI initialization)
+// Initialize App Check in the browser.
 // Emulator mode is read as a literal so Next.js can inline it at build time.
 const useEmulators = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS;
 
@@ -106,28 +105,6 @@ connectClientEmulators(
     storage: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_EMULATOR_PORT,
   },
 );
-
-let _genAI: ReturnType<typeof getAI> | null = null;
-export function getGenAIInstance() {
-  if (!_genAI) {
-    _genAI = getAI(app, {
-      backend: new GoogleAIBackend(),
-      useLimitedUseAppCheckTokens: true,
-    });
-  }
-  return _genAI;
-}
-
-const genAI = new Proxy({} as ReturnType<typeof getAI>, {
-  get(target, prop, receiver) {
-    const instance = getGenAIInstance();
-    const val = Reflect.get(instance, prop, receiver);
-    if (typeof val === "function") {
-      return val.bind(instance);
-    }
-    return val;
-  },
-});
 
 // --- File Upload Helpers ---
 export type WorkFile = {
@@ -536,5 +513,5 @@ export const signInWithGoogleForTeacher = async () => {
   return result.user;
 };
 
-export { auth, db, storage, genAI, appCheck };
+export { auth, db, storage, appCheck };
 export default app;

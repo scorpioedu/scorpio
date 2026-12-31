@@ -12,7 +12,7 @@ describe("security headers", () => {
     expect(header("X-Content-Type-Options")).toBe("nosniff");
   });
   it("sets the Referrer-Policy", () => {
-    expect(header("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+    expect(header("Referrer-Policy")).toBe("strict-origin");
   });
   it("sets HSTS for two years with subdomains and no preload", () => {
     expect(header("Strict-Transport-Security")).toBe("max-age=63072000; includeSubDomains");

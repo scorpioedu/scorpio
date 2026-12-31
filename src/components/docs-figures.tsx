@@ -6,13 +6,14 @@ import {
   Check,
   CreditCard,
   Lightbulb,
+  Mail,
   MonitorSmartphone,
   Server,
   ToggleRight,
   Wifi,
 } from "lucide-react";
 
-import { GeminiLogo, GoogleCloudLogo, ResendLogo, VercelLogo } from "@/components/ui/brand-logos";
+import { GoogleCloudLogo, VercelLogo } from "@/components/ui/brand-logos";
 import { ClaudeLogo } from "@/components/ui/claude-logo";
 import { CompassLogo } from "@/components/ui/compass-logo";
 import { activeProviderInfo } from "@/lib/ai/provider-info";
@@ -20,8 +21,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Diagrams and images for the docs pages. They are plain markup (no canvas, no client code), follow
- * the theme, and stack on a phone. Anything that names the AI provider reads the provider switch,
- * so a diagram never shows Claude while Gemini is what runs, or the other way round.
+ * the theme, and stack on a phone.
  */
 
 /** A bordered frame with an optional caption under it. */
@@ -61,7 +61,6 @@ export function DocImage({
   caption?: ReactNode;
 }) {
   const shared = {
-    alt,
     width: 3200,
     height: 1800,
     sizes: "(min-width: 1024px) 720px, 100vw",
@@ -71,11 +70,13 @@ export function DocImage({
     <figure className="my-5">
       <Image
         {...shared}
+        alt={alt}
         src={`/screenshots/docs/${name}-light.png`}
         className={cn(frame, "dark:hidden")}
       />
       <Image
         {...shared}
+        alt={alt}
         src={`/screenshots/docs/${name}-dark.png`}
         className={cn(frame, "hidden dark:block")}
       />
@@ -141,14 +142,6 @@ export function FlowSteps({ steps }: { steps: Step[] }) {
   );
 }
 
-function AiMark({ className }: { className?: string }) {
-  return activeProviderInfo().id === "claude" ? (
-    <ClaudeLogo className={cn("text-[#D97757]", className)} />
-  ) : (
-    <GeminiLogo className={className} />
-  );
-}
-
 /**
  * The route data takes: you, the website, storage, and the three services that get a part of it
  * only when needed. The words match DataFlow (src/components/data-flow.tsx); change them together.
@@ -157,14 +150,14 @@ export function DataFlowDiagram() {
   const provider = activeProviderInfo();
   const sometimes = [
     {
-      icon: <AiMark className="size-4" />,
+      icon: <ClaudeLogo className="size-4 text-[#D97757]" />,
       title: provider.company,
       when: "Only when AI is used",
-      text: "The question and typed text, with emails, phone numbers and known names masked.",
+      text: "Relevant text for enabled features. Scorpio tries to mask personal details, but it can miss some.",
     },
     {
-      icon: <ResendLogo className="size-3.5" />,
-      title: "Resend",
+      icon: <Mail className="size-4" aria-hidden="true" />,
+      title: "Amazon SES",
       when: "When Scorpio emails you",
       text: "Your email address and the text of that message.",
     },
@@ -188,12 +181,12 @@ export function DataFlowDiagram() {
           {
             icon: <VercelLogo className="size-3.5" />,
             title: "Scorpio on Vercel",
-            text: "Runs the website and passes your work on. Nothing is stored here.",
+            text: "Runs the website and passes requests to the server.",
           },
           {
             icon: <GoogleCloudLogo className="size-4" />,
             title: "Google Cloud, United States",
-            text: "Where accounts and schoolwork are stored. The only place.",
+            text: "Stores accounts and schoolwork.",
           },
         ]}
       />
@@ -334,7 +327,7 @@ export function AiChoice() {
         </div>
         <div className="space-y-3 sm:pl-5">
           <div className="flex items-center gap-2">
-            <AiMark className="size-5" />
+            <ClaudeLogo className="size-5 text-[#D97757]" />
             <p className="text-sm font-medium text-foreground">Only if a teacher turns it on</p>
           </div>
           <ul className="space-y-1.5">

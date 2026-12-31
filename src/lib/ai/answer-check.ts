@@ -2,7 +2,7 @@
 // The checker is a fresh call at temperature 0 that sees only the question and its options, never
 // the proposed answer; its answer is then compared with the key here, without the AI.
 import type { AssignmentQuestion } from "../types";
-import type { GeminiModel } from "./config";
+import type { AiModel } from "./config";
 import {
   checkChoice,
   checkNumeric,
@@ -195,7 +195,7 @@ function parseAnswers(text: string): Map<number, string> {
  */
 export async function checkAnswers(
   questions: AssignmentQuestion[],
-  model: GeminiModel,
+  model: AiModel,
 ): Promise<{ questions: CheckedQuestion[]; usage: TokenUsage; called: boolean }> {
   const usage: TokenUsage = { inputTokens: 0, outputTokens: 0 };
   const unchecked = (): CheckedQuestion[] =>

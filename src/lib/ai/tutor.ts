@@ -11,11 +11,7 @@ export function diagramsOn(): boolean {
   return process.env.RAISE_DIAGRAMS === "on";
 }
 
-/**
- * Log replies that hit the output limit. With config.ts's thinkingBudget 0, gemini-3.8-flash mostly
- * skips thinking, but measurements (Nov 2026) saw up to 377 thinking tokens with diagrams on, and
- * those count against maxOutputTokens. If this shows up in logs, the limit needs another look.
- */
+/** Log replies that hit the output limit. */
 function noteCutOff(
   kind: string,
   response: {
@@ -57,14 +53,12 @@ export function stripNamePlaceholder(text: string): string {
 function cleanDiagrams(text: string): string {
   const audit = auditDiagramBlocks(text);
   if (audit.dropped.length > 0) console.warn("Raise diagram dropped:", audit.dropped.join(" | "));
-  // The mask clean-up is part of the Claude path; a Gemini reply is returned exactly as before.
   return isClaudeProvider() ? stripNamePlaceholder(audit.text) : audit.text;
 }
 
 /**
  * Turn a model response into the reply and its token usage. On Claude, a diagram that fails the
- * audit gets one repair attempt first (src/lib/diagram/repair.ts); Gemini replies are handled
- * exactly as before. The audit in cleanDiagrams always has the last word.
+ * audit gets one repair attempt first (src/lib/diagram/repair.ts). The audit in cleanDiagrams always has the last word.
  */
 async function finishReply(
   response: {

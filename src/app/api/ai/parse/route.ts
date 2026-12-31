@@ -40,7 +40,7 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
 
     // 4. Record cumulative usage from result or totalPromptTokens/totalCandidateTokens logic inside the function
     // For simplicity, we'll assume the result already summed usage. 
-    // In gemini.ts, parseQuestionsFromText returns combined usage.
+    // parseQuestionsFromText returns combined usage.
     if (result.usage) {
       await recordUsage(
         organizationId, 

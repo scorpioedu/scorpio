@@ -1,15 +1,12 @@
 import { Earth } from "lucide-react";
 
-import { GeminiLogo } from "@/components/ui/brand-logos";
 import { ClaudeLogo } from "@/components/ui/claude-logo";
 import { CompassLogo } from "@/components/ui/compass-logo";
-import { activeProviderInfo } from "@/lib/ai/provider-info";
 import { cn } from "@/lib/utils";
 
 /**
  * Scorpio, its AI provider and the planet joined in a triangle: the three things every AI feature
- * has to answer to. The AI corner follows the provider switch (src/lib/ai/provider-info.ts), so the
- * Claude mark only shows when Claude is what actually runs.
+ * has to answer to.
  *
  * `compact` is the figure alone (a label for small spaces); the default adds one line per side.
  */
@@ -20,8 +17,7 @@ export function AwarenessTriangle({
   compact?: boolean;
   className?: string;
 }) {
-  const provider = activeProviderInfo();
-  const aiName = provider.id === "claude" ? "Claude" : "Gemini";
+  const aiName = "Claude";
 
   const sides = [
     {
@@ -65,11 +61,7 @@ export function AwarenessTriangle({
         <CompassLogo className="size-6 text-foreground" />
       </Corner>
       <Corner x={40} y={160} label={aiName}>
-        {provider.id === "claude" ? (
-          <ClaudeLogo className="size-6 text-[#D97757]" />
-        ) : (
-          <GeminiLogo className="size-6 text-foreground" />
-        )}
+        <ClaudeLogo className="size-6 text-[#D97757]" />
       </Corner>
       <Corner x={200} y={160} label="The planet">
         <Earth className="size-6 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />

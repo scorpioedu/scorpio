@@ -135,7 +135,7 @@ export default function CoursesClient() {
   const { classes, selected, published, loadError, classAssignments, progress } = data;
 
   const [spacing, setSpacing] = useState("2");
-  const [startInput, setStartInput] = useState("");
+  const [startInput, setStartInput] = useState<string | null>(null);
   const [followBusy, setFollowBusy] = useState(false);
   /** The "Change course" dialog: the course picked in it, or undefined while it is closed. */
   const [courseDraft, setCourseDraftState] = useState<string | null | undefined>(undefined);
@@ -226,16 +226,13 @@ export default function CoursesClient() {
   const calendar = useMemo(() => classCalendar(selected?.daysOff), [selected?.daysOff]);
   const isSchoolDay = useMemo(() => schoolDays(calendar), [calendar]);
   // Until the teacher picks a date, the next set is due two school days from today.
-  const start = startInput || defaultFirstDue(isSchoolDay);
+  const start = startInput ?? defaultFirstDue(isSchoolDay);
   const startDate = parseDateInput(start);
   const actions = useSetActions({
     data,
     curriculum,
     follows,
     plan,
-    startDate,
-    spacing: Number(spacing),
-    isSchoolDay,
     openAssign: setAssigning,
     closeAssign: () => setAssigning(null),
   });
@@ -333,7 +330,6 @@ export default function CoursesClient() {
       setAssigning({
         label: `Unit ${unit.unit}: ${unit.info?.title ?? ""}`,
         sets: toAssignable(unit.assignable),
-        unit,
       }),
     [toAssignable],
   );
@@ -885,7 +881,7 @@ export default function CoursesClient() {
           lessonsCourse={curriculum && guideUnits(curriculum.id).length > 0 ? curriculum.id : null}
           start={start}
           spacing={spacing}
-          isSchoolDay={isSchoolDay}
+          calendar={calendar}
           busy={busy === "assign"}
           onStart={setStartInput}
           onSpacing={setSpacing}

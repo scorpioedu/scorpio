@@ -216,17 +216,23 @@ describe("request body", () => {
     });
   });
 
-  it("honours AI_MODEL", () => {
-    process.env.AI_MODEL = "claude-other";
-    expect(claudeModelName()).toBe("claude-other");
+  it("allows only the disclosed model", () => {
+    expect(claudeModelName({ AI_MODEL: "claude-haiku-5-5" })).toBe("claude-haiku-5-5");
+    expect(() => claudeModelName({ AI_MODEL: "claude-other" })).toThrow("AI_MODEL must be");
   });
 
-  it("reads ANTHROPIC_API_KEY first, then CLAUDE_API_KEY, and never puts a value in the error", () => {
-    expect(resolveClaudeApiKey({ ANTHROPIC_API_KEY: "a", CLAUDE_API_KEY: "c" })).toBe("a");
-    expect(resolveClaudeApiKey({ CLAUDE_API_KEY: "c" })).toBe("c");
-    expect(() => resolveClaudeApiKey({ ANTHROPIC_API_KEY: "  " })).toThrow(
-      "Set the server-only ANTHROPIC_API_KEY (or CLAUDE_API_KEY)",
+  it("requires Claude and reads only an Anthropic key", () => {
+    const enabled = { AI_PROVIDER: "claude" };
+    expect(resolveClaudeApiKey({ ...enabled, ANTHROPIC_API_KEY: "a", CLAUDE_API_KEY: "c" })).toBe(
+      "a",
     );
+    expect(resolveClaudeApiKey({ ...enabled, CLAUDE_API_KEY: "c" })).toBe("c");
+    expect(() => resolveClaudeApiKey({ ANTHROPIC_API_KEY: "a" })).toThrow("AI_PROVIDER");
+    for (const key of ["  ", "bad\nheader"]) {
+      expect(() => resolveClaudeApiKey({ ...enabled, ANTHROPIC_API_KEY: key })).toThrow(
+        "Set the server-only ANTHROPIC_API_KEY (or CLAUDE_API_KEY)",
+      );
+    }
   });
 });
 
@@ -234,16 +240,10 @@ describe("token rates and billing labels by provider", () => {
   const dec2026 = Date.UTC(2026, 11, 7);
   const feb2027 = Date.UTC(2027, 1, 1);
 
-  it("keeps the Gemini schedule when AI_PROVIDER is unset or gemini", () => {
-    expect(getActiveTokenRates(dec2026)).toEqual({ input: 0.000075, output: 0.000375 });
-    expect(getActiveTokenRates(feb2027)).toEqual({ input: 0.00015, output: 0.00075 });
+  it("cannot change pricing or select a different vendor through a stale override", () => {
     process.env.AI_PROVIDER = "gemini";
-    expect(getActiveTokenRates(dec2026)).toEqual({ input: 0.000075, output: 0.000375 });
-    expect(activeAiProvider()).toEqual({
-      provider: "gemini",
-      vendor: "google",
-      model: "gemini-3.8-flash",
-    });
+    expect(activeAiProvider().provider).toBe("claude");
+    expect(getActiveTokenRates(feb2027)).toEqual({ input: 0.00001, output: 0.00005 });
   });
 
   it("uses Claude Haiku 5.5 rates with no date step when AI_PROVIDER=claude", () => {
@@ -261,22 +261,21 @@ describe("token rates and billing labels by provider", () => {
       model: "claude-haiku-5-5",
     });
     process.env.AI_MODEL = "claude-x";
-    expect(activeAiProvider().model).toBe("claude-x");
+    expect(activeAiProvider().model).toBe("claude-haiku-5-5");
   });
 });
 
 describe("env groups by provider", () => {
   const landing = { LANDING_ORG_ID: "o", LANDING_VISITOR_COOKIE_SECRET: "s" };
 
-  it("default: landingChat and ai still need GEMINI_API_KEY", () => {
+  it("requires explicit Claude configuration and never accepts a Google key", () => {
     expect(missingEnv("landingChat", { ...landing, ANTHROPIC_API_KEY: "k" })).toEqual([
-      "GEMINI_API_KEY",
+      "AI_PROVIDER",
     ]);
-    expect(missingEnv("ai", { ANTHROPIC_API_KEY: "k" })).toEqual(["GEMINI_API_KEY"]);
-    expect(requireEnvGroup("landingChat", { ...landing, GEMINI_API_KEY: "g" })).toEqual({
-      ...landing,
-      GEMINI_API_KEY: "g",
-    });
+    expect(missingEnv("ai", { AI_PROVIDER: "gemini", GEMINI_API_KEY: "g" })).toEqual([
+      "AI_PROVIDER",
+      "ANTHROPIC_API_KEY",
+    ]);
   });
 
   it("claude: a Claude-only deployment is complete", () => {

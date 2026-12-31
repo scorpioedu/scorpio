@@ -21,10 +21,9 @@ const balanceEmpty = () => org().set({ aiBudgetLimit: 0, aiFreeMonth: MONTH, aiF
 const TEST_SECRET = 'test-only-landing-cookie-secret-0123456789';
 
 const org = () => adminDb.collection('organizations').doc(ORG);
-const okResponse = (text = 'ok') => ({
-  ok: true, status: 200,
-  json: async () => ({ candidates: [{ content: { parts: [{ text }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 } }),
-}) as unknown as Response;
+const okResponse = (text = 'ok') => Response.json({
+  content: [{ type: 'text', text }], usage: { input_tokens: 10, output_tokens: 5 }, stop_reason: 'end_turn',
+});
 
 let ipCounter = 0;
 const newIp = () => `203.0.113.${(++ipCounter % 250) + 1}`;
@@ -51,11 +50,12 @@ beforeEach(async () => {
   await Promise.all(['landing_visitors', 'landing_daily', 'rate_limits', 'ai_reservations'].map(wipe));
   // A $10 monthly spend cap and $50 of paid balance; spend only counts for the month it was written in.
   await org().set({ aiBudgetLimit: 1000, aiUsageCurrent: 0, aiUsageMonth: MONTH, aiUsageReserved: 0, aiPaidCents: 5000 });
-  process.env.GEMINI_API_KEY = 'test-key-not-real';
+  process.env.AI_PROVIDER = 'claude';
+  process.env.ANTHROPIC_API_KEY = 'test-key-not-real';
   process.env.LANDING_ORG_ID = ORG;
   process.env.LANDING_VISITOR_COOKIE_SECRET = TEST_SECRET;
   delete process.env.LANDING_DAILY_CAP;
-  fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue(okResponse());
+  fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async () => okResponse());
 });
 afterEach(() => { jest.restoreAllMocks(); });
 afterAll(async () => { await Promise.all(admin.apps.filter(Boolean).map(app => app!.delete())); });
@@ -214,7 +214,7 @@ describe('global daily cap, output cap and budget alert', () => {
   test('provider request caps maxOutputTokens at 512 or lower', async () => {
     await send({ ip: newIp() });
     const body = JSON.parse(fetchSpy.mock.calls[0][1].body as string);
-    expect(body.generationConfig.maxOutputTokens).toBeLessThanOrEqual(512);
+    expect(body.max_tokens).toBeLessThanOrEqual(512);
   });
 
   test('logs a warning once the landing org passes 80% of its monthly cap', async () => {

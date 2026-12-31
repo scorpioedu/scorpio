@@ -223,7 +223,7 @@ export function SettingsFields({
               value: "ai",
               label: "Automatic",
               description:
-                "Multiple choice, true/false and numeric answers are checked against your key and graded as soon as they come in. Written answers get an AI draft that waits for you: the student sees nothing from it until you check it and save.",
+                "Scorpio checks answers against your key. Written answers and numbers it cannot interpret wait for your review. If you enable AI grade drafts in class settings, you can review suggestions before release.",
             },
             {
               value: "manual",

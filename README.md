@@ -8,7 +8,7 @@ Explore a sample gradebook without signing in. Reload the page to reset the clas
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue?style=flat&logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.0-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
 [![Firebase](https://img.shields.io/badge/Firebase-12-FFCA28?style=flat&logo=firebase)](https://firebase.google.com/)
-[![Gemini 3.8](https://img.shields.io/badge/Gemini_3.8_Flash-AI-8E75B2?style=flat&logo=google-gemini)](https://deepmind.google/technologies/gemini/)
+[![Claude Haiku 5.5](https://img.shields.io/badge/Claude_Haiku_5.5-Anthropic-cc785c?style=flat)](https://platform.claude.com/)
 [![Polar](https://img.shields.io/badge/Polar-Subscription-blue?style=flat)](https://polar.sh/)
 
 ![Scorpio Header](./public/og-image.jpg)
@@ -96,6 +96,8 @@ For the data model, API routes and admin publishing workflow, see [docs/courses.
 ---
 
 ## Raise, the optional AI assistant
+
+See [Anthropic setup and release checks](docs/anthropic-release.md).
 
 Raise is off for students by default. A teacher turns it on for a class in the class's settings, after a notice listing what to weigh (it can be wrong, some students lean on it, its energy and water cost, the AI credit it spends, and what leaves Scorpio). The server enforces the setting, not only the page.
 
@@ -212,10 +214,9 @@ graph TD
     end
 
     subgraph External ["External Services"]
-        Gemini[Google Gemini 3.8 Flash]:::external
+        Claude[Anthropic Claude Haiku 5.5]:::external
         Polar[Polar.sh - Subscriptions]:::external
         Resend[Resend API - Email]:::external
-        Vertex[Vertex AI - Enterprise ML]:::external
     end
 
     %% Interactions
@@ -227,8 +228,8 @@ graph TD
     Layer3 --> Layer4
     Layer4 --> Logic
     Logic --> Compose
-    Compose --> Gemini
-    Gemini --> UI
+    Compose --> Claude
+    Claude --> UI
 
     UI --> Auth
     Auth --> Firestore
@@ -239,8 +240,7 @@ graph TD
     Firestore -- "Event Trigger" --> Event
     Event --> Functions
     Functions --> Resend
-    Functions -- "AI Grading" --> Gemini
-    Functions -- "Enterprise Inference" --> Vertex
+    Functions -- "AI Grading" --> Claude
 
     UI --> Polar
     Polar -- "Webhook" --> Functions
@@ -296,7 +296,7 @@ Scorpio includes a research dashboard for monitoring how well the constraint arc
 | **Billing**      | [Polar.sh](https://polar.sh/)                                    | Subscriptions and billing                         |
 | **Motion**       | [Framer Motion](https://www.framer.com/motion/)                  | Animation and gesture handling                    |
 | **Backend**      | [Firebase 12](https://firebase.google.com/)                      | Auth, Firestore, Functions and Storage            |
-| **AI model**     | [Gemini 3.8 Flash](https://deepmind.google/technologies/gemini/) | Multimodal reasoning and constraint adherence     |
+| **AI model**     | [Claude Haiku 5.5](https://platform.claude.com/) | Tutoring, content generation and teacher-reviewed grading     |
 
 ---
 
@@ -349,7 +349,7 @@ Scorpio includes a research dashboard for monitoring how well the constraint arc
    npm run dev
    ```
 
-   Gemini, Polar billing and Resend email are not emulated. See EMULATOR-DEV.md for the `.env.local` values and the alternate-port variables.
+   Anthropic, Polar billing and email are not emulated. See EMULATOR-DEV.md for the `.env.local` values and the alternate-port variables.
 
 ---
 

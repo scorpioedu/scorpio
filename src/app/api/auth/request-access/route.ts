@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pilotInviteFields } from "@/lib/organization-defaults";
 import { adminDb, adminFieldWithValue as FieldValue } from "@/lib/firebase-admin";
+import { warmUpIntent } from "@/lib/warm-up-intent";
 import { randomBytes } from "crypto";
 import { withAuthorizedRequest } from "@/lib/auth-verify";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -71,6 +72,7 @@ async function handleRequestAccess(req: NextRequest) {
           institution: data.institution,
           role: data.role,
           message: data.message ?? null,
+          warmUpSlug: warmUpIntent(data.warmUpSlug)?.slug,
           courses: Array.isArray(data.courses) ? data.courses : [],
           pilotInterest: data.pilotInterest === true,
           status: data.status,
@@ -107,6 +109,7 @@ async function handleRequestAccess(req: NextRequest) {
         const expiresAt = new Date();
         expiresAt.setDate(expiresAt.getDate() + 60); // 60-day expiry for requested codes
 
+        const intent = warmUpIntent(data.warmUpSlug);
         tx.set(codeRef, {
           code,
           label: `${data.name} — ${data.institution}`,
@@ -118,6 +121,7 @@ async function handleRequestAccess(req: NextRequest) {
           usedBy: null,
           usedByEmail: null,
           requestId: id,
+          ...(intent ? { warmUpSlug: intent.slug } : {}),
           ...(data.referredBy ? { referredBy: data.referredBy } : {}),
           ...(pilot ? pilotInviteFields() : {}),
         });
@@ -155,6 +159,7 @@ async function handleRequestAccess(req: NextRequest) {
     if (!submission.ok) return submission.response;
     const { name, email, institution, role, message, ref, courses, pilotInterest } =
       submission.data;
+    const intent = warmUpIntent(submission.data.warmUpSlug);
     const cleanCourses = [...new Set((courses ?? []).map((c) => c.trim()).filter(Boolean))];
 
     if (!name?.trim() || !email?.trim() || !institution?.trim() || !role?.trim()) {
@@ -187,6 +192,7 @@ async function handleRequestAccess(req: NextRequest) {
         institution: institution.trim(),
         role: role.trim(),
         message: message?.trim() || null,
+        ...(intent ? { warmUpSlug: intent.slug } : {}),
         ...(cleanCourses.length ? { courses: cleanCourses } : {}),
         ...(pilotInterest ? { pilotInterest: true } : {}),
         status: "pending",

@@ -5,7 +5,9 @@ import { FormSkeleton } from "@/components/auth/form-skeleton";
 import { Plus } from "lucide-react";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { inviteAuthPath, STUDY_HOME, studyNextPath } from "@/lib/onboarding-links";
+import { FinishSignup } from "@/components/auth/finish-signup";
+import { useAuth } from "@/contexts/auth-context";
+import { accountNavigation, selectAccountTab, STUDY_HOME } from "@/lib/onboarding-links";
 import { register, startSession, type SignupResult } from "@/lib/firebase";
 import { VerifyEmailStep } from "@/components/auth/verify-email-step";
 import { InviteCelebration } from "@/components/invite-celebration";
@@ -45,17 +47,15 @@ function SignupShell() {
 }
 
 function SignupForm() {
-  const params = useSearchParams();
-  const teacherInvite = params.get("teacherInvite") || "";
-  const classInvite = params.get("classCode") || "";
-  const studyNext = studyNextPath(params.get("next"));
-  const signInPath = teacherInvite
-    ? inviteAuthPath("login", "network", teacherInvite)
-    : classInvite
-      ? inviteAuthPath("login", "class", classInvite)
-      : studyNext
-        ? `/login?next=${encodeURIComponent(studyNext)}`
-        : "/login";
+  const { user, role: profileRole } = useAuth();
+  const {
+    role: activeRole,
+    teacherInvite,
+    classCode: classInvite,
+    studyNext,
+    chooseAccess,
+    path,
+  } = accountNavigation(useSearchParams());
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -64,12 +64,7 @@ function SignupForm() {
   const [showClassCode, setShowClassCode] = useState(!!classInvite);
   // Teacher sign-up needs an access code. Without one in the link, the Teacher tab first explains
   // how to get one instead of showing a form nobody can finish.
-  const [hasTeacherCode, setHasTeacherCode] = useState(
-    !!teacherInvite || params.get("role") === "teacher",
-  );
-  const [activeRole, setActiveRole] = useState<"student" | "teacher">(
-    teacherInvite || params.get("role") === "teacher" ? "teacher" : "student",
-  );
+  const hasTeacherCode = !!teacherInvite || (activeRole === "teacher" && !chooseAccess);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   // Set once the code is on its way: the form gives place to the code step.
@@ -130,8 +125,9 @@ function SignupForm() {
         // 2. Safely check if the request was valid
         if (validateData.valid === false) {
           const messages: Record<string, string> = {
-            "Code already used": "This invite code has already been used.",
-            "Code expired": "This invite code has expired.",
+            "Code already used":
+              "This access code has already been used. Sign in if you created an account.",
+            "Code expired": "This access code has expired. Request a new code above.",
             "Invalid code": "Invalid Teacher Invite Code. Please check for typos.",
           };
           setError(
@@ -191,16 +187,21 @@ function SignupForm() {
       </>
     );
 
+  // Firebase restores an interrupted account on reload. Reuse the server's pending details
+  // and existing code, never the role or invite in the URL. Wait for register() on a fresh signup.
+  if (user && profileRole === null && !loading && !error)
+    return <FinishSignup key={user.uid} signUpPath={path("signup")} onVerified={enter} />;
+
   const isTeacher = activeRole === "teacher";
 
   return (
     <>
-      {teacherInvite && <InviteCelebration kind="network" code={teacherInvite} />}
+      {isTeacher && teacherInvite && <InviteCelebration kind="network" code={teacherInvite} />}
       <AccountHeading>Join Scorpio.</AccountHeading>
       <AccountTabs
         role={activeRole}
         onChange={(role) => {
-          setActiveRole(role);
+          selectAccountTab(role, !teacherInvite && !accessCode);
           setError("");
         }}
       >
@@ -208,7 +209,7 @@ function SignupForm() {
           <div>
             <h2 className="font-semibold">Teacher access</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Request a free access code. We’ll email it to you within 1–2 business days.
+              Request a free teacher access code. We review requests within 1–2 business days.
             </p>
             <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
               <Button asChild className="h-10 w-full">
@@ -218,7 +219,7 @@ function SignupForm() {
                 type="button"
                 variant="outline"
                 className="h-10 w-full"
-                onClick={() => setHasTeacherCode(true)}
+                onClick={() => selectAccountTab("teacher")}
               >
                 I have a code
               </Button>
@@ -292,6 +293,7 @@ function SignupForm() {
                   </Link>
                 </div>
                 <SecretInput
+                  aria-describedby="teacher-code-help"
                   secret="access code"
                   id="teacher-code"
                   aria-label="Teacher Access Code"
@@ -301,6 +303,10 @@ function SignupForm() {
                   onChange={(e) => setAccessCode(e.target.value)}
                   required
                 />
+                <p id="teacher-code-help" className="text-xs leading-relaxed text-muted-foreground">
+                  Use the access code from your invitation. Next, we’ll email you a separate 6-digit
+                  code to verify your address.
+                </p>
               </div>
             ) : showClassCode ? (
               <div className="space-y-2">
@@ -343,7 +349,17 @@ function SignupForm() {
             </StatefulButton>
             {!isTeacher && (
               <p className="text-center text-xs leading-relaxed text-muted-foreground">
-                Student accounts can’t switch to teacher accounts.
+                Student accounts can’t switch to teacher accounts.{" "}
+                <button
+                  type="button"
+                  className="font-medium text-primary hover:underline"
+                  onClick={() => {
+                    selectAccountTab("teacher", !teacherInvite && !accessCode);
+                    setError("");
+                  }}
+                >
+                  Sign up as a teacher
+                </button>
               </p>
             )}
           </form>
@@ -351,7 +367,7 @@ function SignupForm() {
       </AccountTabs>
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Already have an account?{" "}
-        <Link href={signInPath} className="font-medium text-primary hover:underline">
+        <Link href={path("login")} className="font-medium text-primary hover:underline">
           Sign in
         </Link>
       </p>

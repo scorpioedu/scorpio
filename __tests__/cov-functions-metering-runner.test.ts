@@ -86,19 +86,19 @@ const asDb = (db: FakeDb) => db as unknown as firestore.Firestore;
 describe('token rates and cost estimate', () => {
   afterEach(() => jest.useRealTimers());
 
-  test('introductory rates apply through 2026', () => {
+  test('Claude rates in 2026', () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-12-31T23:59:59Z'));
-    expect(getActiveTokenRates()).toEqual({ input: 0.000075, output: 0.000375 });
+    expect(getActiveTokenRates()).toEqual({ input: 0.00001, output: 0.00005 });
   });
 
-  test('standard rates apply from 2027-01-01', () => {
+  test('Claude rates remain unchanged in 2027', () => {
     jest.useFakeTimers().setSystemTime(new Date('2027-01-01T00:00:00Z'));
-    expect(getActiveTokenRates()).toEqual({ input: 0.00015, output: 0.00075 });
+    expect(getActiveTokenRates()).toEqual({ input: 0.00001, output: 0.00005 });
   });
 
   test('estimateMaximumCost adds a 1 KiB overhead to the input bytes', () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-06-01T00:00:00Z'));
-    expect(estimateMaximumCost(1000, 1024)).toBeCloseTo(2024 * 0.000075 + 1024 * 0.000375, 10);
+    expect(estimateMaximumCost(1000, 1024)).toBeCloseTo(2024 * 0.00001 + 1024 * 0.00005, 10);
   });
 });
 
@@ -196,7 +196,7 @@ describe('settleBudget', () => {
     const db = new FakeDb();
     seedReservation(db);
     await settleBudget(asDb(db), 'r1', 1000, 200);
-    const cost = 1000 * 0.000075 + 200 * 0.000375;
+    const cost = 1000 * 0.00001 + 200 * 0.00005;
     const orgDoc = db.store.get('organizations/org1') as Doc;
     expect(orgDoc.aiUsageReserved).toBe(4);
     // aiUsageCurrent had no aiUsageMonth, so this month's spend starts from zero.
@@ -220,8 +220,8 @@ describe('settleBudget', () => {
     const db = new FakeDb();
     const month = new Date().toISOString().slice(0, 7);
     seedReservation(db, {}, { aiFreeMonth: month, aiFreeUsedCents: 99.9, aiBonusCents: 0.05, aiPaidCents: 5 });
-    await settleBudget(asDb(db), 'r1', 1000, 200);
-    const cost = 1000 * 0.000075 + 200 * 0.000375;
+    await settleBudget(asDb(db), 'r1', 10000, 2000);
+    const cost = 10000 * 0.00001 + 2000 * 0.00005;
     const orgDoc = db.store.get('organizations/org1') as Doc;
     expect(orgDoc.aiFreeUsedCents as number).toBeCloseTo(100, 8);
     expect(orgDoc.aiBonusCents as number).toBeCloseTo(0, 8);

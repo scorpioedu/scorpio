@@ -3,6 +3,8 @@ import { withAuthorizedRequest, type AuthorizedContext } from "@/lib/auth-verify
 import { errorResponse } from "@/lib/api-errors";
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb } from "@/lib/firebase-admin";
+import { DRAFTS_OFF, gradeDraftsAllowed } from "../../../../functions/src/student-ai-policy";
+import { providerMatchesDisclosure } from "@/lib/student-ai-server";
 import { gradeResponse } from "@/lib/ai/grading";
 import { checkBudget, recordUsage } from "@/lib/usage-limit";
 import { parseJsonBody } from "@/lib/api-schema";
@@ -57,12 +59,21 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
     const questions = (assignmentData?.questions || []) as GradableQuestion[];
     const answers: SubmittedAnswer[] = submissionData?.answers || [];
 
-    // 3. Only free-response answers reach the AI, so the budget and roster lookups are only needed then.
+    // 3. Permission, budget and roster reads are only needed for answers that can reach AI.
     let aiGrader: AiGrader | undefined;
     let organizationId: string | undefined;
     if (needsAi(questions, answers)) {
       const studentDoc = await adminDb.collection("users").doc(studentId).get();
-      const studentData = studentDoc.exists ? studentDoc.data() : null;
+      const studentData = studentDoc.data();
+      if (
+        !providerMatchesDisclosure() ||
+        !(await gradeDraftsAllowed(studentData, assignmentSnap.data(), async (id) =>
+          (await adminDb.collection("courses").doc(id).get()).data(),
+        ))
+      ) {
+        // Leave released grades and the teacher's manual edits untouched.
+        return NextResponse.json({ error: DRAFTS_OFF, code: "grade_drafts_off" }, { status: 403 });
+      }
       organizationId = studentData?.organizationId;
       // Fallback: If student doesn't have an organization, inherit from teacher
       if (!organizationId && studentData?.role === "student" && studentData?.teacherId) {
@@ -216,7 +227,7 @@ async function rosterNames(
     const currentName = studentData?.displayName || studentData?.name;
     if (currentName && !names.includes(currentName)) names.push(currentName);
   } catch (e) {
-    console.error("Error resolving student names for scrubbing:", e);
+    throw new Error("Student name masking unavailable", { cause: e });
   }
   return names;
 }

@@ -146,7 +146,7 @@ export default function SustainabilityContent() {
   const [teacherAssignmentsPerSemester, setTeacherAssignmentsPerSemester] = useState<number>(16);
 
   // Student metrics calculations. Energy per hint comes from the provider's footprint:
-  // 0.20 Wh on Gemini (Google TPUs), 0.30 Wh assumed on Claude (no published figure).
+  // 0.30 Wh assumed on Claude (no published figure).
   // Traditional 1 sheet of 20lb paper: ~16 Wh of manufacturing energy, ~10 L of water (EPN data)
   // Equivalent 10W LED bulb: 10 Wh / hr = 0.166 Wh / min
   const studentMetrics = useMemo(() => {

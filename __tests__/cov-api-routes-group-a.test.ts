@@ -41,7 +41,13 @@ class FakeDb {
   snap(path: string) {
     const data = this.docs.get(path);
     const [col, id] = path.split("/");
-    return { id, exists: data !== undefined, data: () => data, ref: this.ref(col, id) };
+    return {
+      id,
+      exists: data !== undefined,
+      data: () => data,
+      ref: this.ref(col, id),
+      createTime: { toMillis: () => 20 },
+    };
   }
 
   ref(col: string, id: string) {
@@ -568,6 +574,18 @@ describe("POST /api/teacher/network/portfolio", () => {
   const body = { teacherId: "t1", studentId: "s1", organizationId: "org1" };
   gateTests("portfolio", portfolio, body, "portfolio", true);
 
+  const enrollment = {
+    role: "student",
+    teacherId: "t1",
+    courseId: "c1",
+    joinedClassAt: { toMillis: () => 10 },
+  };
+  const seedChat = () =>
+    mockDb.seed("tutor_sessions/chat", {
+      studentId: "s1",
+      messages: [{ role: "user", content: "Why?" }],
+    });
+
   const result = {
     portfolio: {
       strengths: ["algebra"],
@@ -579,7 +597,8 @@ describe("POST /api/teacher/network/portfolio", () => {
   };
   beforeEach(() => {
     mockDb.seed("users/t1", { role: "teacher", organizationId: "org1" });
-    mockDb.seed("users/s1", { role: "student", teacherId: "t1", displayName: "Sam Lee" });
+    mockDb.seed("users/s1", { ...enrollment, displayName: "Sam Lee" });
+    mockDb.seed("courses/c1", { studentAi: true, teacherId: "t1" });
     mockPortfolio.mockResolvedValue(result);
   });
 
@@ -652,20 +671,22 @@ describe("POST /api/teacher/network/portfolio", () => {
 
   test("a session without messages contributes nothing", async () => {
     mockDb.seed("tutor_sessions/a", { studentId: "s1" });
-    await portfolio(req(body));
-    expect(mockPortfolio).toHaveBeenCalledWith("Sam Lee", []);
+    expect((await portfolio(req(body))).status).toBe(409);
+    expect(mockPortfolio).not.toHaveBeenCalled();
   });
 
   test.each([
     [{ name: "Sam Name" }, "Sam Name"],
     [{}, "Unknown Student"],
   ])("student name falls back for profile %j", async (extra, expected) => {
-    mockDb.seed("users/s1", { role: "student", teacherId: "t1", ...extra });
+    mockDb.seed("users/s1", { ...enrollment, ...extra });
+    seedChat();
     await portfolio(req(body));
     expect(mockPortfolio.mock.calls[0][0]).toBe(expected);
   });
 
   test("skips usage recording when the model reports none", async () => {
+    seedChat();
     mockPortfolio.mockResolvedValue({ portfolio: result.portfolio });
     const res = await portfolio(req(body));
     expect(res.status).toBe(200);
@@ -711,6 +732,7 @@ describe("POST /api/teacher/network/portfolio", () => {
   });
 
   test("a model failure is a generic 500 and nothing is saved", async () => {
+    seedChat();
     mockPortfolio.mockRejectedValue(new Error("gemini exploded"));
     const res = await portfolio(req(body));
     expect(res.status).toBe(500);
@@ -725,7 +747,11 @@ describe("POST /api/teacher/network/portfolio", () => {
 // ---------------------------------------------------------------------------------------------------------------
 describe("POST /api/auth/register", () => {
   beforeEach(() => {
-    mockVerifyIdToken.mockResolvedValue({ uid: "u1", email: "u1@school.test", email_verified: true });
+    mockVerifyIdToken.mockResolvedValue({
+      uid: "u1",
+      email: "u1@school.test",
+      email_verified: true,
+    });
     mockDb.seed("courses/c1", { code: "PHYS101", name: "Physics", teacherId: "t1" });
     mockDb.seed("users/t1", { role: "teacher", organizationId: "org1" });
   });
@@ -854,6 +880,27 @@ describe("POST /api/auth/register", () => {
         }),
       );
     });
+
+    test.each(["cart-collisions", "torque-angle", "skater-momentum", "unknown"])(
+      "teacher profile only inherits a known warm-up from its redeemed invite (%s)",
+      async (slug) => {
+        mockDb.seed("teacherInviteCodes/INTENT", {
+          isUsed: false,
+          expiresAt: future(),
+          warmUpSlug: slug,
+        });
+        const response = await call({
+          role: "teacher",
+          name: "Tia",
+          code: "intent",
+          warmUpSlug: "skater-momentum",
+        });
+        expect(response.status).toBe(200);
+        for (const path of ["users/u1", "teachers/u1"]) {
+          expect(mockDb.docs.get(path)?.warmUpSlug).toBe(slug === "unknown" ? undefined : slug);
+        }
+      },
+    );
 
     test("redeeming a contact invite records attribution on the server-managed profile", async () => {
       mockDb.seed("teacherInviteCodes/ATT1", {

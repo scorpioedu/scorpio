@@ -3,7 +3,7 @@
 import { FormSkeleton } from "@/components/auth/form-skeleton";
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { inviteAuthPath, studyNextPath } from "@/lib/onboarding-links";
+import { accountNavigation } from "@/lib/onboarding-links";
 import { resetPassword } from "@/lib/firebase";
 import { AccountHeading, AuthSplit } from "@/components/landing/auth-split";
 import { Button } from "@/components/ui/button";
@@ -34,17 +34,7 @@ function ForgotPasswordShell() {
 }
 
 function ForgotPasswordForm() {
-  const params = useSearchParams();
-  const teacherInvite = params.get("teacherInvite") || "";
-  const classCode = params.get("classCode") || "";
-  const studyNext = studyNextPath(params.get("next"));
-  const loginPath = teacherInvite
-    ? inviteAuthPath("login", "network", teacherInvite)
-    : classCode
-      ? inviteAuthPath("login", "class", classCode)
-      : studyNext
-        ? `/login?next=${encodeURIComponent(studyNext)}`
-        : "/login";
+  const loginPath = accountNavigation(useSearchParams()).path("login");
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

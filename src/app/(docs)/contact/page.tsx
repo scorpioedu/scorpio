@@ -50,7 +50,7 @@ export default function ContactPage() {
             { term: "Is Scorpio open source?", description: "Yes. Scorpio is licensed under the MIT license and is available for community contributions on GitHub." },
             { term: "How do I reset my password?", description: "Select “Forgot password?” on the sign-in page to request a reset email." },
             { term: "Can I use this in my school?", description: "Yes. Teachers request access, and we can set up a department pilot with you. Email us to talk it through." },
-            { term: "Do students use AI in Scorpio?", description: "Not unless their teacher turns it on. Study, lessons, practice and marking use no AI. Teachers can choose to use AI for their own tools." },
+            { term: "Do students use AI in Scorpio?", description: "Raise is off until the teacher enables it. Lessons, practice and answer-key checks work without AI. Grade drafts need separate teacher permission." },
           ]}
         />
       </DocSection>

@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { adminDb } from "./firebase-admin";
-import { STUDENT_AI_OFF_MESSAGE, classStudentAiOn } from "./student-ai";
+import { STUDENT_AI_OFF_MESSAGE } from "./student-ai";
+import { activeProviderInfo } from "./ai/provider-info";
+import { studentAiCourse } from "../../functions/src/student-ai-policy";
+
+export function providerMatchesDisclosure(): boolean {
+  return process.env.AI_PROVIDER === "claude" && activeProviderInfo().id === "claude";
+}
 
 /**
  * Whether the student whose users/{uid} doc is `profile` may call a model: they are in a class,
@@ -10,11 +16,10 @@ import { STUDENT_AI_OFF_MESSAGE, classStudentAiOn } from "./student-ai";
 export async function studentAiAllowed(
   profile: FirebaseFirestore.DocumentData | undefined,
 ): Promise<boolean> {
-  const courseId = profile?.courseId;
-  if (typeof courseId !== "string" || !courseId || courseId.includes("/")) return false;
-  const course = (await adminDb.collection("courses").doc(courseId).get()).data();
-  if (!course || !profile?.teacherId || course.teacherId !== profile.teacherId) return false;
-  return classStudentAiOn(course);
+  if (!providerMatchesDisclosure()) return false;
+  return !!(await studentAiCourse(profile, async (id) =>
+    (await adminDb.collection("courses").doc(id).get()).data(),
+  ));
 }
 
 /** The 403 a student gets when AI is off for their class. `code` lets the client tell it from a budget refusal. */

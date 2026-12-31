@@ -1,4 +1,4 @@
-import { model, type GeminiModel } from "./config";
+import { model, type AiModel } from "./config";
 import type { AssignmentQuestion } from "../types";
 import { AiOutputError } from "./errors";
 import { ClientError } from "../client-error";
@@ -10,11 +10,11 @@ import {
   type TokenUsage,
 } from "./answer-check";
 
-// Helper: Parse a single batch of questions using Gemini
+// Helper: Parse a single batch of questions using Claude
 async function parseSingleBatch(
   batchText: string,
   startNumber: number,
-  model: GeminiModel,
+  model: AiModel,
 ): Promise<{ questions: unknown[]; usage: { inputTokens: number; outputTokens: number } }> {
   const prompt = `Parse these quiz questions into a JSON array. Return ONLY the JSON array, no markdown, no other text.
 

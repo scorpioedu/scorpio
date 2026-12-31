@@ -116,7 +116,6 @@ jest.mock("../functions/src/lib/email", () => ({
     return sent;
   },
 }));
-jest.mock("@google/genai", () => ({ GoogleGenAI: jest.fn() }), { virtual: true });
 
 import * as fns from "../functions/src/index";
 

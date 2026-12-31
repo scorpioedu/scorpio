@@ -48,6 +48,7 @@ export interface ClassSettingsValue {
   assignmentDefaults?: unknown;
   /** Whether students in the class may use Raise. Missing means off. */
   studentAi?: boolean;
+  gradeDraftProvider?: string | null;
   /** A paper class: worksheets only. Missing means online. */
   onPaper?: boolean;
 }
@@ -109,7 +110,7 @@ const RAISE_CAUTIONS: { title: string; text: string }[] = [
   },
   {
     title: "Questions leave Scorpio.",
-    text: `What students type is sent to ${aiProvider.company}'s AI model, with names and email addresses removed first.`,
+    text: `Raise sends chat and relevant assignment or notebook text to ${aiProvider.company}. Scorpio tries to mask identifying details but can miss them. You can request summaries of recent chats for this class.`,
   },
 ];
 
@@ -156,6 +157,8 @@ export function ClassSettingsDialog({
   );
   const path = `/api/courses/${encodeURIComponent(value.id)}`;
   const paper = value.onPaper === true;
+  // Legacy permission for a different service cannot authorize Claude.
+  const draftsEnabled = value.gradeDraftProvider === aiProvider.id;
   const detailsDirty =
     name.trim() !== value.name ||
     period.trim() !== (value.period ?? "") ||
@@ -242,7 +245,7 @@ export function ClassSettingsDialog({
   const setStudentAi = async (studentAi: boolean) => {
     const change = async (next: boolean) => {
       await call(path, "PATCH", { studentAi: next });
-      onChanged({ studentAi: next });
+      onChanged({ studentAi: next, ...(!next && { gradeDraftProvider: null }) });
       // Hints cannot stay allowed in a class without Raise; the server clears the stored setting too.
       if (!next) setDefaults((cur) => ({ ...cur, allowAIHelp: false }));
     };
@@ -262,11 +265,25 @@ export function ClassSettingsDialog({
     }
   };
 
+  const setGradeDrafts = async (on: boolean) => {
+    const gradeDraftProvider = on ? aiProvider.id : null;
+    setBusy("ai");
+    try {
+      await call(path, "PATCH", { gradeDraftProvider });
+      onChanged({ gradeDraftProvider });
+      toast.success(on ? "AI grade drafts enabled for this class." : "AI grade drafts turned off.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not change grade drafts");
+    } finally {
+      setBusy("");
+    }
+  };
+
   /** Online or on paper saves at once, with Undo. Going to paper asks first: it locks the class. */
   const setOnPaper = async (onPaper: boolean) => {
     const change = async (next: boolean) => {
       await call(path, "PATCH", { onPaper: next });
-      onChanged({ onPaper: next });
+      onChanged({ onPaper: next, ...(next && { gradeDraftProvider: null }) });
     };
     setBusy("mode");
     try {
@@ -301,7 +318,7 @@ export function ClassSettingsDialog({
     setBusy("archive");
     try {
       await call(path, "PATCH", { archived });
-      onChanged({ archived });
+      onChanged({ archived, ...(archived && { gradeDraftProvider: null }) });
       onOpenChange(false);
       undoToast(archived ? `"${value.name}" archived` : `"${value.name}" restored`, async () => {
         await call(path, "PATCH", { archived: !archived });
@@ -411,9 +428,8 @@ export function ClassSettingsDialog({
                 <div className="space-y-0.5">
                   <Label htmlFor="class-student-ai">Let students in this class use Raise</Label>
                   <p id="class-student-ai-help" className="text-xs text-muted-foreground">
-                    Off unless you turn it on. Raise is constrained specifically to protect human
-                    reasoning — even when on, it refuses to think for students and only offers hints
-                    and explanations. Study, lessons and marking never use AI.
+                    Raise offers hints and explanations. Turning it off also turns off AI grade
+                    drafts. Lessons and practice work without AI.
                   </p>
                 </div>
                 <Switch
@@ -426,6 +442,26 @@ export function ClassSettingsDialog({
                   className="mt-0.5"
                 />
               </div>
+              {value.studentAi && !value.archived && (
+                <div className="flex items-start justify-between gap-4">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="class-grade-drafts">Allow AI grade drafts</Label>
+                    <p id="class-grade-drafts-help" className="text-xs text-muted-foreground">
+                      When enabled, automatic grading and regrading can send written answers and
+                      hard-to-read numeric responses to {aiProvider.company} for draft feedback.
+                      This uses network credit. You review each draft before release.
+                    </p>
+                  </div>
+                  <Switch
+                    id="class-grade-drafts"
+                    checked={draftsEnabled}
+                    disabled={busy !== ""}
+                    onCheckedChange={setGradeDrafts}
+                    aria-describedby="class-grade-drafts-help"
+                    className="mt-0.5"
+                  />
+                </div>
+              )}
             </Section>
 
             <Section

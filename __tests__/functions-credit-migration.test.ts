@@ -57,14 +57,14 @@ describe("migrationPlanFor", () => {
 
 describe("buildAnnouncement", () => {
   const hints = roundHints(estimateHints(FREE_MONTHLY_CENTS));
-  it("rounds the hint count to 850", () => expect(hints).toBe(850));
+  it("rounds the Claude hint estimate to 4,600", () => expect(hints).toBe(4600));
   it("free network mentions $5; yearly $10; pilot omits the clause", () => {
     expect(buildAnnouncement({ name: "Dana Rivera", group: "free", grantCents: 500, hints }).text).toContain("we've added $5 to your balance as a thank-you for being early");
     expect(buildAnnouncement({ name: "Dana", group: "yearly", grantCents: 1998, hints }).text).toContain("added $10");
     const pilot = buildAnnouncement({ name: "Dana", group: "pilot", grantCents: 987.5, expiresAt: "2027-11-23T00:00:00Z", hints }).text;
     expect(pilot).not.toContain("thank-you");
     expect(pilot).toContain("remaining AI ($9.88) is now credit on your balance and lasts until November 23, 2027.");
-    expect(pilot).toContain("about 850 Raise hints");
+    expect(pilot).toContain("about 4,600 Raise hints");
   });
   it("no network", () => {
     const t = buildAnnouncement({ name: "", group: null, grantCents: 0, hints }).text;

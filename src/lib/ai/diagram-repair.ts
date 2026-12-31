@@ -35,8 +35,8 @@ async function callRepair(system: string, prompt: string, maxOutputTokens: numbe
 }
 
 /**
- * One repair attempt for the first failed diagram in a reply, on Claude only; on Gemini the text
- * comes back untouched and no call is made. Never throws. The caller still runs the audit.
+ * One repair attempt for the first failed diagram in a reply, only when Claude is enabled.
+ * Otherwise keep the text untouched. Never throws. The caller still runs the audit.
  *
  * `billingType` is the type the repair call is metered under. Raise passes DIAGRAM_REPAIR_TYPE so
  * reserveBudget does not count a second hint against the student's monthly allowance (only "tutor"

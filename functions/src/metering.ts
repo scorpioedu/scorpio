@@ -1,6 +1,6 @@
 import type { firestore } from 'firebase-admin';
 import { randomUUID } from 'node:crypto';
-import { evaluateBudget, getActiveTokenRates, splitSpend, currentUsageMonth } from './budget-policy';
+import { activeAiProvider, evaluateBudget, getActiveTokenRates, splitSpend, currentUsageMonth } from './budget-policy';
 
 export { getActiveTokenRates };
 
@@ -72,7 +72,7 @@ export async function settleBudget(db: firestore.Firestore, id: string, inputTok
       });
     }
     tx.update(ref, { status: 'settled', costCents, spend, settledAt: new Date() });
-    tx.create(db.collection('usage_analytics').doc(id), { organizationId: reservation.organizationId, userId: reservation.userId, type: reservation.type, inputTokens, outputTokens, costCents, spend, timestamp: new Date() });
+    tx.create(db.collection('usage_analytics').doc(id), { ...activeAiProvider(), organizationId: reservation.organizationId, userId: reservation.userId, type: reservation.type, inputTokens, outputTokens, costCents, spend, timestamp: new Date() });
   });
 }
 

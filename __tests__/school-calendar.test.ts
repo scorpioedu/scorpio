@@ -106,6 +106,16 @@ describe("school days", () => {
     expect(nextSchoolDay(day("2026-11-30"), never)).toBeInstanceOf(Date);
   });
 
+  test("the first due date can be kept explicitly, later dates still skip the break", () => {
+    const sets = ["4A", "4B", "4C"].map((key) => ({ sourceId: key, key, title: key }));
+    const dates = (keep: boolean) =>
+      planAssignments(sets, new Set(), day("2027-01-01"), 2, isDay, keep).map((p) =>
+        toDateInput(p.due),
+      );
+    expect(dates(false)).toEqual(["2027-01-05", "2027-01-07", "2027-01-11"]);
+    expect(dates(true)).toEqual(["2027-01-01", "2027-01-06", "2027-01-08"]);
+  });
+
   test("planAssignments passes the calendar through", () => {
     const sets = ["4A", "4B"].map((key) => ({ sourceId: key, key, title: key }));
     expect(

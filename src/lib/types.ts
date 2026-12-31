@@ -46,6 +46,7 @@ export interface UserProfile {
   preferences?: UserPreferences;
 
   // Onboarding
+  warmUpSlug?: string;
   onboarding?: Record<string, boolean>;
 
   // Metadata

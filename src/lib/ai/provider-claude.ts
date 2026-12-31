@@ -1,16 +1,11 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { GeminiContent, GeminiGenerationConfig } from "./config";
+import type { AiContent, AiGenerationConfig } from "./config";
+import { AiProviderError } from "./errors";
 
-/**
- * Claude transport behind config.ts (docs/claude-migration-plan.md, "Claude adapter behind the
- * existing interface"). Reached only when AI_PROVIDER === "claude". It receives the request after
- * config.ts has assembled and PII-scrubbed it, sends it with @anthropic-ai/sdk and returns a
- * provider-neutral result. Budget, error taxonomy and the Gemini-shaped response stay in config.ts.
- */
-
+/** Server-side Anthropic Messages transport. config.ts handles privacy and billing. */
 export const DEFAULT_CLAUDE_MODEL = "claude-haiku-5-5";
 
-/** Same clamp config.ts applies to maxOutputTokens: default 2048, ceiling 8192. */
+/** The billed and sent maxOutputTokens use the same default and ceiling. */
 export function clampMaxTokens(requested: number | undefined): number {
   return Math.min(requested || 2048, 8192);
 }
@@ -20,24 +15,29 @@ export function isClaudeProvider(env: Record<string, string | undefined> = proce
 }
 
 export function claudeModelName(env: Record<string, string | undefined> = process.env): string {
-  return env.AI_MODEL?.trim() || DEFAULT_CLAUDE_MODEL;
+  const configured = env.AI_MODEL?.trim();
+  if (configured && configured !== DEFAULT_CLAUDE_MODEL)
+    throw new AiProviderError(`AI_MODEL must be ${DEFAULT_CLAUDE_MODEL}`);
+  return DEFAULT_CLAUDE_MODEL;
 }
 
 /** ANTHROPIC_API_KEY, else CLAUDE_API_KEY. The message names the variables, never a value. */
 export function resolveClaudeApiKey(env: Record<string, string | undefined> = process.env): string {
+  if (!isClaudeProvider(env)) throw new AiProviderError("AI_PROVIDER must be claude");
   const key = env.ANTHROPIC_API_KEY?.trim() || env.CLAUDE_API_KEY?.trim();
-  if (!key) throw new Error("Set the server-only ANTHROPIC_API_KEY (or CLAUDE_API_KEY)");
+  if (!key || !/^[!-~]+$/.test(key))
+    throw new AiProviderError("Set the server-only ANTHROPIC_API_KEY (or CLAUDE_API_KEY)");
   return key;
 }
 
 export type ClaudeFinishReason = "STOP" | "MAX_TOKENS" | "SAFETY";
 
 export interface ClaudeTransportRequest {
-  /** Already scrubbed contents, Gemini-shaped. */
-  contents: GeminiContent[];
+  /** Already scrubbed conversation turns. */
+  contents: AiContent[];
   /** Already scrubbed system instruction text, if any. */
   systemText?: string;
-  generationConfig?: GeminiGenerationConfig;
+  generationConfig?: AiGenerationConfig;
 }
 
 export interface ClaudeTransportResult {
@@ -53,19 +53,19 @@ export const JSON_MODE_SUFFIX =
 
 const ASSISTANT_PREFIX_LABEL = "Earlier assistant message:";
 
-function partsText(content: GeminiContent): string {
+function partsText(content: AiContent): string {
   if (!content || !Array.isArray(content.parts)) return "";
   return content.parts.map((p) => (typeof p?.text === "string" ? p.text : "")).join("");
 }
 
 /**
- * Gemini contents to Claude messages: role "model" becomes "assistant", any other or missing role is
+ * Conversation turns to Claude messages: role "model" becomes "assistant", any other or missing role is
  * "user", consecutive same-role turns are merged (joined by a blank line), empty or whitespace-only
- * turns are dropped (the Messages API rejects text with no non-whitespace character; Gemini took it),
+ * turns are dropped (the Messages API rejects text with no non-whitespace character),
  * and leading assistant turns are folded into the first user turn so the conversation starts with a
  * user turn and no text is lost.
  */
-export function contentsToMessages(contents: GeminiContent[]): Anthropic.MessageParam[] {
+export function contentsToMessages(contents: AiContent[]): Anthropic.MessageParam[] {
   const turns: { role: "user" | "assistant"; text: string }[] = [];
   for (const c of contents) {
     const text = partsText(c);
@@ -85,7 +85,7 @@ export function contentsToMessages(contents: GeminiContent[]): Anthropic.Message
   return turns.map((t) => ({ role: t.role, content: t.text }));
 }
 
-export function isJsonMode(generationConfig?: GeminiGenerationConfig): boolean {
+export function isJsonMode(generationConfig?: AiGenerationConfig): boolean {
   return generationConfig?.responseMimeType === "application/json";
 }
 
@@ -153,8 +153,8 @@ export function classifyClaudeError(e: unknown): ClaudeErrorKind {
 }
 
 /**
- * Whole-call ceiling, as on the Gemini path. The call is non-streaming, so nothing arrives until the
- * whole reply is generated: one attempt must get the full 60 s, as a Gemini attempt does. The SDK's
+ * Whole-call ceiling. The call is non-streaming, so nothing arrives until the
+ * whole reply is generated: one attempt must get the full 60 s. The SDK's
  * per-attempt timeout is therefore set past the deadline, so it never fires and the SDK never
  * restarts a slow generation (it retries its own timeouts). The deadline signal is what stops a slow
  * call, and the SDK does not retry a caller abort. Fast failures (429, 5xx, connection) still get the
@@ -174,11 +174,13 @@ const CLAUDE_MAX_RETRIES = 1;
 let cached: { key: string; client: Anthropic } | null = null;
 
 /** Lazily built client. `fetch` defers to globalThis.fetch at call time so jest spies intercept it. */
-export function getClaudeClient(apiKey: string): Anthropic {
+function getClaudeClient(apiKey: string): Anthropic {
   if (cached && cached.key === apiKey) return cached.client;
   const client = new Anthropic({
     apiKey,
+    // Supplying both explicitly bypasses SDK environment and credential-profile routing.
     baseURL: "https://api.anthropic.com",
+    fetchOptions: { redirect: "error" },
     timeout: CLAUDE_ATTEMPT_TIMEOUT_MS,
     maxRetries: CLAUDE_MAX_RETRIES,
     fetch: (url, init) => globalThis.fetch(url, init),
@@ -207,11 +209,10 @@ export function buildClaudeBody(req: ClaudeTransportRequest, model: string = cla
 /** Sends one request. SDK errors propagate unchanged; config.ts classifies them and settles the budget. */
 export async function callClaude(
   req: ClaudeTransportRequest,
-  apiKey: string,
   /** A shorter ceiling for this call (a diagram repair); never longer than CLAUDE_DEADLINE_MS. */
   deadlineMs?: number,
 ): Promise<ClaudeTransportResult> {
-  const client = getClaudeClient(apiKey);
+  const client = getClaudeClient(resolveClaudeApiKey());
   const body = buildClaudeBody(req);
   const message = await client.messages.create(body, {
     signal: AbortSignal.timeout(claudeDeadline(deadlineMs)),

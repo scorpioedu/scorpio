@@ -1,6 +1,6 @@
-import { CreditCard, MonitorSmartphone } from "lucide-react";
+import { CreditCard, Mail, MonitorSmartphone } from "lucide-react";
 
-import { GeminiLogo, GoogleCloudLogo, ResendLogo, VercelLogo } from "@/components/ui/brand-logos";
+import { GoogleCloudLogo, VercelLogo } from "@/components/ui/brand-logos";
 import { ClaudeLogo } from "@/components/ui/claude-logo";
 import { activeProviderInfo } from "@/lib/ai/provider-info";
 import { cn } from "@/lib/utils";
@@ -11,9 +11,8 @@ import { cn } from "@/lib/utils";
  *
  * Every line here is a statement about the running system. Before changing one, check the code:
  * storage is Firebase (Firestore location nam5, functions in us-central1), AI text is masked by
- * functions/src/pii.ts, uploads are never attached to an AI call, email goes through Resend,
- * payments through Polar, page counts through Vercel Web Analytics, and the browser keeps only
- * appearance settings. The AI row follows the provider switch (src/lib/ai/provider-info.ts).
+ * functions/src/pii.ts, uploads are never attached to an AI call, email goes through Amazon SES,
+ * and payments through Polar. The AI row uses src/lib/ai/provider-info.ts.
  */
 export function DataFlow({
   audience = "everyone",
@@ -32,31 +31,26 @@ export function DataFlow({
       place: "Google Cloud, United States",
       role: "Where it is stored",
       text: student
-        ? "Your name, email, class, answers, files you upload, grades, notebook and Raise chats. This is the only place your work is kept. Your teacher can see what you do in their class."
-        : "Names, emails, classes, assignments, answers, uploaded files, grades, notebooks and Raise chats. This is the only place schoolwork is kept. A teacher can see the work of students in their own classes.",
+        ? "Your name, email, class, answers, files you upload, grades, notebook and Raise chats. Your teacher can see what you do in their class."
+        : "Names, emails, classes, assignments, answers, uploaded files, grades, notebooks and Raise chats. A teacher can see the work of students in their own classes.",
     },
     {
       icon: <VercelLogo className="size-3.5" />,
       place: "Vercel",
       role: "Runs the website",
-      text: "Carries what you send to storage and back. Your work is not stored there. It also counts page visits, with no cookies and without knowing who you are.",
+      text: "Runs Scorpio and carries requests between your browser and the server. Vercel Web Analytics counts visits to selected public pages. It excludes account, access request, invitation and classroom pages.",
     },
     {
-      icon:
-        provider.id === "claude" ? (
-          <ClaudeLogo className="size-4 text-[#D97757]" />
-        ) : (
-          <GeminiLogo className="size-4" />
-        ),
+      icon: <ClaudeLogo className="size-4 text-[#D97757]" />,
       place: `${provider.company} (${provider.model})`,
       role: "Only when AI is used",
       text: student
-        ? `If your teacher turns Raise on, or uses AI to draft a grade, the question and what you wrote are sent to ${provider.company} to write the reply. Scorpio first masks emails, phone numbers and the names it knows, though masking can miss things. Files you upload are not sent. With AI off, nothing goes to ${provider.company}.`
-        : `When Raise is on for a class, or AI drafts a grade or an assignment, the relevant text is sent to ${provider.company} to write the reply. Scorpio first masks emails, phone numbers and the names it knows, though masking can miss things. Uploaded files are not sent. With AI off, nothing goes to ${provider.company}.`,
+        ? `When you use Raise, ${provider.company} gets your chat and relevant assignment or notebook text. Your teacher can request a summary of recent Raise chats from this class. Grade drafts require a second class setting and can include written answers and numbers Scorpio cannot read. Scorpio tries to mask personal details. It can miss some. Uploaded files stay out of AI requests.`
+        : `${provider.company} processes the text needed for AI tools. With Raise enabled, that can include chats, assignment hints, notebook text and teacher-requested summaries of recent class chats. Grade drafts require separate permission and can include written answers and numbers Scorpio cannot read. Scorpio tries to mask personal details but can miss some. Uploaded files stay out of AI requests.`,
     },
     {
-      icon: <ResendLogo className="size-3.5" />,
-      place: "Resend",
+      icon: <Mail className="size-4" aria-hidden="true" />,
+      place: "Amazon SES",
       role: "Sends email",
       text: "Gets your email address and the text of each message Scorpio sends you, such as a new assignment, a reminder or your results.",
     },
@@ -74,7 +68,7 @@ export function DataFlow({
       icon: <MonitorSmartphone className="size-4" aria-hidden="true" />,
       place: "This device",
       role: "Stays in your browser",
-      text: "Your theme, colour and font choices, and the sign-in that keeps you logged in.",
+      text: "Your appearance settings and sign-in. This device may also keep draft answers while you work.",
     },
   ];
 
@@ -99,7 +93,7 @@ export function DataFlow({
         ))}
       </ul>
       <p className="text-sm leading-relaxed text-muted-foreground">
-        Scorpio does not sell your data and shows no ads. Nowhere else receives it.
+        Scorpio does not sell your data and shows no ads.
       </p>
     </div>
   );

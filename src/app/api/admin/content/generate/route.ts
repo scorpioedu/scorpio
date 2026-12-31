@@ -10,7 +10,7 @@ import { DEFAULT_AP_COURSE, apTopic } from "@/data/ap";
 import { generateProblems } from "@/lib/content/problem-generator";
 import {
   CONTENT_DRAFTS,
-  geminiModelCall,
+  contentModelCall,
   serialiseDraft,
   type ContentDraft,
 } from "@/lib/content/drafts";
@@ -31,7 +31,7 @@ async function handleGenerate(req: NextRequest, { caller, requestId }: Authorize
     // Admin-only, so the pipeline is billed to the content org when one is configured, else uncapped.
     const drafts = await billingContext.run(
       { organizationId: process.env.CONTENT_ORG_ID || "", userId: caller.uid, type: "content" },
-      () => generateProblems({ ...parsed.data, apCourse: course }, geminiModelCall),
+      () => generateProblems({ ...parsed.data, apCourse: course }, contentModelCall),
     );
 
     const batchId = randomUUID();

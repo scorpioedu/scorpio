@@ -20,6 +20,13 @@ describe("scrub", () => {
     expect(out).toContain("<id>");
   });
 
+  it("redacts invite paths even when codes are short and contain no digits", () => {
+    expect(scrub("/join/class/ABCDEFGH?token=test", 300)).toBe("/join/class/<code>");
+    expect(scrub("at https://example.test/join/network/SCORP-AAAA-BBBB", 300)).toBe(
+      "at https://example.test/join/network/<code>",
+    );
+  });
+
   it("keeps long plain identifiers and caps length", () => {
     expect(scrub("at renderAssignmentSubmissionList", 300)).toContain(
       "renderAssignmentSubmissionList",

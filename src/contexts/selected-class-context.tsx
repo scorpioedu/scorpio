@@ -35,6 +35,7 @@ export interface TeacherClass {
   assignmentDefaults: unknown;
   /** Whether students in the class may use Raise. */
   studentAi: boolean;
+  gradeDraftProvider?: string | null;
   /** A paper class: worksheets only, nothing assigned online (src/lib/class-mode.ts). */
   onPaper: boolean;
   archived: boolean;
@@ -83,6 +84,7 @@ export function toTeacherClass(id: string, d: Record<string, unknown>): TeacherC
     daysOff: d.daysOff ?? null,
     assignmentDefaults: d.assignmentDefaults ?? null,
     studentAi: classStudentAiOn(d),
+    gradeDraftProvider: str(d.gradeDraftProvider) || null,
     onPaper: classOnPaper(d),
     archived: d.archivedAt != null,
     createdAt: str(d.createdAt),

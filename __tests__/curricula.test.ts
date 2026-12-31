@@ -245,7 +245,12 @@ describe("how many problems a set's copy gets", () => {
       { ...set("4A", 10), due, count: 8, pick: [0, 2, 7] },
       true,
     );
-    expect(bodies[2]).toMatchObject({ count: 8, pick: [0, 2, 7], hidden: true });
+    expect(bodies[2]).toMatchObject({
+      count: 8,
+      pick: [0, 2, 7],
+      hidden: true,
+      ensureSingle: true,
+    });
     expect("pick" in bodies[1] || "hidden" in bodies[1]).toBe(false);
   });
 });
@@ -403,6 +408,15 @@ describe("assign-sets", () => {
     expect(copy).toHaveBeenCalledTimes(3);
   });
 
+  test("an incomplete clone response cannot mark the set as assigned", async () => {
+    const [item] = planAssignments(sets, new Set(), start, 1);
+    for (const body of ["", "null", "{}", '{"id":""}']) {
+      await expect(cloneSetToClass(async () => new Response(body), "class1", item)).rejects.toThrow(
+        "Could not confirm",
+      );
+    }
+  });
+
   test("cloneSetToClass sends the set's own title and due date", async () => {
     const calls: unknown[] = [];
     const fetcher = async (url: string, init: RequestInit) => {
@@ -414,7 +428,13 @@ describe("assign-sets", () => {
     expect(calls).toEqual([
       [
         "/api/assignments/clone",
-        { sourceId: "w4A", courseId: "class1", title: "T 4A", dueDate: item.due.toISOString() },
+        {
+          sourceId: "w4A",
+          ensureSingle: true,
+          courseId: "class1",
+          title: "T 4A",
+          dueDate: item.due.toISOString(),
+        },
       ],
     ]);
     await expect(

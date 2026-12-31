@@ -36,66 +36,6 @@ export function loadCases(): EvalSet {
   return JSON.parse(readFileSync(join(__dirname, "cases.json"), "utf8"));
 }
 
-function apiKey(): string {
-  if (process.env.GEMINI_API_KEY) return process.env.GEMINI_API_KEY;
-  const envFile = join(__dirname, "../../.env.local");
-  if (existsSync(envFile)) {
-    const line = readFileSync(envFile, "utf8")
-      .split("\n")
-      .find((l) => l.startsWith("GEMINI_API_KEY="));
-    if (line)
-      return line
-        .slice("GEMINI_API_KEY=".length)
-        .trim()
-        .replace(/^["']|["']$/g, "");
-  }
-  throw new Error("Set GEMINI_API_KEY (or add it to .env.local) to run the grading eval");
-}
-
-/** Same request shape as the Next.js route (src/lib/ai/config.ts), without the budget plumbing. */
-export function geminiCall(model = "gemini-3.8-flash", maxOutputTokens = 1024) {
-  const key = apiKey();
-  return async (request: GradingRequest): Promise<ModelCallResult> => {
-    const body = {
-      contents: [{ role: "user", parts: [{ text: request.userPrompt }] }],
-      systemInstruction: { parts: [{ text: request.systemInstruction }] },
-      generationConfig: {
-        temperature: 0.1,
-        maxOutputTokens,
-        responseMimeType: "application/json",
-        thinkingConfig: { thinkingBudget: 0 },
-      },
-    };
-    for (let attempt = 0; ; attempt++) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(60000),
-        },
-      );
-      if ((res.status === 429 || res.status >= 500) && attempt < 4) {
-        await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
-        continue;
-      }
-      if (!res.ok) throw new Error(`Gemini ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      const data = (await res.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
-        usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
-      };
-      return {
-        text: data.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "",
-        usage: {
-          inputTokens: data.usageMetadata?.promptTokenCount || 0,
-          outputTokens: data.usageMetadata?.candidatesTokenCount || 0,
-        },
-      };
-    }
-  };
-}
-
 function claudeApiKey(): string {
   const fromEnv = process.env.ANTHROPIC_API_KEY?.trim() || process.env.CLAUDE_API_KEY?.trim();
   if (fromEnv) return fromEnv;
@@ -116,12 +56,17 @@ function claudeApiKey(): string {
   );
 }
 
-/** Claude Messages API version of geminiCall: same request, thinking off, no sampling parameters. */
-export function claudeCall(
-  model = process.env.AI_MODEL?.trim() || "claude-haiku-5-5",
-  maxOutputTokens = 1024,
-) {
-  const client = new Anthropic({ apiKey: claudeApiKey(), maxRetries: 4, timeout: 60000 });
+/** The opt-in evaluation uses the same provider and model as grading. */
+export function claudeCall(model = "claude-haiku-5-5", maxOutputTokens = 1024) {
+  if (process.env.AI_PROVIDER !== "claude" || model !== "claude-haiku-5-5")
+    throw new Error("Grading evaluation requires Anthropic Claude Haiku 5.5.");
+  const client = new Anthropic({
+    apiKey: claudeApiKey(),
+    baseURL: "https://api.anthropic.com",
+    fetchOptions: { redirect: "error" },
+    maxRetries: 4,
+    timeout: 60000,
+  });
   return async (request: GradingRequest): Promise<ModelCallResult> => {
     const res = await client.messages.create({
       model,
@@ -144,11 +89,8 @@ export function claudeCall(
   };
 }
 
-/** The model call for the active provider: Claude when AI_PROVIDER=claude, otherwise Gemini. */
 export function modelCall(maxOutputTokens = 1024) {
-  return process.env.AI_PROVIDER === "claude"
-    ? claudeCall(undefined, maxOutputTokens)
-    : geminiCall(undefined, maxOutputTokens);
+  return claudeCall(undefined, maxOutputTokens);
 }
 
 export interface CaseReport {

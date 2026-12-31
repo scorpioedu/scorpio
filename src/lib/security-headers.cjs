@@ -103,7 +103,7 @@ function securityHeaders(options = {}) {
     // SAMEORIGIN, not DENY: /research frames its own same-origin PDF, which DENY would block.
     { key: "X-Frame-Options", value: "SAMEORIGIN" },
     { key: "X-Content-Type-Options", value: "nosniff" },
-    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    { key: "Referrer-Policy", value: "strict-origin" },
     { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
     { key: "Permissions-Policy", value: PERMISSIONS_POLICY },
     { key: "Content-Security-Policy-Report-Only", value: buildCsp(options) },

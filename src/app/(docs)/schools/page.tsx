@@ -22,7 +22,7 @@ export default function SchoolsPage() {
       <DocHeader
         title="For schools and families"
         summary="One page for a school reviewing Scorpio, or a parent who wants to know what it does with their child's work. It says what is collected, where it goes, how AI is controlled and how to delete everything."
-        meta="Last updated December 8, 2026"
+        meta="Last updated December 31, 2026"
       />
 
       <DocSection number={1} title="The short version">
@@ -41,7 +41,7 @@ export default function SchoolsPage() {
             {
               term: "AI",
               description:
-                "Off for students unless their teacher turns it on for the class. Lessons, practice and marking use no AI.",
+                "Off for students by default. Lessons, practice and answer-key checks work without AI. Grade drafts require a separate class setting.",
             },
             {
               term: "Storage",
@@ -105,7 +105,7 @@ export default function SchoolsPage() {
             {
               term: "Off by default",
               description:
-                "A new class has student AI off. Nothing a student types reaches an AI company until the teacher turns it on.",
+                "Teachers turn Raise on for each class. Only then can students request hints or notebook help and their teacher request a summary of recent Raise chats from that class.",
             },
             {
               term: "Hints, not answers",
@@ -115,7 +115,7 @@ export default function SchoolsPage() {
             {
               term: "A person checks grades",
               description:
-                "When AI drafts a grade, the student sees it only after the teacher has released it.",
+                "With Raise on, the teacher can also enable AI grade drafts. Automatic grading and regrading can then send written answers and numeric responses Scorpio cannot interpret to Anthropic. Students see drafts only after the teacher checks and releases them.",
             },
             {
               term: "Masked first",
@@ -131,6 +131,11 @@ export default function SchoolsPage() {
       </DocSection>
 
       <DocSection number={5} title={`What ${provider.company} does with the text`}>
+        <p>
+          The web app and automatic grader use only {provider.company}’s {provider.apiName} for AI.
+          If Claude is unavailable, Scorpio leaves answers that need AI for teacher review.
+          Answer-key checks still work.
+        </p>
         <AiDataTerms />
       </DocSection>
 

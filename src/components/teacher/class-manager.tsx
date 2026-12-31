@@ -48,6 +48,7 @@ export interface TeacherClass {
   assignmentDefaults?: unknown;
   /** Whether students in the class may use Raise. Missing means off. */
   studentAi?: boolean;
+  gradeDraftProvider?: string | null;
   /** A paper class: worksheets only. Missing means online. */
   onPaper?: boolean;
 }

@@ -1,9 +1,13 @@
 jest.mock('firebase-admin', () => ({ initializeApp: jest.fn(), firestore: jest.fn() }));
-jest.mock('@google/genai', () => ({ GoogleGenAI: jest.fn() }), { virtual: true });
 
 import * as fns from '../functions/src/index';
 
-type Endpoint = { timeoutSeconds?: number; availableMemoryMb?: number; scheduleTrigger?: { schedule?: string } };
+type Endpoint = {
+  timeoutSeconds?: number;
+  availableMemoryMb?: number;
+  secretEnvironmentVariables?: { key: string }[];
+  scheduleTrigger?: { schedule?: string };
+};
 const endpoint = (fn: unknown): Endpoint => (fn as { __endpoint: Endpoint }).__endpoint;
 
 describe('deployed grading functions', () => {
@@ -13,6 +17,10 @@ describe('deployed grading functions', () => {
 
   test.each(['onSubmissionCreated', 'onSubmissionUpdated'] as const)('%s has explicit memory', name => {
     expect(endpoint(fns[name]).availableMemoryMb).toBe(1024);
+  });
+
+  test.each(['onSubmissionCreated', 'onSubmissionUpdated'] as const)('%s binds only the Anthropic secret', name => {
+    expect(endpoint(fns[name]).secretEnvironmentVariables).toEqual([{ key: 'ANTHROPIC_API_KEY' }]);
   });
 
   test('the stuck-grading sweep is exported so it deploys', () => {

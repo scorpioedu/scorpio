@@ -57,10 +57,16 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
     // 1.6 A hint on an assignment also needs that assignment to allow hints. The assignment is read
     // here (the client only names it); one that is missing or another teacher's allows nothing.
     let assignment: FirebaseFirestore.DocumentData | undefined;
-    if (mode !== "concept" && assignmentId) {
-      if (!assignmentId.includes("/")) {
+    if (mode !== "concept" && (assignmentId || assignmentContext)) {
+      if (assignmentId && !assignmentId.includes("/")) {
         const found = (await adminDb.collection("assignments").doc(assignmentId).get()).data();
-        if (found && userData?.teacherId && found.teacherId === userData.teacherId)
+        if (
+          found &&
+          userData?.teacherId &&
+          found.teacherId === userData.teacherId &&
+          userData.courseId &&
+          found.courseId === userData.courseId
+        )
           assignment = found;
       }
       if (assignment?.allowAIHelp !== true) {
@@ -91,7 +97,7 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
         studentNames.push(userData.displayName);
       }
     } catch (e) {
-      console.error("Error resolving student names for scrubbing:", e);
+      throw new Error("Student name masking unavailable", { cause: e });
     }
 
     // 2. Check Budget for Organization AND Student specific limits

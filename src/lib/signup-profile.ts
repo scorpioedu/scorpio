@@ -7,6 +7,7 @@ import {
   DEFAULT_PILOT_BUDGET_CENTS,
   type PilotGrant,
 } from "@/lib/organization-defaults";
+import { warmUpIntent } from "@/lib/warm-up-intent";
 import { ClientError } from "@/lib/client-error";
 
 /** What someone asked to sign up as. The email and uid always come from their verified token. */
@@ -66,6 +67,7 @@ export async function createProfile(
     if (course?.onPaper) throw new ClientError(PAPER_JOIN_MESSAGE);
     let orgId: string | null = course?.organizationId ?? null;
     let inviteRef;
+    let warmUpSlug: string | undefined;
     let attribution: Record<string, unknown> | null = null;
     let pilotGrant: PilotGrant | null = null;
     if (role === "teacher") {
@@ -74,6 +76,7 @@ export async function createProfile(
       const invite = (await tx.get(inviteRef)).data();
       if (!isOpenInvite(invite)) throw new ClientError("Invalid or expired invite code");
       orgId = invite.organizationId || newOrg.id;
+      warmUpSlug = warmUpIntent(invite.warmUpSlug)?.slug;
       // A pilot invite makes the teacher's new network a pilot from the start (admin "Create pilot invite").
       if (!invite.organizationId && invite.isPilot === true && invite.pilot)
         pilotGrant = invite.pilot as PilotGrant;
@@ -118,6 +121,7 @@ export async function createProfile(
       createdAt: new Date(),
       lastLoginAt: new Date(),
       ...(attribution ? { invite: attribution } : {}),
+      ...(warmUpSlug ? { warmUpSlug } : {}),
     };
     if (role === "teacher" && orgId === newOrg.id)
       tx.set(newOrg, {

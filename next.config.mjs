@@ -9,8 +9,7 @@ const nextConfig = {
   reactCompiler: true,
   distDir: process.env.SCORPIO_BUILD_DIR || ".next",
   images: {},
-  // Site wording names the AI provider from this public mirror; it always follows AI_PROVIDER, and a
-  // conflicting NEXT_PUBLIC_AI_PROVIDER fails the build (src/lib/ai/provider-env.cjs).
+  // Verify the production provider and expose only the public provider name.
   env: { NEXT_PUBLIC_AI_PROVIDER: providerEnv.publicAiProvider(process.env) },
   output: "standalone",
   async headers() {

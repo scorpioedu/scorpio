@@ -12,7 +12,7 @@ export { freeMonthly } from "@/lib/public-pricing";
 
 const provider = activeProviderInfo();
 
-/** The active model's text rates, dollars per 1M tokens (Gemini's introductory rate ends 31 Dec 2026). */
+/** The active model's text rates, dollars per 1M tokens. */
 export const aiRates = provider.schedule.map((r) => ({
   period: r.period,
   input: usd(r.input),

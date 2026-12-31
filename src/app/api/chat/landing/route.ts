@@ -23,7 +23,7 @@ import { auditDiagramBlocks } from "@/lib/diagram/blocks";
 import { repairReplyDiagram } from "@/lib/ai/diagram-repair";
 import { providerInfo, ratesPhrase } from "@/lib/ai/provider-info";
 
-async function callGeminiDirect(prompt: string, maxOutputTokens: number) {
+async function callLandingModel(prompt: string, maxOutputTokens: number) {
   const result = await model.generateContent({
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: { maxOutputTokens },
@@ -61,9 +61,9 @@ ABOUT SCORPIO:
 Scorpio is a homework tool for AP Physics 1, AP Physics 2, AP Physics C: Mechanics and AP Physics C: Electricity and Magnetism. It has ready-made problem sets for every AP unit (every problem checked by a person), a lesson for every unit, answers marked as students work, and a class misconception report. Study (scorpioedu.org/lessons) gives any student 161 free lessons with practice, with no AI and no account needed. Scorpio is run not for profit and was built by a high school junior.
 
 AI FOR STUDENTS IS OFF BY DEFAULT:
-- Study, lessons, practice and the marking of numeric and multiple-choice answers use no AI.
+- Study, lessons, practice and answer-key checks use no AI.
 - Raise, the hint assistant, stays off for a class until its teacher turns it on.
-- AI can draft a score and feedback for a written answer; the student sees it only after the teacher has checked and saved it.
+- AI grade drafts require Raise and a separate class opt-in. They can include written or unparseable numeric answers. Students see drafts only after the teacher checks and releases them.
 - Never say students use AI in Scorpio by default.
 
 KEY DIFFERENTIATORS:
@@ -280,7 +280,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Generate AI response (server-side direct REST call — avoids firebase/ai client SDK in Cloud Run)
+    // Use the server-side Anthropic transport and the landing budget.
     const diagrams = diagramsOn();
     const prompt = `${LANDING_SYSTEM_PROMPT}${diagrams ? landingDiagramSection() : ""}\n\nVisitor question: ${message}`;
     const maxTokens = diagrams
@@ -289,7 +289,7 @@ export async function POST(req: NextRequest) {
     let result;
     try {
       result = await billingContext.run({ organizationId: landingOrgId, type: "landing" }, () =>
-        callGeminiDirect(prompt, maxTokens),
+        callLandingModel(prompt, maxTokens),
       );
     } catch (aiErr) {
       if (aiErr instanceof AiBudgetError) {
@@ -302,7 +302,7 @@ export async function POST(req: NextRequest) {
     }
 
     // On Claude a diagram that fails the audit gets one repair attempt, as Raise does in class. It
-    // stays on the landing budget and never throws; on Gemini this makes no call.
+    // stays on the landing budget and never throws.
     let replyText = result.text;
     if (diagrams) {
       const repair = await billingContext.run(

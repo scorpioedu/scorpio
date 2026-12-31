@@ -36,6 +36,7 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 900_000,
     env: {
+      AI_PROVIDER: "claude",
       NEXT_PUBLIC_USE_FIREBASE_EMULATORS: "true",
       NEXT_PUBLIC_PORTAL_FRONTLOADING: "on",
       NEXT_PUBLIC_FIREBASE_API_KEY: "demo-api-key",

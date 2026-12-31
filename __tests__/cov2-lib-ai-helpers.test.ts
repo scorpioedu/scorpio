@@ -1,6 +1,6 @@
 /**
  * Branch coverage for the usage-token fallbacks and prompt branches of the AI helper modules
- * (network, chatbot, tutor, assignment). The Gemini model is mocked; no real service is called.
+ * (network, chatbot, tutor, assignment). The model is mocked; no real service is called.
  */
 const generateContent = jest.fn();
 jest.mock('../src/lib/ai/config', () => ({

@@ -88,44 +88,21 @@ export function currentUsageMonth(now: Date = new Date()): string {
   return now.toISOString().slice(0, 7);
 }
 
-/** The AI_PROVIDER switch (docs/claude-migration-plan.md): "claude", else today's Gemini. */
-export function activeAiProvider(): {
-  provider: "gemini" | "claude";
-  vendor: string;
-  model: string;
-} {
-  return process.env.AI_PROVIDER === "claude"
-    ? {
-        provider: "claude",
-        vendor: "anthropic",
-        model: process.env.AI_MODEL?.trim() || "claude-haiku-5-5",
-      }
-    : { provider: "gemini", vendor: "google", model: "gemini-3.8-flash" };
+/** Pricing is pinned to the model used by both transports. */
+export function activeAiProvider() {
+  return { provider: "claude", vendor: "anthropic", model: "claude-haiku-5-5" } as const;
 }
 
-// Text rates in cents/token for the active provider (AI_PROVIDER).
-// Claude Haiku 5.5: $0.10/1M input, $0.50/1M output, no date step.
-// Gemini 3.8 Flash (default):
-// Introductory through Dec 31, 2026: $0.75/1M input, $3.75/1M output
-// Standard starting Jan 1, 2027: $1.50/1M input, $7.50/1M output
-export function getActiveTokenRates(now: number = Date.now()): { input: number; output: number } {
-  if (process.env.AI_PROVIDER === "claude") return { input: 0.00001, output: 0.00005 };
-  const isStandardPost2026 = now >= 1798761600000; // 2027-01-01T00:00:00.000Z
-  return isStandardPost2026
-    ? { input: 0.00015, output: 0.00075 }
-    : { input: 0.000075, output: 0.000375 };
-}
+// Cents per token for Claude Haiku 5.5, standard short-context rate.
+// Retain the optional date argument for historical callers.
+export const getActiveTokenRates: (now?: number) => { input: number; output: number } = () => ({
+  input: 0.00001,
+  output: 0.00005,
+});
 
-/**
- * Average Raise hint in production (Nov 2026, on Gemini): 648 input and 183 output tokens.
- * Claude counts tokens differently and writes a little more. On the same 25 Raise prompts (8 Dec 2026)
- * Haiku 5.5 used 1.534x the input tokens and 1.280x the output tokens of Gemini 3.8 Flash, so the
- * Claude mix is the production mix scaled by those ratios: 994 input and 234 output tokens.
- */
+/** Estimated hint size from the December 2026 Claude comparison. */
 export function raiseHintTokens(): { input: number; output: number } {
-  return process.env.AI_PROVIDER === "claude"
-    ? { input: 994, output: 234 }
-    : { input: 648, output: 183 };
+  return { input: 994, output: 234 };
 }
 
 export function raiseHintCents(now: number = Date.now()): number {

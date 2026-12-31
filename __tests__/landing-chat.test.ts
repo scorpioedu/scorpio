@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { billingContext } from '../src/lib/billing-context';
 
-// Mock fetch for Gemini API calls
+// Mock fetch for Anthropic API calls
 const mockFetch = jest.fn();
 global.fetch = mockFetch;
 
@@ -35,7 +35,7 @@ jest.mock('../functions/src/metering', () => ({
   estimateMaximumCost: jest.fn(() => 0.01),
 }));
 
-process.env.GEMINI_API_KEY = 'test-gemini-key';
+process.env.ANTHROPIC_API_KEY = 'test-claude-key';
 process.env.LANDING_ORG_ID = 'landing-test-org';
 process.env.LANDING_VISITOR_COOKIE_SECRET = 'test-only-landing-cookie-secret-0123456789';
 
@@ -45,13 +45,11 @@ import { POST as landingChatPost } from '../src/app/api/chat/landing/route';
 describe('Landing Chat & Try AI Guest Access', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        candidates: [{ content: { parts: [{ text: 'Scorpio offers transparent pricing.' }] } }],
-        usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 20 },
-      }),
-    });
+    mockFetch.mockImplementation(async () => Response.json({
+      content: [{ type: 'text', text: 'Scorpio offers transparent pricing.' }],
+      usage: { input_tokens: 10, output_tokens: 20 },
+      stop_reason: 'end_turn',
+    }));
   });
 
   test('non-exempt AI request without organizationId throws network auth error', async () => {

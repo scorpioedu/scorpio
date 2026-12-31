@@ -3,7 +3,7 @@ import { NextRequest } from 'next/server';
 type Doc = Record<string, unknown> | undefined;
 const docs = new Map<string, Doc>();
 const sets: Array<{ path: string; data: Record<string, unknown>; opts: unknown }> = [];
-let sessionDocs: Array<{ messages?: Array<{ role: string; content: string }> }> = [];
+let sessionDocs: Array<{ created?: number; messages?: Array<{ role: string; content: string }> }> = [];
 let dbNull = false;
 
 jest.mock('../src/lib/firebase-admin', () => ({
@@ -14,7 +14,7 @@ jest.mock('../src/lib/firebase-admin', () => ({
       collection: (name: string) => {
         const q: Record<string, unknown> = {};
         for (const m of ['where', 'orderBy', 'limit']) q[m] = () => q;
-        q.get = async () => ({ docs: sessionDocs.map(d => ({ data: () => d })) });
+        q.get = async () => ({ docs: sessionDocs.map(d => ({ data: () => d, createTime: { toMillis: () => d.created ?? 20 } })) });
         return Object.assign(q, {
           doc: (id: string) => ({
             get: async () => ({ exists: docs.has(`${name}/${id}`), data: () => docs.get(`${name}/${id}`) }),
@@ -45,13 +45,16 @@ const call = (body: unknown) =>
 const ids = { teacherId: 't1', studentId: 'stu1', organizationId: 'org1' };
 const portfolio = { strengths: ['s'], weaknesses: ['w'], masteryLevel: 'mid', aiSummary: 'sum' };
 
+const enrollment = { role: 'student', courseId: 'c1', teacherId: 't1', joinedClassAt: { toMillis: () => 10 } };
+
 beforeEach(() => {
   docs.clear();
   sets.length = 0;
-  sessionDocs = [];
+  sessionDocs = [{ messages: [{ role: 'user', content: 'Why?' }] }];
   dbNull = false;
   docs.set('users/t1', { role: 'teacher', organizationId: 'org1' });
-  docs.set('users/stu1', { role: 'student', displayName: 'Ada' });
+  docs.set('users/stu1', { ...enrollment, displayName: 'Ada' });
+  docs.set('courses/c1', { teacherId: 't1', studentAi: true });
   mockGenerate.mockReset().mockResolvedValue({ portfolio, usage: { inputTokens: 5, outputTokens: 6 } });
   mockCheckBudget.mockReset().mockResolvedValue({ allowed: true });
   mockRecordUsage.mockReset().mockResolvedValue(undefined);
@@ -64,6 +67,29 @@ describe('portfolio request validation and authorization', () => {
     const res = await call({ ...ids, [field]: undefined });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual(expect.objectContaining({ error: 'Missing required fields' }));
+  });
+
+  test.each([
+    { teacherId: 't1' },
+    { teacherId: 't1', studentAi: false },
+    { teacherId: 'another', studentAi: true },
+  ])('blocks portfolios when class authorization is missing %j', async course => {
+    docs.set('courses/c1', course);
+    expect((await call(ids)).status).toBe(403);
+    expect(mockCheckBudget).not.toHaveBeenCalled();
+    expect(mockGenerate).not.toHaveBeenCalled();
+  });
+
+  test('only sends chats started after the current enrollment, even if older chats were updated recently', async () => {
+    sessionDocs = [
+      { created: 1, messages: [{ role: 'user', content: 'previous class' }] },
+      { created: 12, messages: [{ role: 'user', content: 'this class' }] },
+    ];
+    expect((await call(ids)).status).toBe(200);
+    expect(mockGenerate.mock.calls[0][1]).toEqual([{ role: 'user', content: 'this class' }]);
+    docs.set('users/stu1', { ...enrollment, joinedClassAt: undefined });
+    expect((await call(ids)).status).toBe(409);
+    expect(mockGenerate).toHaveBeenCalledTimes(1);
   });
 
   test('a missing database is 503', async () => {
@@ -141,9 +167,9 @@ describe('portfolio generation', () => {
 
   test('the student name falls back from displayName to name to a placeholder', async () => {
     await call(ids);
-    docs.set('users/stu1', { role: 'student', name: 'Grace' });
+    docs.set('users/stu1', { ...enrollment, name: 'Grace' });
     await call(ids);
-    docs.set('users/stu1', { role: 'student' });
+    docs.set('users/stu1', enrollment);
     await call(ids);
     expect(mockGenerate.mock.calls.map(c => c[0])).toEqual(['Ada', 'Grace', 'Unknown Student']);
   });

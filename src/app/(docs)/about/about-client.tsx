@@ -80,10 +80,9 @@ export default function AboutClient() {
         <p className="text-base font-medium tracking-tight text-foreground">To reason is human.</p>
         <p>
           Most AI tools today are answer engines: they provide the result but skip the derivation.
-          Reasoning belongs to the student and teacher, so our core uses no AI at all: lessons,
-          practice and marking are written and checked by people and run on plain code. Even when a
-          teacher turns Raise on, it is constrained specifically to protect human reasoning and
-          refuses to think for you.
+          Students can read lessons, practice and check answers against a key without AI.
+          Teachers decide whether their class can use Raise for hints and explanations.
+          AI grade drafts need separate permission and teacher review.
         </p>
         <DocList
           items={[

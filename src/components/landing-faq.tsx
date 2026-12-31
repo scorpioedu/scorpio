@@ -31,7 +31,7 @@ const faqs = [
     index: "02",
     question: "Is there AI in Scorpio?",
     answer:
-      "Not for students unless you turn it on. Study, lessons, practice and the marking of multiple-choice and numeric answers use no AI. Teachers can use AI to draft problems and rubrics, and to draft a grade for a written answer, which the student sees only after the teacher has checked it. A teacher can also turn on Raise, an optional hint assistant, for a class.",
+      "Lessons, practice and answer-key checks work without AI. Teachers can use AI to draft problems and rubrics. Raise is off for each class until the teacher enables it. AI grade drafts need a separate class setting and teacher review.",
   },
   {
     index: "03",
@@ -87,7 +87,7 @@ const classroomFaqs = [
     index: "grading",
     question: "What does Scorpio grade automatically?",
     answer:
-      "Scorpio checks numeric and multiple-choice answers against the answer key without AI. You review written work and decide the grade, even if you use an AI draft.",
+      "Scorpio checks multiple-choice answers and numbers it can read against the key without AI. You review written work and numbers it cannot interpret. Optional AI grade drafts require a separate class setting.",
   },
   {
     index: "cost",

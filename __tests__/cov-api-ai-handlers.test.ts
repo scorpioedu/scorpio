@@ -88,6 +88,7 @@ const mockExplain = jest.fn();
 const mockSolve = jest.fn();
 const mockAssistTeacher = jest.fn();
 jest.mock("../src/lib/ai/tutor", () => ({
+  diagramsOn: () => false,
   explainPhysicsConcept: (...a: unknown[]) => mockExplain(...a),
   helpSolveProblem: (...a: unknown[]) => mockSolve(...a),
   assistTeacher: (...a: unknown[]) => mockAssistTeacher(...a),
@@ -606,10 +607,11 @@ describe("POST /api/student/tutor", () => {
   });
 
   test("other modes use the problem helper; own name is not duplicated; no usage is not billed", async () => {
-    seedStudent();
     mockQueryDocs = [{ id: "a", data: () => ({ displayName: "Ada" }) }];
     mockSolve.mockResolvedValue({ text: "step 1" });
-    const res = await call(tutorPost, { ...body, mode: "problem" });
+    seedStudent({ courseId: "c1" });
+    mockDocs.set("assignments/a1", { teacherId: "t1", courseId: "c1", allowAIHelp: true });
+    const res = await call(tutorPost, { ...body, mode: "problem", assignmentId: "a1" });
     expect(await res.json()).toEqual({ response: "step 1" });
     expect(mockSolve).toHaveBeenCalledWith("Why?", [], "STRICT_CONCISE", "ctx", ["Ada"]);
     expect(mockRecordUsage).not.toHaveBeenCalled();
@@ -622,7 +624,7 @@ describe("POST /api/student/tutor", () => {
     expect(mockQueryLog).toContain("where:teacherId,==,s1");
   });
 
-  test("tutoring continues if the class roster cannot be read", async () => {
+  test("tutoring stops if the class roster cannot be read", async () => {
     seedStudent();
     const original = mockQueryDocs;
     mockQueryDocs = new Proxy(original, {
@@ -632,8 +634,8 @@ describe("POST /api/student/tutor", () => {
     });
     mockExplain.mockResolvedValue({ text: "x" });
     const res = await call(tutorPost, body);
-    expect(res.status).toBe(200);
-    expect(mockExplain.mock.calls[0][3]).toEqual([]);
+    expect(res.status).toBe(500);
+    expect(mockExplain).not.toHaveBeenCalled();
   });
 
   test("a provider failure is a generic 500", async () => {

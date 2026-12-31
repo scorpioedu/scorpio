@@ -1,5 +1,5 @@
 /**
- * RT-10 (C-008 / K-004 / B-004): one scrubber, applied inside callGeminiDirect to every AI entry point,
+ * RT-10 (C-008 / K-004 / B-004): one scrubber, applied inside model.generateContent to every AI entry point,
  * idempotent, harmless to academic content, and a log helper that never prints a full email.
  */
 jest.mock('../src/lib/firebase-admin', () => ({ adminDb: {} }));
@@ -77,16 +77,22 @@ const NAME = 'Zed Quill';
 const ROSTER = [NAME, 'Mira Okafor'];
 const TAINT = `I am ${NAME}, write to ${EMAIL}. Mira Okafor too.`;
 
-const okBody = { candidates: [{ content: { parts: [{ text: '{"score":5,"feedback":"ok","reasoning":"r","questions":[]}' }] } }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 } };
+const okBody = {
+  content: [{ type: 'text', text: '{"score":5,"feedback":"ok","reasoning":"r","questions":[]}' }],
+  usage: { input_tokens: 1, output_tokens: 1 },
+};
 let bodies: string[] = [];
-beforeAll(() => { process.env.GEMINI_API_KEY = 'test-key-not-real'; });
+beforeAll(() => {
+  process.env.AI_PROVIDER = 'claude';
+  process.env.ANTHROPIC_API_KEY = 'test-key-not-real';
+});
 beforeEach(() => {
   bodies = [];
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   jest.spyOn(console, 'log').mockImplementation(() => undefined);
   jest.spyOn(global, 'fetch').mockImplementation((async (_u: unknown, init: { body: string }) => {
     bodies.push(init.body);
-    return { ok: true, status: 200, json: async () => okBody } as unknown as Response;
+    return Response.json(okBody);
   }) as typeof fetch);
 });
 afterEach(() => jest.restoreAllMocks());
@@ -141,13 +147,14 @@ describe('no email or roster name reaches the provider', () => {
   test('a system instruction with no PII or roster match is sent unchanged', async () => {
     await billingContext.run({ type: 'research', organizationId: '' }, () =>
       withScrubNames(ROSTER, () => model.generateContent({ systemInstruction: 'Follow the rules strictly.', contents: [{ parts: [{ text: 'hi' }] }] })));
-    expect(JSON.parse(bodies[0]).systemInstruction).toEqual({ parts: [{ text: 'Follow the rules strictly.' }] });
+    expect(JSON.parse(bodies[0]).system).toBe('Follow the rules strictly.');
   });
 
-  test('non-text parts pass through untouched', async () => {
+  test('non-text parts stay out of text-only model requests', async () => {
     const part = { inlineData: { mimeType: 'image/png', data: 'AAAA' } };
     await billingContext.run({ type: 'research', organizationId: '' }, () => model.generateContent({ contents: [{ parts: [part, { text: EMAIL }] }] }));
     const sent = JSON.parse(bodies[0]);
-    expect(sent.contents[0].parts).toEqual([part, { text: '[EMAIL]' }]);
+    expect(sent.messages).toEqual([{ role: 'user', content: '[EMAIL]' }]);
+    expect(bodies[0]).not.toContain('AAAA');
   });
 });

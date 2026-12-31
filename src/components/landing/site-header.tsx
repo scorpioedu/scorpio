@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/ui/logo";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { warmUpIntent, warmUpPath } from "@/lib/warm-up-intent";
 import reveal from "./home-reveal.module.css";
 
 const exploreGroups = [
@@ -34,11 +35,6 @@ const exploreGroups = [
   },
 ];
 
-const directLinks = [
-  { label: "Study", href: "/lessons" },
-  { label: "Teacher demo", href: "/demos/teacher" },
-];
-
 const linkClass =
   "flex h-9 items-center gap-1 rounded-[6px] px-3 text-[13.5px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:text-foreground";
 
@@ -62,6 +58,12 @@ export function SiteHeader({ activeSection, autoHide = true }: SiteHeaderProps) 
   const closeTimer = useRef<number | undefined>(undefined);
   const pathname = usePathname();
   const isHomePage = pathname === "/";
+  const activity = warmUpIntent(pathname.match(/^\/teachers\/resources\/([^/]+)$/)?.[1]);
+  const directLinks = [
+    { label: "Study", href: "/lessons" },
+    { label: "Teacher demo", href: warmUpPath("/demos/teacher", activity?.slug) },
+    { label: "Teacher access", href: warmUpPath("/request-access", activity?.slug) },
+  ];
   const currentLink = directLinks.find(({ href }) => pathname.startsWith(href));
   const inExplore = isHomePage
     ? ["features", "pricing", "faq"].includes(activeSection ?? "")

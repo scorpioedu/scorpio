@@ -50,6 +50,7 @@ export function scrub(value: unknown, max: number): string {
     .join("")
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "<email>")
     .replace(/[?#][^\s)'"]*/g, "")
+    .replace(/(\/join\/(?:network|class)\/)[^/\s)'"]+/gi, "$1<code>")
     .replace(/\b(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{20,}\b/g, "<id>")
     .slice(0, max);
 }

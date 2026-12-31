@@ -4,7 +4,7 @@ import { activeProviderInfo } from "@/lib/ai/provider-info";
 
 /**
  * What the AI company in use says it does with the text Scorpio sends it, each line linked to the
- * company's own page. Follows the provider switch.
+ * company's own page.
  */
 export function AiDataTerms() {
   const provider = activeProviderInfo();

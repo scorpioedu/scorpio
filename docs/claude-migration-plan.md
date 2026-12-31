@@ -1,3 +1,5 @@
+> Historical comparison only. The dual-provider instructions below are retired. Use [Anthropic release checks](anthropic-release.md) for current configuration.
+
 # Moving Scorpio's AI from Gemini to Claude Haiku 5.5
 
 Branch `claude/claude-migration`, cut from `origin/main` (5fe351a0). Written 7 Dec 2026.

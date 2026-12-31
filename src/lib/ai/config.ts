@@ -6,70 +6,58 @@ import { reserveBudget, settleBudget, estimateMaximumCost } from "../../../funct
 import {
   callClaude,
   classifyClaudeError,
-  isClaudeProvider,
+  buildClaudeBody,
   resolveClaudeApiKey,
 } from "./provider-claude";
-/**
- * Direct Gemini API configuration for Scorpio AI.
- * Uses a server-only key, bounded requests, and transactional budget reservations.
- */
 
-/** Wire types for the subset of the Gemini REST API Scorpio uses. */
-export interface GeminiPart {
+/** Legacy request and result types shared by feature modules. Only Anthropic receives requests. */
+export interface AiPart {
   text?: string;
   inlineData?: { mimeType: string; data: string };
   [key: string]: unknown;
 }
-export interface GeminiContent {
+export interface AiContent {
   role?: string;
-  parts: GeminiPart[];
+  parts: AiPart[];
 }
-export interface GeminiGenerationConfig {
+export interface AiGenerationConfig {
   temperature?: number;
   maxOutputTokens?: number;
   responseMimeType?: string;
   responseSchema?: unknown;
   [key: string]: unknown;
 }
-export interface GeminiRequest {
-  contents?: (string | GeminiContent)[];
+export interface AiRequest {
+  contents?: (string | AiContent)[];
   prompt?: string;
   scrubLevel?: ScrubLevel;
-  generationConfig?: GeminiGenerationConfig;
+  generationConfig?: AiGenerationConfig;
   safetySettings?: unknown[];
-  systemInstruction?: string | GeminiContent;
-  /**
-   * A shorter time limit for this call, in milliseconds. Honoured on the Claude transport only (it is
-   * used by the Claude-only diagram repair); the Gemini transport keeps its fixed limit.
-   */
+  systemInstruction?: string | AiContent;
+  /** A shorter time limit for this call, in milliseconds. */
   timeoutMs?: number;
 }
-export interface GeminiUsageMetadata {
+export interface AiUsageMetadata {
   promptTokenCount?: number;
   candidatesTokenCount?: number;
   totalTokenCount?: number;
   thoughtsTokenCount?: number;
 }
-export interface GeminiCandidate {
-  content?: { parts?: GeminiPart[] };
+export interface AiCandidate {
+  content?: { parts?: AiPart[] };
   finishReason?: string;
 }
-export interface GeminiChatOptions {
-  history?: GeminiContent[];
-  generationConfig?: GeminiGenerationConfig;
+export interface AiChatOptions {
+  history?: AiContent[];
+  generationConfig?: AiGenerationConfig;
   safetySettings?: unknown[];
   scrubLevel?: ScrubLevel;
-}
-
-function resolveApiKey(): string {
-  if (!process.env.GEMINI_API_KEY) throw new Error("Set the server-only GEMINI_API_KEY");
-  return process.env.GEMINI_API_KEY;
 }
 
 // Typed failures live in ./errors (RT-17); AiBudgetError stays importable from here for existing callers.
 export { AiBudgetError };
 
-/** Scrubs every text part of a Gemini content; other part kinds and non-content values pass through. */
+/** Scrubs every text part of a conversation turn; other part kinds and non-content values pass through. */
 function scrubParts<T>(content: T, names: string[], level: ScrubLevel): T {
   if (!content || typeof content !== "object") return content;
   const parts = (content as { parts?: unknown }).parts;
@@ -81,29 +69,15 @@ function scrubParts<T>(content: T, names: string[], level: ScrubLevel): T {
   return { ...content, parts: scrubbed };
 }
 
-/** Message of anything thrown, including DOMException (not an Error in every realm). Log-only. */
-function errText(e: unknown): string {
-  return e && typeof e === "object" && "message" in e
-    ? String((e as { message: unknown }).message)
-    : "unknown";
-}
-
-async function callGeminiDirect(request: string | GeminiRequest) {
-  // A bare string request carries no options; treat it as an empty options object.
-  const req: GeminiRequest = typeof request === "string" ? {} : request;
-  // AI_PROVIDER switch (docs/claude-migration-plan.md). Unset or "gemini" keeps the Gemini transport.
-  // Either key check runs here, before any reservation.
-  const useClaude = isClaudeProvider();
-  const claudeKey = useClaude ? resolveClaudeApiKey() : "";
-  const apiKey = useClaude ? "" : resolveApiKey();
-  const modelName = "gemini-3.8-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-
-  let contents: GeminiContent[] = [];
+async function generateContent(request: string | AiRequest) {
+  // Fail before reserving budget, even for public, research or content requests.
+  resolveClaudeApiKey();
+  const req: AiRequest = typeof request === "string" ? {} : (request ?? {});
+  let contents: AiContent[] = [];
   if (typeof request === "string") {
     contents = [{ parts: [{ text: request }] }];
   } else if (Array.isArray(req?.contents)) {
-    contents = req.contents.map((c): GeminiContent => {
+    contents = req.contents.map((c): AiContent => {
       if (typeof c === "string") return { parts: [{ text: c }] };
       return c;
     });
@@ -120,37 +94,16 @@ async function callGeminiDirect(request: string | GeminiRequest) {
   const scrubLevel: ScrubLevel = req?.scrubLevel === "full" ? "full" : "contact";
   contents = contents.map((c) => scrubParts(c, scrubNames, scrubLevel));
 
-  const payload: {
-    contents: GeminiContent[];
-    generationConfig: GeminiGenerationConfig & { maxOutputTokens: number };
-    safetySettings: unknown[];
-    systemInstruction?: GeminiContent;
-  } = {
-    contents,
-    generationConfig: {
-      temperature: 0.7,
-      ...req?.generationConfig,
-      maxOutputTokens: Math.min(req?.generationConfig?.maxOutputTokens || 2048, 8192),
-      thinkingConfig: { thinkingBudget: 0 },
-    },
-    safetySettings: req?.safetySettings || [
-      { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
-      { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
-      { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
-      { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" },
-    ],
-  };
-
-  if (req?.systemInstruction) {
-    // Trusted rules live here so untrusted text in `contents` can never outrank them.
-    payload.systemInstruction = scrubParts(
-      typeof req.systemInstruction === "string"
-        ? { parts: [{ text: req.systemInstruction }] }
-        : req.systemInstruction,
-      scrubNames,
-      scrubLevel,
-    );
-  }
+  // Trusted system instructions stay separate from user turns.
+  const system =
+    typeof req.systemInstruction === "string"
+      ? { parts: [{ text: req.systemInstruction }] }
+      : req.systemInstruction;
+  const systemText = scrubParts(system, scrubNames, scrubLevel)
+    ?.parts?.map((p) => (typeof p?.text === "string" ? p.text : ""))
+    .join("");
+  const payload = { contents, systemText, generationConfig: { ...req.generationConfig } };
+  const body = buildClaudeBody(payload);
 
   const context = billingContext.getStore();
   // Only the admin-only research and content-pipeline routes are exempt; public landing traffic must
@@ -158,8 +111,7 @@ async function callGeminiDirect(request: string | GeminiRequest) {
   const isExempt = context?.type === "research" || context?.type === "content";
   if (!context?.organizationId && !isExempt)
     throw new Error("An authenticated network is required for AI");
-  const payloadText = JSON.stringify(payload);
-  const inputBytes = Buffer.byteLength(payloadText);
+  const inputBytes = Buffer.byteLength(JSON.stringify(body));
   if (inputBytes > 100000)
     throw new AiInputError("Conversation is too long; start a new conversation");
   let reservation: string | null = null;
@@ -170,7 +122,7 @@ async function callGeminiDirect(request: string | GeminiRequest) {
         context.organizationId,
         context.type,
         context.userId,
-        estimateMaximumCost(inputBytes, payload.generationConfig.maxOutputTokens),
+        estimateMaximumCost(inputBytes, body.max_tokens),
       );
     } catch (budgetErr) {
       const detail = budgetErr instanceof Error ? budgetErr.message : String(budgetErr);
@@ -194,100 +146,15 @@ async function callGeminiDirect(request: string | GeminiRequest) {
     }
   };
 
-  if (useClaude) {
-    return callClaudeTransport(payload, claudeKey, reservation, settleEstimate, req.timeoutMs);
-  }
-
-  let res: Response;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      signal: AbortSignal.timeout(60000),
-      headers: {
-        "Content-Type": "application/json",
-        Referer: process.env.NEXT_PUBLIC_APP_URL || "https://scorpioedu.org",
-      },
-      body: payloadText,
-    });
-  } catch (fetchErr) {
-    await settleEstimate();
-    // The cause (timeout, DNS, TLS) stays in this message for server logs; callers only get a generic 502.
-    throw new AiProviderError(`AI provider request failed: ${errText(fetchErr)}`);
-  }
-
-  if (!res.ok) {
-    if (reservation) await settleBudget(adminDb, reservation, 0, 0);
-    throw new AiProviderError(`AI provider returned ${res.status}`);
-  }
-
-  let data: { usageMetadata?: GeminiUsageMetadata; candidates?: GeminiCandidate[] };
-  try {
-    data = await res.json();
-  } catch (parseErr) {
-    await settleEstimate();
-    throw new AiProviderError(`AI provider returned an unreadable body: ${errText(parseErr)}`);
-  }
-  if (!data.usageMetadata) {
-    if (reservation) {
-      console.warn(
-        "[AI] provider returned no usageMetadata; settling with the input-size estimate",
-      );
-      await settleEstimate();
-    }
-  } else if (reservation) {
-    await settleBudget(
-      adminDb,
-      reservation,
-      data.usageMetadata.promptTokenCount || 0,
-      (data.usageMetadata.candidatesTokenCount || 0) + (data.usageMetadata.thoughtsTokenCount || 0),
-    );
-  }
-  const candidate = data.candidates?.[0];
-  const text = candidate?.content?.parts?.map((p) => p.text).join("") || "";
-
-  const responseObj = {
-    text: () => text,
-    usageMetadata: data.usageMetadata || {
-      promptTokenCount: 0,
-      candidatesTokenCount: 0,
-      totalTokenCount: 0,
-    },
-    candidates: data.candidates || [],
-  };
-
-  return {
-    response: Promise.resolve(responseObj),
-  };
-}
-
-/**
- * Claude transport step: same budget semantics and error messages as the Gemini step above, same
- * response object shape. Network, timeout or unreadable reply settles the input estimate; a provider
- * HTTP status settles zero; success settles real usage. No provider body reaches the error.
- */
-async function callClaudeTransport(
-  payload: {
-    contents: GeminiContent[];
-    generationConfig: GeminiGenerationConfig & { maxOutputTokens: number };
-    systemInstruction?: GeminiContent;
-  },
-  claudeKey: string,
-  reservation: string | null,
-  settleEstimate: () => Promise<void>,
-  timeoutMs?: number,
-) {
-  const systemText = payload.systemInstruction?.parts
-    ?.map((p) => (typeof p?.text === "string" ? p.text : ""))
-    .join("");
-
   let result: Awaited<ReturnType<typeof callClaude>>;
   try {
-    result = await callClaude(
-      { contents: payload.contents, systemText, generationConfig: payload.generationConfig },
-      claudeKey,
-      timeoutMs,
-    );
+    result = await callClaude(payload, req.timeoutMs);
   } catch (claudeErr) {
+    // Credentials or configuration changed during the reservation. No request went out.
+    if (claudeErr instanceof AiProviderError) {
+      if (reservation) await settleBudget(adminDb, reservation, 0, 0);
+      throw claudeErr;
+    }
     const kind = classifyClaudeError(claudeErr);
     if (kind.kind === "status") {
       if (reservation) await settleBudget(adminDb, reservation, 0, 0);
@@ -309,7 +176,7 @@ async function callClaudeTransport(
   }
 
   const text = result.text;
-  const usageMetadata: GeminiUsageMetadata = result.usage
+  const usageMetadata: AiUsageMetadata = result.usage
     ? {
         promptTokenCount: result.usage.input,
         candidatesTokenCount: result.usage.output,
@@ -317,7 +184,7 @@ async function callClaudeTransport(
         totalTokenCount: result.usage.input + result.usage.output,
       }
     : { promptTokenCount: 0, candidatesTokenCount: 0, totalTokenCount: 0 };
-  const candidates: GeminiCandidate[] = [
+  const candidates: AiCandidate[] = [
     { content: { parts: [{ text }] }, finishReason: result.finishReason },
   ];
 
@@ -333,15 +200,15 @@ async function callClaudeTransport(
 }
 
 export const model = {
-  generateContent: (request: string | GeminiRequest) => callGeminiDirect(request),
-  startChat: (options?: GeminiChatOptions) => {
-    const history: GeminiContent[] = [...(options?.history || [])];
+  generateContent,
+  startChat: (options?: AiChatOptions) => {
+    const history: AiContent[] = [...(options?.history || [])];
     return {
-      async sendMessage(prompt: string | GeminiContent) {
-        const userMsg: GeminiContent =
+      async sendMessage(prompt: string | AiContent) {
+        const userMsg: AiContent =
           typeof prompt === "string" ? { role: "user", parts: [{ text: prompt }] } : prompt;
         const currentContents = [...history, userMsg];
-        const res = await callGeminiDirect({
+        const res = await generateContent({
           contents: currentContents,
           generationConfig: options?.generationConfig,
           safetySettings: options?.safetySettings,
@@ -358,6 +225,6 @@ export const model = {
   },
 };
 
-export type GeminiModel = typeof model;
+export type AiModel = typeof model;
 
 export const CONTEXT_WINDOW_SIZE = 10;

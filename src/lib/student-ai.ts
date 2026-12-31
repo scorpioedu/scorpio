@@ -1,7 +1,7 @@
 // Student AI is off unless a teacher turns it on for a class. The class doc stores `studentAi: true`
 // (written by PATCH /api/courses/{id}); a missing field means off, so every class that existed
 // before the setting starts off. It covers what a student can ask a model for: the Raise page,
-// hints on an assignment and Raise help in the notebook. Study, lessons and marking never use AI.
+// hints on an assignment and Raise help in the notebook. AI grade drafts require an additional opt-in.
 
 /** The field on courses/{id}. */
 export const STUDENT_AI_FIELD = "studentAi";

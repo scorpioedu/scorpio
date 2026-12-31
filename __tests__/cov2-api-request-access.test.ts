@@ -179,6 +179,29 @@ describe('request-access approve and reject', () => {
     expect(txUpdates).toEqual([{ path: 'accessRequests/r1', data: { status: 'approved', reviewedAt: 'SERVER_TS', generatedCode: body.code } }]);
   });
 
+  test('submitting and approving carry only a known warm-up, including pilot approvals', async () => {
+    const warmUpSlug = 'cart-collisions';
+    await call({ ...valid, warmUpSlug, message: '  collisions  ', setKey: '1Z' });
+    expect(txSets[0].data).toMatchObject({ warmUpSlug, message: 'collisions' });
+    expect(txSets[0].data).not.toHaveProperty('setKey');
+    listDocs = [{ id: 'r1', data: txSets[0].data }];
+    const listed = await (await call({ action: 'list' })).json();
+    expect(listed.requests[0].warmUpSlug).toBe(warmUpSlug);
+    docs.set('accessRequests/r1', txSets[0].data);
+    const approval = await call({ action: 'approve', id: 'r1', warmUpSlug: 'torque-angle', pilot: true });
+    expect(approval.status).toBe(200);
+    expect(txSets[1].data).toMatchObject({ warmUpSlug, isPilot: true, requestId: 'r1' });
+    expect(txSets[1].data).not.toHaveProperty('message');
+  });
+
+  test('unrecognized slugs cannot become suggestions at submission or approval', async () => {
+    await call({ ...valid, warmUpSlug: 'constructor' });
+    expect(txSets[0].data).not.toHaveProperty('warmUpSlug');
+    docs.set('accessRequests/r1', { ...txSets[0].data, warmUpSlug: '../4D' });
+    await call({ action: 'approve', id: 'r1' });
+    expect(txSets[1].data).not.toHaveProperty('warmUpSlug');
+  });
+
   test('reject without an id is 400', async () => {
     const res = await call({ action: 'reject' });
     expect(res.status).toBe(400);

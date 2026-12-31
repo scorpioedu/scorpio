@@ -47,6 +47,11 @@ describe('gradeResponse', () => {
     expect(out.usage).toEqual({ inputTokens: 0, outputTokens: 0 });
   });
 
+  it.each(['MAX_TOKENS', 'SAFETY'])('rejects a parseable but incomplete %s draft', async (finishReason) => {
+    generateContent.mockResolvedValue(resp({ candidates: [{ finishReason }] }));
+    await expect(gradeResponse('Give the net force on the cart', 'Zero due to balanced forces')).rejects.toThrow('manual review required');
+  });
+
   it('maps a SAFETY block to the generic manual-review error', async () => {
     generateContent.mockResolvedValue(resp({
       text: () => { throw new Error('blocked'); },

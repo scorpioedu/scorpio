@@ -1,6 +1,6 @@
 /**
- * What each AI company says it does with text sent through its API, for the privacy page and the
- * page for schools and families. These are the companies' own published statements, read on
+ * What Anthropic says it does with text sent through its API, for the privacy page and the
+ * page for schools and families. These are Anthropic's own published statements, read on
  * 8 December 2026; every line carries the page it came from so a reader can check it. Re-read the
  * sources before changing a line, and never state more than the source does (for example, do not
  * say text is "not kept at all").
@@ -47,24 +47,6 @@ export const PROVIDER_DATA_TERMS: Record<AiProviderId, { checkedOn: string; term
         source: {
           label: "Anthropic guidelines for organisations serving minors",
           href: "https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors",
-        },
-      },
-    ],
-  },
-  gemini: {
-    checkedOn: "December 8, 2026",
-    terms: [
-      {
-        term: "Training",
-        text: "Google's terms for the paid Gemini API say it does not use prompts or responses to improve its products.",
-        source: { label: "Gemini API terms", href: "https://ai.google.dev/gemini-api/terms" },
-      },
-      {
-        term: "How long it is kept",
-        text: "Google logs prompts and responses for a limited period to detect abuse. Its abuse-monitoring page gives 55 days.",
-        source: {
-          label: "Gemini API abuse monitoring",
-          href: "https://ai.google.dev/gemini-api/docs/usage-policies",
         },
       },
     ],

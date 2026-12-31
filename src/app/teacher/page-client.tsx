@@ -192,6 +192,7 @@ function toManagerClass(c: SelectedTeacherClass, teacherId: string): Course {
     curriculumId: c.curriculumId,
     assignmentDefaults: c.assignmentDefaults,
     studentAi: c.studentAi,
+    gradeDraftProvider: c.gradeDraftProvider,
     onPaper: c.onPaper,
   };
 }
@@ -540,7 +541,7 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
             {
               title: "10. AI in Scorpio",
               description:
-                "Reasoning belongs to the student and teacher. Our core uses no AI — numeric and multiple-choice answers are marked by plain code, and AI stays off for students unless you turn it on per class. When you use AI, it only drafts problems, rubrics and written grades for you to check first. Even when you turn Raise on, it is constrained specifically to protect human reasoning and refuses to think for students.",
+                "Scorpio checks multiple-choice answers and numbers it can read against the key without AI. Raise is off until you enable it for the class. If you also enable AI grade drafts, you review suggestions for written answers and numbers Scorpio cannot interpret before releasing grades.",
               icon: ShieldCheck,
               isSpecial: true,
             },

@@ -1,7 +1,7 @@
 // Copying course sets into a class with school-day due dates. Used by the first-run page and
 // /teacher/courses. The scheduling is pure; the network call is injected so it can be tested.
 import { scheduleDueDates } from "./first-run";
-import type { SchoolDayTest } from "./school-calendar";
+import { dayKey, isWeekday, type SchoolDayTest } from "./school-calendar";
 import { DEFAULT_SET_SIZE, MIN_SET_SIZE } from "@/data/curricula";
 import { invalidateTeacherAssignments } from "./teacher-portal-cache";
 
@@ -83,10 +83,15 @@ export function planAssignments(
   alreadyAssigned: ReadonlySet<string>,
   start: Date,
   spacing: number,
-  isSchoolDay?: SchoolDayTest,
+  isSchoolDay: SchoolDayTest = isWeekday,
+  keepStart = false,
 ): PlannedAssignment[] {
   const todo = sets.filter((s) => !alreadyAssigned.has(s.key));
-  const dates = scheduleDueDates(start, todo.length, spacing, isSchoolDay);
+  // A teacher can explicitly allow the requested first day. Later dates still use school days.
+  const calendar = keepStart
+    ? (d: Date) => dayKey(d) === dayKey(start) || isSchoolDay(d)
+    : isSchoolDay;
+  const dates = scheduleDueDates(start, todo.length, spacing, calendar);
   return todo.map((s, i) => ({ ...s, due: dates[i] }));
 }
 
@@ -122,6 +127,8 @@ export async function cloneSetToClass(
     // Keep the set's own title: students see it, and "(Copy)" means nothing to them.
     body: JSON.stringify({
       sourceId: item.sourceId,
+      // Scope duplicate protection to course sets. The general-purpose Copy action is independent.
+      ensureSingle: true,
       courseId,
       title: item.title,
       dueDate: item.due.toISOString(),
@@ -132,9 +139,11 @@ export async function cloneSetToClass(
     }),
   });
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || "Could not assign this unit.");
+  if (!res.ok) throw new Error(body?.error || "Could not assign this set.");
+  if (typeof body?.id !== "string" || !body.id)
+    throw new Error("Could not confirm this assignment.");
   invalidateTeacherAssignments();
-  return typeof body.id === "string" ? body.id : "";
+  return body.id;
 }
 
 /**

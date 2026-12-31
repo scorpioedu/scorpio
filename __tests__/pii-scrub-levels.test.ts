@@ -19,16 +19,22 @@ const EMAIL = 'zed.quill@school.edu';
 const ACADEMIC = 'pi = 3.14159265358979, due 2024-01-15, balance H2SO4 + 2NaOH -> Na2SO4 + 2H2O, list 300 200 1000 N, 01/15/2024';
 const WITH_EMAIL = `${ACADEMIC} contact ${EMAIL}`;
 
-const okBody = { candidates: [{ content: { parts: [{ text: '{"score":5,"questions":[]}' }] } }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 } };
+const okBody = {
+  content: [{ type: 'text', text: '{"score":5,"feedback":"ok","reasoning":"r","questions":[]}' }],
+  usage: { input_tokens: 1, output_tokens: 1 },
+};
 let bodies: string[] = [];
-beforeAll(() => { process.env.GEMINI_API_KEY = 'test-key-not-real'; });
+beforeAll(() => {
+  process.env.AI_PROVIDER = 'claude';
+  process.env.ANTHROPIC_API_KEY = 'test-key-not-real';
+});
 beforeEach(() => {
   bodies = [];
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   jest.spyOn(console, 'log').mockImplementation(() => undefined);
   jest.spyOn(global, 'fetch').mockImplementation((async (_u: unknown, init: { body: string }) => {
     bodies.push(init.body);
-    return { ok: true, status: 200, json: async () => okBody } as unknown as Response;
+    return Response.json(okBody);
   }) as typeof fetch);
 });
 afterEach(() => jest.restoreAllMocks());

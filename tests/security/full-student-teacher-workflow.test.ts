@@ -37,6 +37,7 @@ import { POST as createCourse } from '../../src/app/api/courses/route';
 import { PATCH as updateCourse } from '../../src/app/api/courses/[id]/route';
 import { POST as enroll } from '../../src/app/api/student/enrollment/route';
 import { POST as createAssignment, GET as getTeacherAssignment } from '../../src/app/api/assignments/route';
+import { PATCH as updateAssignment } from '../../src/app/api/assignments/[id]/route';
 import { POST as cloneAssignment } from '../../src/app/api/assignments/clone/route';
 import { POST as submitAssignment } from '../../src/app/api/submissions/route';
 import { POST as gradeSubmission } from '../../src/app/api/grade/route';
@@ -69,6 +70,7 @@ const apiReq = (
 describe('Full End-to-End Student-Teacher Workflow', () => {
   let env: RulesTestEnvironment;
   let originalFetch: typeof global.fetch;
+  let modelCalls = 0;
 
   const TEACHER_UID = 'e2e-teacher-1';
   const COLLEAGUE_UID = 'e2e-teacher-2';
@@ -86,13 +88,16 @@ describe('Full End-to-End Student-Teacher Workflow', () => {
   let submission2Id: string;
 
   beforeAll(async () => {
-    process.env.GEMINI_API_KEY = 'test-gemini-key';
+    process.env.AI_PROVIDER = 'claude';
+    process.env.ANTHROPIC_API_KEY = 'test-claude-key';
     process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET = 'demo-scorpio-security.appspot.com';
 
     originalFetch = global.fetch;
     global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
-      if (url.includes('generativelanguage.googleapis.com')) {
+      if (/generativelanguage|aiplatform/.test(url)) throw new Error('Unexpected Google AI request');
+      if (url === 'https://api.anthropic.com/v1/messages') {
+        modelCalls++;
         const bodyText = init?.body ? String(init.body) : '';
         let responsePayload: unknown = { text: 'Default AI response' };
 
@@ -123,12 +128,9 @@ describe('Full End-to-End Student-Teacher Workflow', () => {
 
         return new Response(
           JSON.stringify({
-            candidates: [{ content: { parts: [{ text: textStr }] }, finishReason: 'STOP' }],
-            usageMetadata: {
-              promptTokenCount: 120,
-              candidatesTokenCount: 80,
-              totalTokenCount: 200,
-            },
+            content: [{ type: 'text', text: textStr }],
+            stop_reason: 'end_turn',
+            usage: { input_tokens: 120, output_tokens: 80 },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
@@ -444,7 +446,7 @@ describe('Full End-to-End Student-Teacher Workflow', () => {
     expect(studentKeyAttempt.status).toBe(403);
 
     // Student asks Raise AI Tutor for a conceptual hint while working on Question 3
-    const askTutor = () =>
+    const askTutor = (id: string | null = assignmentId) =>
       tutorChat(
         apiReq('student/tutor', STUDENT_1_UID, {
           message: 'I am working on Question 3. How do I relate mass and acceleration to force?',
@@ -452,6 +454,7 @@ describe('Full End-to-End Student-Teacher Workflow', () => {
           role: 'student',
           mode: 'tutor',
           chatHistory: [],
+          assignmentId: id,
           assignmentContext: 'Question 3: A 5 kg block is accelerated at 3 m/s^2...',
         })
       );
@@ -468,6 +471,20 @@ describe('Full End-to-End Student-Teacher Workflow', () => {
       })
     );
     expect(turnOn.status).toBe(200);
+    // Hints requested when creating the assignment were clamped off while Raise was off.
+    // The teacher must now enable them for this particular assignment.
+    expect(studentAssignment.allowAIHelp).toBe(false);
+    const hintsOff = await askTutor();
+    expect(hintsOff.status).toBe(403);
+    expect((await hintsOff.json()).code).toBe('hints_off');
+    const allowHints = await updateAssignment(
+      apiReq(`assignments/${assignmentId}`, TEACHER_UID, { allowAIHelp: true }, 'PATCH')
+    );
+    expect(allowHints.status).toBe(200);
+    const unbound = await askTutor(null);
+    expect(unbound.status).toBe(403);
+    expect((await unbound.json()).code).toBe('hints_off');
+    expect(modelCalls).toBe(0);
     const tutorRes = await askTutor();
     expect(tutorRes.status).toBe(200);
     const tutorData = await tutorRes.json();
@@ -614,6 +631,22 @@ describe('Full End-to-End Student-Teacher Workflow', () => {
       getBytes(ref(clientStorage(TEACHER_UID), workPath))
     );
     expect(new TextDecoder().decode(downloadedBytes)).toContain('15 N');
+
+    // Raise and assignment hints do not opt the class into AI grade drafts.
+    const beforeGradeCalls = modelCalls;
+    const denied = await gradeSubmission(apiReq('grade', TEACHER_UID, { submissionId: submission1Id }));
+    expect(denied.status).toBe(403);
+    expect((await denied.json()).code).toBe('grade_drafts_off');
+    expect(modelCalls).toBe(beforeGradeCalls);
+    expect((await adminDb.collection('submission_drafts').doc(submission1Id).get()).exists).toBe(false);
+    await assertFails(
+      updateDoc(doc(clientDb(STUDENT_1_UID), 'courses', courseId), { gradeDraftProvider: 'claude' })
+    );
+    const optIn = (teacher: string, provider: string) =>
+      updateCourse(apiReq(`courses/${courseId}`, teacher, { gradeDraftProvider: provider }, 'PATCH'));
+    expect((await optIn(STUDENT_1_UID, 'claude')).status).toBe(403);
+    expect((await optIn(TEACHER_UID, 'gemini')).status).toBe(400);
+    expect((await optIn(TEACHER_UID, 'claude')).status).toBe(200);
 
     // Teacher triggers AI-assisted grading via POST /api/grade for Student 1. What the AI scores is
     // a draft for the teacher: nothing is final and the student sees none of it.
@@ -814,6 +847,18 @@ describe('Full End-to-End Student-Teacher Workflow', () => {
     const forked = (await adminDb.collection('assignments').doc(cloneBody.id).get()).data()!;
     expect(forked.teacherId).toBe(COLLEAGUE_UID);
     expect((await adminDb.collection('assignment_keys').doc(cloneBody.id).get()).exists).toBe(true);
+
+    // A colleague can read a shared portfolio but cannot send this student's chats for processing.
+    const beforePortfolioCalls = modelCalls;
+    const colleagueRequest = await generatePortfolio(
+      apiReq('teacher/network/portfolio', COLLEAGUE_UID, {
+        teacherId: COLLEAGUE_UID,
+        studentId: STUDENT_1_UID,
+        organizationId,
+      })
+    );
+    expect(colleagueRequest.status).toBe(403);
+    expect(modelCalls).toBe(beforePortfolioCalls);
 
     // Teacher compiles an AI Learning Portfolio for Student 1 based on Raise tutor sessions
     const portfolioRes = await generatePortfolio(

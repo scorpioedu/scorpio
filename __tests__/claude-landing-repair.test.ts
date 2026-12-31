@@ -66,14 +66,6 @@ const claudeReply = (text: string) =>
     }),
     { status: 200, headers: { "content-type": "application/json", "x-should-retry": "false" } },
   );
-const geminiReply = (text: string) =>
-  new Response(
-    JSON.stringify({
-      candidates: [{ content: { parts: [{ text }] }, finishReason: "STOP" }],
-      usageMetadata: { promptTokenCount: 30, candidatesTokenCount: 12, totalTokenCount: 42 },
-    }),
-    { status: 200, headers: { "content-type": "application/json" } },
-  );
 const post = () =>
   landingChatPost(
     new NextRequest("https://scorpio.test/api/chat/landing", {
@@ -196,20 +188,14 @@ describe("landing chat diagram repair", () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
-  test("on Gemini a failed diagram is dropped with no second call, as before", async () => {
-    fetchSpy = jest
-      .spyOn(global, "fetch")
-      .mockImplementation(async () => geminiReply(withDiagram(BAD)));
-    const res = await post();
-    expect(res.status).toBe(200);
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(String(fetchSpy.mock.calls[0][0])).toContain("googleapis");
-    expect((await res.json()).text).toBe("Here is the setup:\n\nWhat forces act on the block?");
-    expect(mockReserve).toHaveBeenCalledTimes(1);
-    // The time limit option is ours, not Google's: it is never sent.
-    expect(String((fetchSpy.mock.calls[0][1] as { body?: unknown }).body)).not.toContain(
-      "timeoutMs",
-    );
-    expect(timeoutSpy.mock.calls.map((c) => c[0])).toEqual([60000]);
-  });
+  test.each([undefined, "gemini"])(
+    "provider %s cannot use a legacy key or start a repair",
+    async (provider) => {
+      if (provider) process.env.AI_PROVIDER = provider;
+      fetchSpy = jest.spyOn(global, "fetch").mockRejectedValue(new Error("unexpected provider"));
+      expect((await post()).status).toBeGreaterThanOrEqual(400);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(mockReserve).not.toHaveBeenCalled();
+    },
+  );
 });

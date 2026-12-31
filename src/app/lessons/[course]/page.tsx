@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PublicAnalytics } from "@/components/public-analytics";
 import { notFound } from "next/navigation";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
@@ -45,6 +46,7 @@ export default async function CourseLessonsPage({ params }: Params) {
 
   return (
     <div data-lessons-enter>
+      <PublicAnalytics lessonHref={course.href} />
       <JsonLd
         data={[
           {

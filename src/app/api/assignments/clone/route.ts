@@ -1,5 +1,5 @@
 import { pickSetProblems } from "@/lib/set-pick";
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { classOnPaper, PAPER_CLASS_MESSAGE } from "@/lib/class-mode";
 import { withAuthorizedRequest } from "@/lib/auth-verify";
@@ -43,7 +43,7 @@ const COPIED_FIELDS = [
 const SOLUTIONS = "assignment_solutions";
 
 /**
- * POST /api/assignments/clone { sourceId, courseId?, title?, dueDate?, count?, pick?, hidden? } -> { id }
+ * POST /api/assignments/clone { sourceId, courseId?, title?, dueDate?, count?, pick?, hidden?, ensureSingle? } -> { id }
  * Copies an assignment the caller can read (own, global, or shared with their network) into a new
  * private assignment they own. The answer key is copied server-side (assignment_keys/{sourceId} ->
  * assignment_keys/{newId}) and is never returned. Everyone may copy their own assignments, every
@@ -81,6 +81,8 @@ export const POST = withAuthorizedRequest(
 
     const isCourseSet =
       source.visibility === "global" && typeof source.curriculumSetKey === "string";
+    if (parsed.data.ensureSingle && (!courseId || !isCourseSet))
+      return NextResponse.json({ error: "Choose a class and a published set." }, { status: 400 });
     let split: ReturnType<typeof splitAssignmentQuestions>;
     let rubric: string;
     let totalPoints: number | undefined;
@@ -146,8 +148,15 @@ export const POST = withAuthorizedRequest(
     if (totalPoints !== undefined) copied.totalPoints = totalPoints;
     if (apTopics !== undefined) copied.apTopics = apTopics;
     const ref = adminDb.collection("assignments").doc();
-    const batch = adminDb.batch();
-    batch.set(ref, {
+    // Compare the confirmed plan, never the newly randomized question ids. A retry
+    // with changed choices must not silently report a different assignment as saved.
+    const selection = parsed.data.ensureSingle
+      ? createHash("sha256")
+          .update(JSON.stringify([sourceId, title, dueDate, count, pick, !!hidden, !!readFirst]))
+          .digest("hex")
+      : null;
+    const assignment = {
+      ...(selection ? { setSelection: selection } : {}),
       ...copied,
       // The source's own title: students see it, and a "(Copy)" suffix means nothing to them.
       title:
@@ -176,17 +185,63 @@ export const POST = withAuthorizedRequest(
       createdAt: new Date(),
       ...(hidden ? { archivedAt: new Date() } : {}),
       ...(readFirst ? { readFirst: true } : {}),
-    });
-    batch.set(adminDb.collection("assignment_keys").doc(ref.id), {
-      answers: split.answers,
-      ...(Object.keys(split.distractors).length ? { distractors: split.distractors } : {}),
-      rubric,
-      teacherId: caller.uid,
-    });
-    if (Object.keys(solutions).length)
-      batch.set(adminDb.collection(SOLUTIONS).doc(ref.id), { solutions, teacherId: caller.uid });
-    if (source.teacherId !== caller.uid)
-      batch.update(sourceRef, { forkCount: adminFieldWithValue.increment(1) });
+    };
+    const writeCopy = (batch: {
+      set(ref: FirebaseFirestore.DocumentReference, data: FirebaseFirestore.DocumentData): void;
+      update(ref: FirebaseFirestore.DocumentReference, data: FirebaseFirestore.DocumentData): void;
+    }) => {
+      batch.set(ref, assignment);
+      batch.set(adminDb.collection("assignment_keys").doc(ref.id), {
+        answers: split.answers,
+        ...(Object.keys(split.distractors).length ? { distractors: split.distractors } : {}),
+        rubric,
+        teacherId: caller.uid,
+      });
+      if (Object.keys(solutions).length)
+        batch.set(adminDb.collection(SOLUTIONS).doc(ref.id), { solutions, teacherId: caller.uid });
+      if (source.teacherId !== caller.uid)
+        batch.update(sourceRef, { forkCount: adminFieldWithValue.increment(1) });
+    };
+
+    if (selection && courseId) {
+      // The shared class write serializes simultaneous creates even when the query
+      // initially returns no rows. A lost response reuses the first copy, including
+      // its original key and solutions. Other classes and ordinary forks are independent.
+      const classRef = adminDb.collection("courses").doc(courseId);
+      const copies = adminDb
+        .collection("assignments")
+        .where("courseId", "==", courseId)
+        .where("curriculumSetKey", "==", source.curriculumSetKey);
+      return adminDb.runTransaction(async (tx) => {
+        const current = (await tx.get(classRef)).data();
+        if (current?.teacherId !== caller.uid)
+          return NextResponse.json({ error: "Invalid class" }, { status: 403 });
+        if (classOnPaper(current))
+          return NextResponse.json({ error: PAPER_CLASS_MESSAGE }, { status: 409 });
+
+        const existing = await tx.get(copies);
+        for (const doc of existing.docs) {
+          const copy = doc.data();
+          if (copy.teacherId !== caller.uid || copy.curriculumId !== source.curriculumId) continue;
+          if (!!copy.archivedAt === !!hidden && copy.setSelection === selection)
+            return NextResponse.json({ id: doc.id });
+          if (!copy.archivedAt)
+            return NextResponse.json(
+              {
+                error:
+                  "This set is already assigned. Open Course to review its problems and due date.",
+              },
+              { status: 409 },
+            );
+        }
+        tx.update(classRef, { lastSetCreatedAt: new Date() });
+        writeCopy(tx);
+        return NextResponse.json({ id: ref.id });
+      });
+    }
+
+    const batch = adminDb.batch();
+    writeCopy(batch);
     await batch.commit();
     return NextResponse.json({ id: ref.id });
   },

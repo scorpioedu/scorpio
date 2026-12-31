@@ -12,6 +12,18 @@ const REPORT_FIELDS = [
   "disposition",
 ] as const;
 
+// Both invite codes and class codes can live in the path. Keep just the origin for
+// diagnosis, including on same-origin violations, and discard opaque or malformed URLs.
+function reportOrigin(value: unknown): string {
+  if (typeof value !== "string") return "";
+  if (["inline", "eval", "wasm-eval", "data", "blob"].includes(value)) return value;
+  try {
+    return clean(new URL(value).origin);
+  } catch {
+    return "";
+  }
+}
+
 function clean(value: unknown): string {
   if (typeof value !== "string") return "";
   // Drop query string and fragment (may carry tokens or PII), strip control characters, cap length.
@@ -28,7 +40,10 @@ export function summariseCspReport(body: unknown): string | null {
   const report = (body as Record<string, unknown>)["csp-report"];
   if (typeof report !== "object" || report === null) return null;
   const fields = report as Record<string, unknown>;
-  return REPORT_FIELDS.map((name) => `${name}=${clean(fields[name])}`).join(" ");
+  return REPORT_FIELDS.map((name) => {
+    const format = name.endsWith("-uri") ? reportOrigin : clean;
+    return `${name}=${format(fields[name])}`;
+  }).join(" ");
 }
 
 let windowStart = 0;

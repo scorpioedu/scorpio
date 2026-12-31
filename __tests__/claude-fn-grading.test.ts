@@ -1,7 +1,4 @@
-// The AI_PROVIDER switch in functions/src/grading.ts: with "claude" the grading call goes through
-// @anthropic-ai/sdk (mocked here), and with the switch unset the Vertex @google/genai path is used and
-// Anthropic is never constructed. Same in-memory fakes as cov-functions-grading.test.ts.
-const mockGenerate = jest.fn();
+// Anthropic-only Firebase grading. Mock the worker SDK so no provider is contacted.
 const mockCreate = jest.fn();
 const mockAnthropicOptions: unknown[] = [];
 const mockState: { db?: unknown } = {};
@@ -24,11 +21,6 @@ jest.mock(
   }),
 );
 // Resolve like functions/src/grading.ts does (bare specifier, honours the package's "exports"), or the mock is missed.
-jest.mock(require.resolve("@google/genai", { paths: [`${__dirname}/../functions`] }), () => ({
-  GoogleGenAI: jest.fn().mockImplementation(() => ({
-    models: { generateContent: (...a: unknown[]) => mockGenerate(...a) },
-  })),
-}));
 jest.mock(require.resolve("@anthropic-ai/sdk", { paths: [`${__dirname}/../functions`] }), () => {
   // The real error classes, so the code's instanceof checks are exercised as in production.
   const actual = jest.requireActual(mockSdkPath);
@@ -137,7 +129,9 @@ type Runnable = { run: (event: unknown) => Promise<unknown> };
 let db: FakeDb;
 
 const seed = () => {
+  db.seed("courses/c1", { teacherId: "t1", studentAi: true, gradeDraftProvider: "claude" });
   db.seed("users/stu", {
+    courseId: "c1",
     role: "student",
     organizationId: "org1",
     teacherId: "t1",
@@ -151,6 +145,8 @@ const seed = () => {
     aiUsageMonth: currentUsageMonth(),
   });
   db.seed("assignments/a1", {
+    courseId: "c1",
+    teacherId: "t1",
     gradingType: "ai",
     questions: [
       {
@@ -211,7 +207,6 @@ beforeEach(() => {
   db = new FakeDb();
   mockState.db = db;
   seed();
-  mockGenerate.mockReset();
   mockCreate.mockReset();
   mockAnthropicOptions.length = 0;
   AnthropicCtor().mockClear();
@@ -227,31 +222,61 @@ afterAll(() => {
 
 const AnthropicCtor = () => jest.requireMock<{ default: jest.Mock }>(mockSdkPath).default;
 
-describe("AI_PROVIDER unset: the Vertex Gemini path, unchanged", () => {
-  test("grading uses the Google client and never constructs Anthropic", async () => {
-    mockGenerate.mockResolvedValue({
-      text: graderJson(7),
-      usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 100, thoughtsTokenCount: 50 },
-    });
+describe("fail closed unless Claude is selected and approved", () => {
+  test.each([undefined, "", "gemini", "Claude", "unknown"])(
+    "AI_PROVIDER=%s never starts a client or reserves credit, even with a key",
+    async (provider) => {
+      if (provider !== undefined) process.env.AI_PROVIDER = provider;
+      process.env.ANTHROPIC_API_KEY = "test-placeholder";
+      await grade();
+      expect(AnthropicCtor()).not.toHaveBeenCalled();
+      expect(mockCreate).not.toHaveBeenCalled();
+      expect(reservations()).toHaveLength(0);
+      expect(sub()).toMatchObject({ graded: false, status: "pending_review" });
+      expect(sub().score).toBeUndefined();
+      expect(draftOf().q1).toBeUndefined();
+    },
+  );
+
+  test("an earlier provider's approval cannot authorize Anthropic", async () => {
+    process.env.AI_PROVIDER = "claude";
+    process.env.ANTHROPIC_API_KEY = "test-placeholder";
+    db.seed("courses/c1", { teacherId: "t1", studentAi: true, gradeDraftProvider: "gemini" });
     await grade();
-    expect(mockGenerate).toHaveBeenCalledTimes(1);
-    expect(mockGenerate.mock.calls[0][0].model).toBe("gemini-3.8-flash");
     expect(AnthropicCtor()).not.toHaveBeenCalled();
-    expect(mockCreate).not.toHaveBeenCalled();
-    expect(draftOf().q1).toMatchObject({ score: 7, feedback: "fb7" });
+    expect(reservations()).toHaveLength(0);
+    expect(sub()).toMatchObject({ graded: false, status: "pending_review" });
   });
 
-  test('AI_PROVIDER="gemini" also stays on Google, even with an Anthropic key present', async () => {
-    process.env.AI_PROVIDER = "gemini";
-    process.env.ANTHROPIC_API_KEY = "test-placeholder";
-    mockGenerate.mockResolvedValue({
-      text: graderJson(5),
-      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10 },
-    });
-    await grade();
-    expect(mockGenerate).toHaveBeenCalledTimes(1);
-    expect(AnthropicCtor()).not.toHaveBeenCalled();
-  });
+  test.each(["unset provider", "missing key", "blank key", "API error", "truncated response"])(
+    "%s preserves local scores in a mixed submission and never gives an unavailable answer zero",
+    async (scenario) => {
+      if (scenario !== "unset provider") process.env.AI_PROVIDER = "claude";
+      if (scenario !== "missing key")
+        process.env.ANTHROPIC_API_KEY = scenario === "blank key" ? "  " : "test-placeholder";
+      const assignment = db.store.get("assignments/a1")!;
+      (assignment.questions as Doc[]).push({
+        id: "q2",
+        type: "multiple-choice",
+        text: "Pick",
+        correctAnswer: "A",
+        points: 5,
+      });
+      (sub().answers as Doc[]).push({ questionId: "q2", answer: "A" });
+      if (scenario === "API error") mockCreate.mockRejectedValue(new Error("outage"));
+      if (scenario === "truncated response")
+        mockCreate.mockResolvedValue(claudeReply(graderJson(0), { stop_reason: "max_tokens" }));
+      await grade();
+      const requested = scenario === "API error" || scenario === "truncated response";
+      expect(mockCreate).toHaveBeenCalledTimes(requested ? 1 : 0);
+      expect(reservations()).toHaveLength(requested ? 1 : 0);
+      expect(sub()).toMatchObject({ status: "pending_review", graded: false, earnedPoints: 5 });
+      expect((sub().answers as Doc[])[0]).not.toHaveProperty("score");
+      expect((sub().answers as Doc[])[1]).toMatchObject({ score: 5 });
+      expect(sub().score).toBeUndefined();
+      expect(draftOf().q1).toBeUndefined();
+    },
+  );
 });
 
 describe('AI_PROVIDER="claude"', () => {
@@ -263,7 +288,6 @@ describe('AI_PROVIDER="claude"', () => {
   test("sends model, system + JSON-only line, one user turn, max_tokens 1024, thinking disabled and no sampling params", async () => {
     mockCreate.mockResolvedValue(claudeReply(graderJson(8)));
     await grade();
-    expect(mockGenerate).not.toHaveBeenCalled();
     expect(mockCreate).toHaveBeenCalledTimes(1);
     const [body, requestOptions] = mockCreate.mock.calls[0];
     expect(body.model).toBe("claude-haiku-5-5");
@@ -281,23 +305,26 @@ describe('AI_PROVIDER="claude"', () => {
     expect(body.messages).toHaveLength(1);
     expect(body.messages[0].role).toBe("user");
     expect(body.messages[0].content).toContain("Rayleigh scattering");
-    // Student name scrubbed before it leaves, as on the Gemini path.
+    // Student name scrubbed before it leaves.
     expect(body.messages[0].content).not.toMatch(/Zed Quux/);
     expect(requestOptions.signal).toBeInstanceOf(AbortSignal);
     // Client built lazily with the secret, a bounded timeout and one retry.
     expect(AnthropicCtor()).toHaveBeenCalledTimes(1);
     const opts = mockAnthropicOptions[0] as Record<string, unknown>;
     expect(opts.apiKey).toBe("test-placeholder");
+    expect(opts.baseURL).toBe("https://api.anthropic.com");
+    expect(opts.logLevel).toBe("off");
+    expect(opts.openTelemetry).toBe(false);
     expect(opts.maxRetries).toBe(1);
     expect(opts.timeout as number).toBeLessThanOrEqual(120_000);
     expect(draftOf().q1).toMatchObject({ score: 8, feedback: "fb8", reasoning: "why8" });
   });
 
-  test("AI_MODEL overrides the model id", async () => {
+  test("an AI_MODEL override cannot bypass the disclosed and metered model", async () => {
     process.env.AI_MODEL = "claude-haiku-5-5-custom";
     mockCreate.mockResolvedValue(claudeReply(graderJson(8)));
     await grade();
-    expect(mockCreate.mock.calls[0][0].model).toBe("claude-haiku-5-5-custom");
+    expect(mockCreate.mock.calls[0][0].model).toBe("claude-haiku-5-5");
   });
 
   test("usage settles the reservation: cached prompt tokens count as input, output_tokens as output", async () => {
@@ -399,7 +426,6 @@ describe('AI_PROVIDER="claude"', () => {
     await grade();
     expect(AnthropicCtor()).not.toHaveBeenCalled();
     expect(mockCreate).not.toHaveBeenCalled();
-    expect(mockGenerate).not.toHaveBeenCalled();
     expect(sub()).toMatchObject({
       status: "pending_review",
       gradingError: "AI grading unavailable; teacher review required",
@@ -420,10 +446,6 @@ describe("the grading provider is logged so a Vercel/Functions split is visible"
 
   test("logs the provider on first grading and whenever the switch changes, never per submission", async () => {
     process.env.ANTHROPIC_API_KEY = "test-placeholder";
-    mockGenerate.mockResolvedValue({
-      text: graderJson(6),
-      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10 },
-    });
     mockCreate.mockResolvedValue(claudeReply(graderJson(6)));
 
     delete process.env.AI_PROVIDER;
@@ -438,6 +460,6 @@ describe("the grading provider is logged so a Vercel/Functions split is visible"
     (logger.info as jest.Mock).mockClear();
     delete process.env.AI_PROVIDER;
     await gradeFresh();
-    expect(providerLogs()).toEqual([["Grading AI provider", { provider: "gemini" }]]);
+    expect(providerLogs()).toEqual([["Grading AI provider", { provider: "disabled" }]]);
   });
 });

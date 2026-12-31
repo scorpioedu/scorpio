@@ -12,7 +12,7 @@ function post(body: string) {
 
 const report = {
   "csp-report": {
-    "document-uri": "https://example.test/login?token=secret#frag",
+    "document-uri": "https://example.test/join/class/DEMO-CODE?token=secret#frag",
     "violated-directive": "script-src-elem",
     "effective-directive": "script-src-elem",
     "blocked-uri": "https://evil.test/x.js?email=a@b.c",
@@ -34,7 +34,9 @@ describe("POST /api/csp-report", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     const line = String(warn.mock.calls[0][0]);
     expect(line).toContain("violated-directive=script-src-elem");
-    expect(line).toContain("blocked-uri=https://evil.test/x.js");
+    expect(line).toContain("blocked-uri=https://evil.test ");
+    expect(line).toContain("document-uri=https://example.test ");
+    expect(line).not.toContain("DEMO-CODE");
     expect(line).not.toContain("secret");
     expect(line).not.toContain("a@b.c");
     expect(line).not.toContain("\n");

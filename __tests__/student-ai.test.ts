@@ -107,6 +107,22 @@ describe("the class setting", () => {
     expect(classStudentAiOn(course)).toBe(on);
   });
 
+  test("requires a separate provider choice and clears it permanently when Raise is revoked", async () => {
+    mockUid = "t1";
+    seed({});
+    const patch = (body: Data) => coursePatch(post("/api/courses/c1", body, "PATCH"));
+    expect((await patch({ gradeDraftProvider: "claude" })).status).toBe(409);
+    expect((await patch({ studentAi: true })).status).toBe(200);
+    expect(mockDocs.get("courses/c1")?.gradeDraftProvider).toBeUndefined();
+    expect((await patch({ gradeDraftProvider: "unknown" })).status).toBe(400);
+    expect((await patch({ gradeDraftProvider: "gemini" })).status).toBe(400);
+    expect((await patch({ gradeDraftProvider: "claude" })).status).toBe(200);
+    expect(mockDocs.get("courses/c1")?.gradeDraftProvider).toBe("claude");
+    await patch({ studentAi: false });
+    await patch({ studentAi: true });
+    expect(mockDocs.get("courses/c1")?.gradeDraftProvider).toBeNull();
+  });
+
   test("the class update accepts studentAi as a boolean only", () => {
     expect(updateCourseBody.safeParse({ studentAi: true }).success).toBe(true);
     expect(updateCourseBody.safeParse({ studentAi: false }).success).toBe(true);
@@ -265,13 +281,17 @@ describe("POST /api/student/tutor", () => {
 
     test("is given when the class has Raise on and the assignment allows hints", async () => {
       seed({ studentAi: true });
-      mockDocs.set("assignments/a1", { teacherId: "t1", allowAIHelp: true });
+      mockDocs.set("assignments/a1", { courseId: "c1", teacherId: "t1", allowAIHelp: true });
       const res = await tutorPost(post("/api/student/tutor", hint));
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ response: "hint" });
     });
 
     test.each([
+      [
+        "the assignment is in a different class",
+        { teacherId: "t1", courseId: "c2", allowAIHelp: true },
+      ],
       ["the assignment has hints off", { teacherId: "t1", allowAIHelp: false }],
       ["the assignment never set hints", { teacherId: "t1" }],
       ["the assignment is another teacher's", { teacherId: "t2", allowAIHelp: true }],
@@ -282,6 +302,13 @@ describe("POST /api/student/tutor", () => {
       const res = await tutorPost(post("/api/student/tutor", hint));
       expect(res.status).toBe(403);
       expect((await res.json()).code).toBe("hints_off");
+      expect(mockSolve).not.toHaveBeenCalled();
+    });
+
+    test("is refused for unbound assignment context", async () => {
+      seed({ studentAi: true });
+      const res = await tutorPost(post("/api/student/tutor", { ...hint, assignmentId: null }));
+      expect(res.status).toBe(403);
       expect(mockSolve).not.toHaveBeenCalled();
     });
 

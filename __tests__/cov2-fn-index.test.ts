@@ -82,7 +82,6 @@ jest.mock("../functions/src/lib/email", () => ({
     return sent;
   },
 }));
-jest.mock("@google/genai", () => ({ GoogleGenAI: jest.fn() }), { virtual: true });
 
 import * as logger from "../functions/node_modules/firebase-functions/lib/logger/index.js";
 import * as fns from "../functions/src/index";

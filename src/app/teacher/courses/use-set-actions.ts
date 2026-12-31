@@ -10,21 +10,18 @@ import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { DEFAULT_SET_SIZE, getCurriculum, type Curriculum } from "@/data/curricula";
 import {
   cloneSetToClass,
-  planAssignments,
   restoresArchived,
   runAssignments,
   type AssignableSet,
   type PlannedAssignment,
 } from "@/lib/assign-sets";
-import type { ClassAssignment, RoadmapSet, RoadmapUnit } from "@/lib/curriculum-roadmap";
+import type { ClassAssignment, RoadmapSet } from "@/lib/curriculum-roadmap";
 import {
   isDefaultPlan,
   toggleSkipped,
-  withPaper,
   withSkipped,
   type CurriculumPlan,
 } from "@/lib/curriculum-plan";
-import type { SchoolDayTest } from "@/lib/school-calendar";
 import { loadClassAssignments } from "@/lib/curriculum-client";
 import { dueParam, updateAssignment } from "@/lib/assignment-actions";
 import { invalidateTeacherAssignments } from "@/lib/teacher-portal-cache";
@@ -36,8 +33,6 @@ import { shortDate, type CourseData } from "./use-course-data";
 export interface Assigning {
   label: string;
   sets: AssignableSet[];
-  /** Unit to re-plan from on a fresh read; absent for a single set. */
-  unit?: RoadmapUnit;
 }
 
 export interface SetRowActions {
@@ -77,9 +72,6 @@ export function useSetActions({
   curriculum,
   follows,
   plan,
-  startDate,
-  spacing,
-  isSchoolDay,
   openAssign,
   closeAssign,
 }: {
@@ -88,10 +80,6 @@ export function useSetActions({
   /** The class follows this course, so it has a plan that can be changed. */
   follows: boolean;
   plan: CurriculumPlan | null;
-  /** First due date for a unit assigned from the dialog. */
-  startDate: Date | null;
-  spacing: number;
-  isSchoolDay: SchoolDayTest;
   openAssign: (target: Assigning) => void;
   closeAssign: () => void;
 }) {
@@ -124,7 +112,7 @@ export function useSetActions({
 
   /** Assign what the dialog confirmed (a unit, the rest of one, or a single set). */
   async function assign(target: Assigning, planned: PlannedAssignment[]) {
-    if (!selected || !user || !startDate) return;
+    if (!selected || !user || !planned.length) return;
     setBusy("assign");
     setError("");
     // Fresh read, so a set assigned elsewhere (or in another tab) is not copied twice.
@@ -138,19 +126,8 @@ export function useSetActions({
           .filter((a) => a.archived && a.id)
           .map((a) => [String(a.curriculumSetKey), { id: a.id!, questionCount: a.questionCount }]),
       );
-      if (planned.some((p) => have.has(p.key)))
-        todo = planAssignments(target.sets, have, startDate, spacing, isSchoolDay).map(
-          // The re-plan keeps the number of problems, the problems and the reading the teacher chose.
-          (p): PlannedAssignment => {
-            const chosen = planned.find((x) => x.key === p.key);
-            return {
-              ...p,
-              ...(planned[0]?.count === undefined ? {} : { count: planned[0].count }),
-              ...(chosen?.pick ? { pick: chosen.pick } : {}),
-              ...(planned[0]?.readFirst ? { readFirst: true } : {}),
-            };
-          },
-        );
+      // An already saved set must not pull every later due date earlier on retry.
+      todo = planned.filter((item) => !have.has(item.key));
     } catch {
       /* keep the plan the teacher confirmed */
     }
@@ -181,10 +158,8 @@ export function useSetActions({
       );
       closeAssign();
     } catch (e) {
-      closeAssign();
-      setError(
-        `${message(e, "Could not assign.")} Press assign again to continue; sets already assigned are kept.`,
-      );
+      invalidateTeacherAssignments(user.uid);
+      return message(e, "Could not confirm this assignment.");
     } finally {
       await data.refreshClass();
       setBusy(null);

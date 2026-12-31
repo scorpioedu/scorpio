@@ -10,6 +10,7 @@ import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
 import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { errorMessage } from "@/lib/error-utils";
+import { warmUpIntent } from "@/lib/warm-up-intent";
 import { inviteAuthPath } from "@/lib/onboarding-links";
 import { cn } from "@/lib/utils";
 import { useAdminOverview } from "@/components/admin/admin-data";
@@ -27,6 +28,7 @@ interface AccessRequest {
   role: string;
   message: string | null;
   courses?: string[];
+  warmUpSlug?: string;
   pilotInterest?: boolean;
   status: "pending" | "approved" | "rejected";
   createdAt: string | null;
@@ -112,6 +114,7 @@ function RequestRow({
 }) {
   const [open, setOpen] = useState(r.status === "pending");
   const [confirmReject, setConfirmReject] = useState(false);
+  const intent = warmUpIntent(r.warmUpSlug);
 
   return (
     <li className="px-4 py-3">
@@ -170,6 +173,7 @@ function RequestRow({
             </span>
             <span>Submitted: {r.createdAt ? new Date(r.createdAt).toLocaleString() : "—"}</span>
             {r.reviewedAt && <span>Reviewed: {new Date(r.reviewedAt).toLocaleString()}</span>}
+            {intent && <span>Requested set: AP Physics 1 · {intent.setKey}</span>}
             {r.courses && r.courses.length > 0 && <span>Teaches: {r.courses.join(", ")}</span>}
           </div>
 

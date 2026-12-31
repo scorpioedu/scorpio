@@ -101,7 +101,7 @@ type Json = { error?: string; requestId?: string; response?: string; [key: strin
 const json = async (res: Response) => res.json() as Promise<Json>;
 
 const PROVIDER_SECRET =
-  'GEMINI-RAW-BODY {"error":{"message":"API key expired","status":"PERMISSION_DENIED"}}';
+  'ANTHROPIC-RAW-BODY {"error":{"message":"API key expired","status":"PERMISSION_DENIED"}}';
 const STACK_MARK = "at Object.<anonymous> (/srv/app/secret/file.ts:1:1)";
 const leaky = () =>
   Object.assign(new Error(`${PROVIDER_SECRET} ${STACK_MARK}`), {
@@ -111,7 +111,7 @@ const leaky = () =>
 const expectNoLeak = (res: Json) => {
   const text = JSON.stringify(res);
   for (const needle of [
-    "GEMINI-RAW-BODY",
+    "ANTHROPIC-RAW-BODY",
     "PERMISSION_DENIED",
     "API key",
     "FIRESTORE-INTERNAL",

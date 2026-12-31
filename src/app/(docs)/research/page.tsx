@@ -11,7 +11,7 @@ import { MarkdownRenderer } from "@/components/markdown-renderer";
 import CostComparisonChart from "@/components/admin/cost-comparison-chart";
 import { DocHeader, DocSection, DocList, docLink } from "@/components/docs-prose";
 import { LayerStack } from "@/components/docs-figures";
-import { activeProviderInfo, usd } from "@/lib/ai/provider-info";
+import { activeProviderInfo, ratesPhrase } from "@/lib/ai/provider-info";
 import { freeMonthly, minimumTopUp } from "@/lib/public-pricing";
 import { publicPageMetadata } from "@/lib/public-metadata";
 
@@ -32,14 +32,7 @@ export const metadata: Metadata = publicPageMetadata({
 
 const aiProvider = activeProviderInfo();
 
-/** Current rates for the billing sentence below (not the study's baseline arm, which stays Gemini). */
-const zeroMarkupRates = (() => {
-  const [now, later] = aiProvider.schedule;
-  const head = `${usd(now.input)} per 1M input tokens and ${usd(now.output)} per 1M output tokens, ${aiProvider.company} ${aiProvider.model} rates`;
-  return later
-    ? `${head} through 31 December 2026, then ${usd(later.input)} and ${usd(later.output)} from 1 January 2027.`
-    : `${head}.`;
-})();
+const zeroMarkupRates = `${ratesPhrase(aiProvider)} at ${aiProvider.company}’s ${aiProvider.model} rates.`;
 
 export default function ResearchPage() {
   const researchHighlights = [
@@ -148,7 +141,7 @@ export default function ResearchPage() {
       breakdown: "Blinded holistic scoring on stratified 30-item subset",
     },
     {
-      category: "AI Model",
+      category: "Original study model",
       count: "Gemini 3.8 Flash",
       breakdown: "Inference-time constraint layering (no fine-tuning)",
     },
@@ -332,15 +325,14 @@ export default function ResearchPage() {
 
       <DocSection id="costs" number={7} title="Cost transparency and scaling">
         <p>
-          Scorpio charges for AI usage at {aiProvider.company}’s token rates, with no markup.
-          The examples below show how the number and length of requests affect monthly costs.
+          Scorpio charges for AI usage at {aiProvider.company}’s token rates, with no markup. The
+          examples below show how the number and length of requests affect monthly costs.
         </p>
         <DocList
           items={[
             {
               term: "Network credit",
-              description:
-                `Teaching tools are free. Each network gets ${freeMonthly} in monthly AI credit. Teachers can top up the prepaid balance from ${minimumTopUp}.`,
+              description: `Teaching tools are free. Each network gets ${freeMonthly} in monthly AI credit. Teachers can top up the prepaid balance from ${minimumTopUp}.`,
             },
             { term: "Zero markup", description: zeroMarkupRates },
             {
@@ -355,47 +347,45 @@ export default function ResearchPage() {
         </div>
       </DocSection>
 
-      {aiProvider.id === "claude" && (
-        <DocSection number={8} title="Since the study: Claude Haiku 5.5">
-          <p>
-            The study above was run on Gemini 3.8 Flash. Scorpio now runs on Claude Haiku 5.5. On 8
-            December 2026 we repeated the 25-question battery on Haiku with today&apos;s prompts and
-            the same automated scoring. No expert has rated these replies, so this is a check and
-            not a repeat of the study.
-          </p>
-          <DocList
-            items={[
-              {
-                term: "Direct answers (FULL)",
-                description: "0 of 25 replies gave the final answer, the same 0.0% as the study.",
-              },
-              {
-                term: "Automated quality (FULL)",
-                description: "4.16, against 4.62 for Gemini in the study.",
-              },
-              { term: "Questions per reply", description: "2.20, against 1.25." },
-              {
-                term: "On topic",
-                description:
-                  "92.0%, against 100.0%. The automated check marked two replies as having too little physics content.",
-              },
-              { term: "LaTeX", description: "Used in 60% of replies, against 92%." },
-              {
-                term: "Lower constraint levels",
-                description:
-                  "Not comparable. Today's prompts carry the no-direct-answer rule at every level, so the study's NONE and DOMAIN rows cannot be rerun.",
-              },
-              {
-                term: "Grading accuracy",
-                description:
-                  "On 50 teacher-labelled answers graded three times each, 98.7% of scores fell in the accepted band, against 99.3% on Gemini.",
-              },
-            ]}
-          />
-        </DocSection>
-      )}
+      <DocSection number={8} title="Claude Haiku 5.5 follow-up">
+        <p>
+          The study above was run on Gemini 3.8 Flash. Scorpio now runs on Claude Haiku 5.5. On 8
+          December 2026 we repeated the 25-question battery on Haiku with today&apos;s prompts and
+          the same automated scoring. No expert has rated these replies, so this is a check and not
+          a repeat of the study.
+        </p>
+        <DocList
+          items={[
+            {
+              term: "Direct answers (FULL)",
+              description: "0 of 25 replies gave the final answer, the same 0.0% as the study.",
+            },
+            {
+              term: "Automated quality (FULL)",
+              description: "4.16, against 4.62 for Gemini in the study.",
+            },
+            { term: "Questions per reply", description: "2.20, against 1.25." },
+            {
+              term: "On topic",
+              description:
+                "92.0%, against 100.0%. The automated check marked two replies as having too little physics content.",
+            },
+            { term: "LaTeX", description: "Used in 60% of replies, against 92%." },
+            {
+              term: "Lower constraint levels",
+              description:
+                "Not comparable. Today's prompts carry the no-direct-answer rule at every level, so the study's NONE and DOMAIN rows cannot be rerun.",
+            },
+            {
+              term: "Grading accuracy",
+              description:
+                "On 50 teacher-labelled answers graded three times each, 98.7% of scores fell in the accepted band, against 99.3% on Gemini.",
+            },
+          ]}
+        />
+      </DocSection>
 
-      <DocSection id="paper" number={aiProvider.id === "claude" ? 9 : 8} title="Full paper">
+      <DocSection id="paper" number={9} title="Full paper">
         <p>
           <a href={pdf} download className={docLink}>
             Download the PDF

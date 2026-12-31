@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { activityPath, library, warmUps } from "@/data/warm-ups";
+import { warmUpPath } from "@/lib/warm-up-intent";
 import { AccountHeading, AuthSplit } from "@/components/landing/auth-split";
 import { Button } from "@/components/ui/button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
@@ -49,12 +51,19 @@ export default function RequestAccessPage() {
     () => new URLSearchParams(window.location.search).get("pilot") === "1",
     () => false,
   );
+  const slug = useSyncExternalStore(
+    noSubscribe,
+    () => new URLSearchParams(window.location.search).get("warmUp"),
+    () => null,
+  );
+  const [removeSuggestion, setRemoveSuggestion] = useState(false);
+  const activity = removeSuggestion ? undefined : warmUps.find((item) => item.slug === slug);
   const [pilotChoice, setPilotChoice] = useState<boolean | null>(null);
   const pilotInterest = pilotChoice ?? pilotFromLink;
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState<"new" | "pending" | null>(null);
 
   const toggleCourse = (course: string, on: boolean) =>
     setCourses((prev) => (on ? [...prev, course] : prev.filter((c) => c !== course)));
@@ -62,13 +71,13 @@ export default function RequestAccessPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loading) return;
-    if (!name || !email || !institution || !role) {
+    if (!name.trim() || !email.trim() || !institution.trim() || !role) {
       setError("Please fill in your name, school email, school and role.");
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (!emailRegex.test(email.trim())) {
       setError("Please enter a valid email address.");
       return;
     }
@@ -89,6 +98,7 @@ export default function RequestAccessPage() {
           message,
           courses,
           pilotInterest,
+          warmUpSlug: activity?.slug,
           // From a colleague's invite link; read here, not during render, so the page stays static.
           ref: new URLSearchParams(window.location.search).get("ref") || undefined,
         }),
@@ -101,11 +111,15 @@ export default function RequestAccessPage() {
 
     try {
       const data = await res.json();
+      if (res.status === 409) {
+        setSubmitted("pending");
+        return;
+      }
       if (!res.ok) {
         setError(data.error || "Something went wrong. Please try again.");
         return;
       }
-      setSubmitted(true);
+      setSubmitted("new");
     } catch {
       // Server returned a non-JSON response (e.g. a crash page)
       setError(
@@ -123,27 +137,56 @@ export default function RequestAccessPage() {
       <AuthSplit>
         <div role="status">
           <CheckCircle2 aria-hidden="true" className="mb-5 size-9 text-primary" />
-          <AccountHeading>Request received.</AccountHeading>
+          <AccountHeading>
+            {submitted === "pending" ? "Request already pending." : "Request received."}
+          </AccountHeading>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            We’ll email <strong className="break-all font-medium text-foreground">{email}</strong>{" "}
-            within 1–2 business days. Check your spam folder if the confirmation doesn’t arrive.
+            {submitted === "pending" && "We kept your original request. "}
+            We review requests within 1–2 business days. If approved, you’ll get a teacher access
+            link at{" "}
+            <strong className="break-all font-medium text-foreground">{email.trim()}</strong>. Open
+            it to create your account, then verify your email with a separate 6-digit code.
           </p>
+          {activity && submitted === "new" && (
+            <p className="mt-3 text-sm leading-relaxed">
+              We’ll suggest AP Physics 1 · {activity.set} during setup. You choose what to assign.
+            </p>
+          )}
         </div>
         <div className="mt-6 grid gap-3">
           <Button asChild className="h-10">
-            <Link href="/lessons">Browse free lessons</Link>
+            <Link href={activity ? activityPath(activity) : library}>
+              {activity ? "Return to the printable warm-up" : "Browse printable warm-ups"}
+            </Link>
           </Button>
           <Button asChild variant="outline" className="h-10">
-            <Link href="/">Return home</Link>
+            <Link href={warmUpPath("/demos/teacher", activity?.slug)}>
+              Explore the sample classroom
+            </Link>
           </Button>
         </div>
+        <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
+          No email after two business days? Check spam or{" "}
+          <a href="mailto:rushil@scorpioedu.org" className="text-primary underline">
+            contact us
+          </a>
+          .
+        </p>
+        <Button
+          type="button"
+          className="mt-2 h-auto px-0"
+          variant="link"
+          onClick={() => setSubmitted(null)}
+        >
+          Use a different email
+        </Button>
       </AuthSplit>
     );
   }
 
   return (
     <AuthSplit wide>
-      <AccountHeading description="We’ll email your free access code within 1–2 business days.">
+      <AccountHeading description="Try one set with your class for free. We review requests within 1–2 business days.">
         Request teacher access.
       </AccountHeading>
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
@@ -199,6 +242,33 @@ export default function RequestAccessPage() {
             </Select>
           </div>
         </div>
+        {activity && (
+          <div className="flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-sm">
+            <div>
+              <p className="font-medium">AP Physics 1 · {activity.set}</p>
+              <p className="text-muted-foreground">Suggested during setup. You can change it.</p>
+            </div>
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0"
+              onClick={() => setRemoveSuggestion(true)}
+            >
+              Remove
+            </Button>
+          </div>
+        )}
+        <div className="space-y-2">
+          <Label htmlFor="req-message">What are you teaching next? (optional)</Label>
+          <Textarea
+            id="req-message"
+            rows={2}
+            value={message}
+            maxLength={10000}
+            placeholder="A unit, topic or question about Scorpio"
+            onChange={(e) => setMessage(e.target.value)}
+          />
+        </div>
         <div className="flex items-start gap-3">
           <Checkbox
             id="req-pilot"
@@ -223,7 +293,7 @@ export default function RequestAccessPage() {
               aria-hidden="true"
               className="motion-safe:transition-transform group-open:rotate-180"
             />
-            Courses and notes (optional)
+            Courses you teach (optional)
           </summary>
           <div className="mt-4 space-y-4">
             <fieldset className="space-y-2">
@@ -246,15 +316,6 @@ export default function RequestAccessPage() {
                 })}
               </div>
             </fieldset>
-            <div className="space-y-2">
-              <Label htmlFor="req-message">Anything else?</Label>
-              <Textarea
-                id="req-message"
-                rows={2}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-              />
-            </div>
           </div>
         </details>
         {error && (

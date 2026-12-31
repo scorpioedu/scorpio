@@ -17,6 +17,13 @@ test("monthly examples apply one network credit and no license fee", () => {
 test("the comparison and calculator show the same scheduled rates and assumptions", () => {
   const comparison = renderToStaticMarkup(<CostComparisonChart />);
   const calculator = renderToStaticMarkup(<AICostCalculator />);
+  for (const markup of [comparison, calculator]) {
+    expect(markup).toContain("Claude Haiku 5.5");
+    expect(markup).not.toMatch(/Gemini|31 Dec 2026|1 Jan 2027/);
+  }
+  expect(calculator).toContain(
+    "$0.10 per million input tokens and $0.50 per million output tokens",
+  );
   for (const rate of activeProviderInfo().schedule) {
     expect(comparison).toContain(rate.period);
     expect(calculator).toContain(rate.period);

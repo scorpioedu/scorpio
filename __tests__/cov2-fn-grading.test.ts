@@ -1,8 +1,8 @@
 // Remaining branches of functions/src/grading.ts: missing profile/org/assignment data, roster-name fallbacks,
 // non-Error failures, partial organization budget fields and trigger events with no payload.
-// Same in-memory fakes as cov-functions-grading.test.ts; Gemini and Firestore are never contacted.
-// stuck-submission sweep, with firebase-admin, Gemini and Firestore replaced by in-memory fakes.
-const mockGenerate = jest.fn();
+// Same in-memory fakes as cov-functions-grading.test.ts; Claude and Firestore are never contacted.
+// stuck-submission sweep, with firebase-admin, Claude and Firestore replaced by in-memory fakes.
+const mockCreate = jest.fn();
 const mockState: { db?: unknown } = {};
 jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
   const firestore = Object.assign(() => mockState.db, {
@@ -19,12 +19,19 @@ jest.mock(
     debug: jest.fn(),
   }),
 );
-// Resolve like functions/src/grading.ts does (bare specifier, honours the package's "exports"), or the mock is missed.
-jest.mock(require.resolve("@google/genai", { paths: [`${__dirname}/../functions`] }), () => ({
-  GoogleGenAI: jest.fn().mockImplementation(() => ({
-    models: { generateContent: (...a: unknown[]) => mockGenerate(...a) },
-  })),
-}));
+// Resolve the worker's SDK, even if the web package has a different copy.
+const mockSdkPath = require.resolve("@anthropic-ai/sdk", { paths: [`${__dirname}/../functions`] });
+jest.mock(require.resolve("@anthropic-ai/sdk", { paths: [`${__dirname}/../functions`] }), () => {
+  const actual = jest.requireActual(mockSdkPath);
+  const Anthropic = jest.fn().mockImplementation(() => ({
+    messages: { create: (...args: unknown[]) => mockCreate(...args) },
+  }));
+  Object.assign(Anthropic, {
+    APIError: actual.APIError,
+    APIConnectionTimeoutError: actual.APIConnectionTimeoutError,
+  });
+  return { __esModule: true, default: Anthropic };
+});
 
 import * as logger from "../functions/node_modules/firebase-functions/lib/logger/index.js";
 import { onSubmissionCreated, onSubmissionUpdated } from "../functions/src/grading";
@@ -149,15 +156,20 @@ class FakeDb {
 type Runnable = { run: (event: unknown) => Promise<unknown> };
 const run = (fn: unknown, event: unknown) => (fn as Runnable).run(event);
 
-const modelReply = (score: number, extra: Record<string, unknown> = {}) => ({
-  text: JSON.stringify({
-    score,
-    student_feedback: `fb${score}`,
-    technical_reasoning: `why${score}`,
-    ...extra,
-  }),
-  usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 100, thoughtsTokenCount: 50 },
+const textReply = (text: string) => ({
+  content: [{ type: "text", text }],
+  stop_reason: "end_turn",
+  usage: { input_tokens: 1000, output_tokens: 150 },
 });
+const modelReply = (score: number, extra: Record<string, unknown> = {}) =>
+  textReply(
+    JSON.stringify({
+      score,
+      student_feedback: `fb${score}`,
+      technical_reasoning: `why${score}`,
+      ...extra,
+    }),
+  );
 
 let db: FakeDb;
 
@@ -171,7 +183,9 @@ const seedBase = (
     answers?: Doc[];
   } = {},
 ) => {
+  db.seed("courses/c1", { teacherId: "t1", studentAi: true, gradeDraftProvider: "claude" });
   db.seed("users/stu", {
+    courseId: "c1",
     role: "student",
     organizationId: "org1",
     teacherId: "t1",
@@ -187,6 +201,8 @@ const seedBase = (
     ...opts.org,
   });
   db.seed("assignments/a1", {
+    courseId: "c1",
+    teacherId: "t1",
     gradingType: "ai",
     questions: opts.questions ?? [],
     ...opts.assignment,
@@ -219,15 +235,17 @@ const held = {
 };
 
 beforeEach(() => {
+  process.env.AI_PROVIDER = "claude";
+  process.env.ANTHROPIC_API_KEY = "test-placeholder";
   db = new FakeDb();
   mockState.db = db;
-  mockGenerate.mockReset();
+  mockCreate.mockReset();
   (logger.error as jest.Mock).mockClear();
 });
 
 const mc = { id: "q1", text: "pick", type: "multiple-choice", correctAnswer: "A" };
 const mcAnswers = [{ questionId: "q1", answer: "A" }];
-const promptSent = () => mockGenerate.mock.calls[0][0].contents[0].parts[0].text as string;
+const promptSent = () => mockCreate.mock.calls[0][0].messages[0].content as string;
 
 // The organisation (and its AI budget) only matters for answers the AI must grade.
 const fr = { id: "q1", text: "Explain why the sky appears blue during the day", type: "text" };
@@ -236,16 +254,52 @@ const noBudget = { status: "pending_review", gradingError: "AI budget unavailabl
 // A network with nothing left to spend this month: its free allowance is used and it has no credit.
 const spent = { aiFreeMonth: currentUsageMonth(), aiFreeUsedCents: 100 };
 
+const denied = {
+  status: "pending_review",
+  gradingError: expect.stringMatching(/grade drafts are off/),
+  graded: false,
+};
+
+describe("class AI permissions", () => {
+  test.each([
+    ["no permission recorded", {}],
+    ["Raise only", { studentAi: true }],
+    ["Raise revoked", { studentAi: false, gradeDraftProvider: "claude" }],
+    ["malformed permission", { studentAi: "true", gradeDraftProvider: "claude" }],
+    ["wrong owner", { studentAi: true, teacherId: "t2", gradeDraftProvider: "claude" }],
+    ["paper", { studentAi: true, gradeDraftProvider: "claude", onPaper: true }],
+    ["archived", { studentAi: true, gradeDraftProvider: "claude", archivedAt: "yesterday" }],
+  ])("preserves deterministic scores and routes the rest to review with %s", async (_, course) => {
+    seedBase({
+      questions: [mc, { ...fr, id: "q2" }, { id: "q3", type: "numeric", correctAnswer: "4" }],
+      answers: [
+        ...mcAnswers,
+        { questionId: "q2", answer: "Rayleigh scattering" },
+        { questionId: "q3", answer: "I think the force is four Newtons" },
+      ],
+    });
+    db.seed("courses/c1", { teacherId: "t1", ...course });
+    await grade();
+    expect(sub()).toMatchObject({ ...denied, earnedPoints: 10, totalPoints: 30 });
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(db.store.has("submission_drafts/s1")).toBe(false);
+  });
+
+  test("a different class with the same teacher cannot authorize the old work", async () => {
+    seedBase({ questions: [fr], answers: frAnswers, assignment: { courseId: "c2" } });
+    await grade();
+    expect(sub()).toMatchObject(denied);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+});
+
 describe("organization resolution", () => {
   test("a missing student profile: free response is flagged for the teacher, the model is never called", async () => {
     seedBase({ questions: [fr], answers: frAnswers });
     db.store.delete("users/stu");
     await grade();
-    expect(sub()).toMatchObject(noBudget);
-    expect(mockGenerate).not.toHaveBeenCalled();
-    expect(logger.error).toHaveBeenCalledWith("No organization found for grading budget", {
-      submissionId: "s1",
-    });
+    expect(sub()).toMatchObject(denied);
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   test("a student whose teacher profile is missing has no organization", async () => {
@@ -255,10 +309,8 @@ describe("organization resolution", () => {
       answers: frAnswers,
     });
     await grade();
-    expect(sub()).toMatchObject(noBudget);
-    expect(logger.error).toHaveBeenCalledWith("No organization found for grading budget", {
-      submissionId: "s1",
-    });
+    expect(sub()).toMatchObject(denied);
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   test("a student with neither an organization nor a teacher", async () => {
@@ -268,7 +320,7 @@ describe("organization resolution", () => {
       answers: frAnswers,
     });
     await grade();
-    expect(sub()).toMatchObject(noBudget);
+    expect(sub()).toMatchObject(denied);
   });
 
   test("only students inherit the teacher organization", async () => {
@@ -279,7 +331,7 @@ describe("organization resolution", () => {
     });
     db.seed("users/t1", { role: "teacher", organizationId: "org1" });
     await grade();
-    expect(sub()).toMatchObject(noBudget);
+    expect(sub()).toMatchObject(denied);
   });
 
   test("multiple choice is graded even with no organization at all", async () => {
@@ -301,7 +353,7 @@ describe("roster name resolution", () => {
       answers: [{ questionId: "q1", answer: "Quinn Zeta and Peggy Sue travelled" }],
     });
     db.seed("users/nameless", { role: "student", teacherId: "t1" });
-    mockGenerate.mockResolvedValue(modelReply(6));
+    mockCreate.mockResolvedValue(modelReply(6));
     await grade();
     expect(promptSent()).not.toMatch(/Quinn|Zeta|Peggy/);
     expect(sub()).toMatchObject(held);
@@ -318,17 +370,17 @@ describe("roster name resolution", () => {
     expect(sub()).toMatchObject({ graded: true, score: 100 });
   });
 
-  test("a non-Error failure while reading the roster is logged and grading continues", async () => {
+  test("a roster failure blocks AI before any answer leaves", async () => {
     seedBase({ questions: [fr], answers: frAnswers });
     db.failQueries = "roster offline";
-    mockGenerate.mockResolvedValue(modelReply(10));
+    mockCreate.mockResolvedValue(modelReply(10));
     await grade();
     expect(logger.error).toHaveBeenCalledWith("Error resolving student names", {
       submissionId: "s1",
       error: "roster offline",
     });
-    expect(sub()).toMatchObject(held);
-    expect(draftOf().q1).toMatchObject({ score: 10 });
+    expect(sub()).toMatchObject({ status: "pending_review", graded: false });
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 });
 
@@ -345,13 +397,13 @@ describe("assignment and organization documents", () => {
     seedBase({ org: spent, questions: [fr], answers: frAnswers });
     await grade();
     expect(sub()).toMatchObject(noBudget);
-    expect(mockGenerate).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
     expect(db.store.has("submission_drafts/s1")).toBe(false);
   });
 
   test("no monthly cap is not a missing budget: the free allowance pays for a draft", async () => {
     seedBase({ org: { aiBudgetLimit: 0 }, questions: [fr], answers: frAnswers });
-    mockGenerate.mockResolvedValue(modelReply(7));
+    mockCreate.mockResolvedValue(modelReply(7));
     await grade();
     expect(sub()).toMatchObject(held);
     expect(draftOf().q1).toMatchObject({ score: 7 });
@@ -402,17 +454,17 @@ describe("assignment and organization documents", () => {
 });
 
 describe("model failures", () => {
-  test("a non-Error rejection from the model is logged as a string and routes to review", async () => {
+  test("a non-Error rejection routes to review without logging the provider body", async () => {
     seedBase({
       questions: [
         { id: "q1", text: "Explain why the sky appears blue during the day", type: "text" },
       ],
       answers: [{ questionId: "q1", answer: "Rayleigh scattering" }],
     });
-    mockGenerate.mockRejectedValue("quota exceeded");
+    mockCreate.mockRejectedValue("quota exceeded");
     await grade();
     expect(logger.error).toHaveBeenCalledWith("Error in gradeResponseAI", {
-      error: "quota exceeded",
+      error: "Claude request failed",
     });
     expect(sub()).toMatchObject({
       status: "pending_review",
@@ -421,20 +473,20 @@ describe("model failures", () => {
     });
   });
 
-  test("a reply missing token counts is settled as zero usage and grading still completes", async () => {
+  test("a reply missing token counts keeps the reservation pending and produces no draft", async () => {
     seedBase({
       questions: [
         { id: "q1", text: "Explain why the sky appears blue during the day", type: "text" },
       ],
       answers: [{ questionId: "q1", answer: "Rayleigh scattering" }],
     });
-    mockGenerate.mockResolvedValue({ text: modelReply(8).text, usageMetadata: {} });
+    mockCreate.mockResolvedValue({ ...modelReply(8), usage: {} });
     await grade();
-    expect(sub()).toMatchObject(held);
-    expect(draftOf().q1).toMatchObject({ score: 8 });
+    expect(sub()).toMatchObject({ status: "pending_review", graded: false });
+    expect(draftOf().q1).toBeUndefined();
     const org = db.store.get("organizations/org1") as Doc;
     expect(org.aiUsageCurrent).toBe(0);
-    expect(org.aiUsageReserved).toBe(0);
+    expect(org.aiUsageReserved).toBeGreaterThan(0);
   });
 });
 

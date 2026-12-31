@@ -14,6 +14,7 @@ import { toast } from "@/lib/toast";
 import { useAuth } from "@/contexts/auth-context";
 import { useSelectedClass } from "@/contexts/selected-class-context";
 import { useIdlePrefetch, prefetchOnce } from "@/hooks/use-idle-prefetch";
+import { invalidateTeacherAssignments } from "@/lib/teacher-portal-cache";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { updateUserProfile } from "@/lib/firebase";
 import { apUnitLabel } from "@/data/ap";
@@ -29,7 +30,7 @@ import { loadPublishedSets, type PublishedSetInfo } from "@/lib/curriculum-clien
 import { defaultCalendar, schoolDays } from "@/lib/school-calendar";
 import {
   cloneSetToClass,
-  planAssignments,
+  sizeFor,
   runAssignments,
   type PlannedAssignment,
 } from "@/lib/assign-sets";
@@ -37,13 +38,14 @@ import { classInvitePath } from "@/lib/onboarding-links";
 import {
   WELCOME_SKIPPED_KEY,
   formatClassName,
-  parseDateInput,
   randomClassCode,
   defaultFirstDue,
   studentMessage,
 } from "@/lib/first-run";
 import { TeacherPageHeader } from "@/components/teacher/workspace";
-import { SpacingSelect } from "@/components/teacher/spacing-select";
+import { AssignDialog } from "../courses/assign-dialog";
+import { guideUnits } from "@/lib/guides";
+import { welcomeSetSelection, type UnitSet } from "./set-selection";
 import { Button } from "@/components/ui/button";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -55,7 +57,6 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { withArticle } from "@/lib/article";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   Select,
@@ -65,22 +66,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-interface UnitSet {
-  id: string;
-  key: string;
-  title: string;
-  apUnit: number;
-  questionCount: number;
-}
 interface CreatedClass {
   id: string;
   name: string;
   code: string;
-}
-interface Scheduled {
-  key: string;
-  title: string;
-  due: Date;
 }
 
 export default function WelcomeClient() {
@@ -104,21 +93,18 @@ export default function WelcomeClient() {
 
   const [sets, setSets] = useState<UnitSet[] | null>(null);
   const [setsError, setSetsError] = useState(false);
-  const [unit, setUnit] = useState("");
-  // A new class has no calendar of its own yet: US default holidays and winter break are skipped.
-  const [isSchoolDay] = useState(() => schoolDays(defaultCalendar()));
-  const [start, setStart] = useState(() => defaultFirstDue(isSchoolDay));
+  const [chosenUnit, setUnit] = useState("");
+  const [chosenSet, setChosenSet] = useState("");
+  const [calendar] = useState(() => defaultCalendar());
+  const [start, setStart] = useState(() => defaultFirstDue(schoolDays(calendar)));
   const [spacing, setSpacing] = useState("2");
-  const [amount, setAmount] = useState<"unit" | "first">("unit");
   const [projecting, setProjecting] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [assignError, setAssignError] = useState("");
-  const [done, setDone] = useState<Scheduled[]>([]);
-  // Planned once per unit, so a retry after a failure keeps the same due dates.
-  const [planState, setPlan] = useState<{ sig: string; items: PlannedAssignment[] }>({
-    sig: "",
-    items: [],
-  });
+  const [done, setDone] = useState<PlannedAssignment[]>([]);
+  // Keep the exact confirmed dates and picks for a retry, even if the first response was lost.
+  const [plan, setPlan] = useState<PlannedAssignment[]>([]);
 
   useIdlePrefetch(
     process.env.NEXT_PUBLIC_PORTAL_FRONTLOADING === "on" && !!course,
@@ -143,14 +129,14 @@ export default function WelcomeClient() {
             .flatMap((u) =>
               u.sets.flatMap((def) => {
                 const p = byKey.get(def.key);
-                return p
+                return p && p.questionCount > 0
                   ? [
                       {
-                        id: p.id,
+                        sourceId: p.id,
                         key: def.key,
                         title: p.title,
                         apUnit: u.unit,
-                        questionCount: p.questionCount,
+                        poolSize: p.questionCount,
                       },
                     ]
                   : [];
@@ -176,6 +162,7 @@ export default function WelcomeClient() {
     setSets(null);
     setSetsError(false);
     setUnit("");
+    setChosenSet("");
     setPaperUnit("");
   };
 
@@ -184,37 +171,17 @@ export default function WelcomeClient() {
     for (const s of sets ?? []) m.set(s.apUnit, (m.get(s.apUnit) ?? 0) + 1);
     return m;
   }, [sets]);
-  const units = getCurriculum(curriculumId) ? curriculumUnits(curriculumId) : [];
+  const units = curriculumUnits(curriculumId);
   const unitsWithSets = units.filter((u) => counts.has(u.unit));
-  const wholeUnit = useMemo(
-    () => (sets ?? []).filter((s) => String(s.apUnit) === unit),
-    [sets, unit],
+  const { unit, key, wholeUnit, selected, suggested, unavailable } = welcomeSetSelection(
+    sets ?? [],
+    curriculumId,
+    profile?.warmUpSlug,
+    chosenUnit,
+    chosenSet,
   );
-  // "Just the first set" is the smallest way to try Scorpio with a class; the rest of the unit can
-  // be assigned later from Course.
-  const unitSets = useMemo(
-    () => (amount === "first" ? wholeUnit.slice(0, 1) : wholeUnit),
-    [wholeUnit, amount],
-  );
-  // The first worksheet of the unit a paper class starts at (the course's first set by default).
+  const unitLabel = (n: number) => apUnitLabel(n, getCurriculum(curriculumId)?.apCourse);
   const paperStart = (sets ?? []).find((s) => String(s.apUnit) === paperUnit) ?? sets?.[0];
-  const startDate = parseDateInput(start);
-  const planSig = `${unit}|${amount}|${start}|${spacing}`;
-  // A plan made for different inputs is ignored (and replaced on the next Assign).
-  const plan = planState.sig === planSig ? planState.items : [];
-  const preview = useMemo(
-    () =>
-      startDate
-        ? planAssignments(
-            unitSets.map((s) => ({ sourceId: s.id, key: s.key, title: s.title })),
-            new Set(),
-            startDate,
-            Number(spacing),
-            isSchoolDay,
-          )
-        : [],
-    [startDate, unitSets, spacing, isSchoolDay],
-  );
 
   const joinUrl = course ? new URL(classInvitePath(course.code), window.location.origin).href : "";
   const joinHost = course ? window.location.host : "";
@@ -244,7 +211,7 @@ export default function WelcomeClient() {
   }
 
   async function createClass() {
-    if (!user || !className.trim()) return;
+    if (!user || creating || !className.trim()) return;
     setClassError("");
     setCreating(true);
     const from = pressed();
@@ -303,41 +270,42 @@ export default function WelcomeClient() {
     }
   }
 
-  async function assignUnit() {
-    if (!course || !startDate || unitSets.length === 0) return;
+  async function assign(planned: PlannedAssignment[]) {
+    if (!course || assigning || !planned.length) return;
     setAssignError("");
     setAssigning(true);
+    setPlan(planned);
     const from = pressed();
-    // Resume safely after a partial failure: sets already copied are not copied again, and the
-    // remaining ones keep the due dates planned the first time.
-    const planned = plan.length ? plan : preview;
-    if (!plan.length) setPlan({ sig: planSig, items: planned });
     const finished = new Set(done.map((d) => d.key));
     try {
       await runAssignments(
         planned.filter((p) => !finished.has(p.key)),
         (item) => cloneSetToClass(authenticatedFetch, course.id, item),
-        (item) => {
-          finished.add(item.key);
-          setDone((cur) => [...cur, { key: item.key, title: item.title, due: item.due }]);
-        },
+        (item) => setDone((cur) => [...cur, item]),
       );
-      toast.success("Unit assigned.");
+      setReviewing(false);
+      toast.success(planned.length === 1 ? "Set assigned." : "Unit assigned.");
       if (user)
         celebrateFirst("assignments", user.uid, `first-assignment:${user.uid}`, {
           justMade: planned.length,
-          from: from,
+          from,
         });
     } catch (e) {
-      setAssignError(
-        `${e instanceof Error ? e.message : "Could not assign this unit."} Press Assign again to continue; sets already assigned are kept.`,
-      );
+      // A lost response can still mean a committed copy. Home must re-read before reporting progress.
+      if (user) invalidateTeacherAssignments(user.uid);
+      const error = e instanceof Error ? e.message : "Could not confirm this assignment.";
+      setAssignError(error);
+      setReviewing(false);
     } finally {
       setAssigning(false);
     }
   }
 
-  const assigned = done.length > 0 && done.length === unitSets.length;
+  const assigned = done.length > 0 && done.length === plan.length;
+  const confirmed =
+    plan.length === 1
+      ? `Set ${plan[0].key} ${assigned ? "confirmed" : "awaiting confirmation"}`
+      : `${done.length} of ${plan.length} sets confirmed`;
   const noOrg = !!profile && !profile.organizationId;
 
   return (
@@ -347,11 +315,11 @@ export default function WelcomeClient() {
         description={
           onPaper
             ? "Create a class and print its first worksheet. It takes about a minute."
-            : "Create a class, assign its first unit, and share the join code. It takes about five minutes."
+            : "Create a class, choose a problem set or a whole unit, then share the join code."
         }
       >
         <Button variant="ghost" onClick={skip}>
-          Skip for now
+          {course ? "Back to Home" : "Skip for now"}
         </Button>
       </TeacherPageHeader>
 
@@ -374,7 +342,7 @@ export default function WelcomeClient() {
           <CardTitle>1. Create your class</CardTitle>
           <CardDescription>
             {course
-              ? "Your class is ready."
+              ? "Class created."
               : onPaper
                 ? "A paper class has no join code: students never sign in."
                 : "Students join with a code Scorpio generates."}
@@ -391,7 +359,7 @@ export default function WelcomeClient() {
             </p>
           ) : (
             <form
-              className="grid gap-4 sm:grid-cols-[1fr_10rem_auto] sm:items-end"
+              className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)] sm:items-end"
               onSubmit={(e) => {
                 e.preventDefault();
                 createClass();
@@ -399,12 +367,18 @@ export default function WelcomeClient() {
             >
               <div className="space-y-2 sm:col-span-3">
                 <p className="text-sm font-medium">How will students do the work?</p>
-                <ClassModeChoice id="welcome-mode" onPaper={onPaper} onChange={setOnPaper} />
+                <ClassModeChoice
+                  id="welcome-mode"
+                  onPaper={onPaper}
+                  onChange={setOnPaper}
+                  disabled={creating}
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="class-name">Class name</Label>
                 <Input
                   id="class-name"
+                  disabled={creating}
                   value={className}
                   onChange={(e) => setClassName(e.target.value)}
                   maxLength={100}
@@ -414,27 +388,23 @@ export default function WelcomeClient() {
                 <Label htmlFor="class-period">Period (optional)</Label>
                 <Input
                   id="class-period"
+                  disabled={creating}
                   value={period}
                   onChange={(e) => setPeriod(e.target.value)}
                   maxLength={20}
                   placeholder="3"
                 />
               </div>
-              <StatefulButton
-                type="submit"
-                disabled={creating || noOrg || !className.trim()}
-                state={busyState(creating)}
-                loadingText="Creating…"
-              >
-                Create class
-              </StatefulButton>
-              <div className="space-y-2 sm:col-span-3">
+              <div className="min-w-0 space-y-2">
                 <Label htmlFor="class-course">Course</Label>
-                <Select value={curriculumId} onValueChange={chooseCourse}>
-                  <SelectTrigger id="class-course" className="w-full sm:w-80">
-                    <SelectValue />
+                <Select value={curriculumId} onValueChange={chooseCourse} disabled={creating}>
+                  <SelectTrigger
+                    id="class-course"
+                    className="w-full [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate"
+                  >
+                    <SelectValue>{courseName}</SelectValue>
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="max-w-[calc(100vw-2rem)]">
                     {CURRICULA.filter(hasContent).map((c) => (
                       <SelectItem key={c.id} value={c.id}>
                         <CourseIcon curriculumId={c.id} />
@@ -448,16 +418,20 @@ export default function WelcomeClient() {
                 </Select>
               </div>
               {onPaper && unitsWithSets.length > 1 && (
-                <div className="space-y-2 sm:col-span-3">
+                <div className="min-w-0 space-y-2 sm:col-span-3">
                   <Label htmlFor="paper-unit">Where is the class now?</Label>
                   <Select
                     value={paperUnit || String(unitsWithSets[0].unit)}
+                    disabled={creating}
                     onValueChange={setPaperUnit}
                   >
-                    <SelectTrigger id="paper-unit" className="w-full sm:w-80">
+                    <SelectTrigger
+                      id="paper-unit"
+                      className="w-full sm:w-80 [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate"
+                    >
                       <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="max-w-[calc(100vw-2rem)]">
                       {unitsWithSets.map((u) => (
                         <SelectItem key={u.unit} value={String(u.unit)}>
                           Unit {u.unit}
@@ -475,6 +449,7 @@ export default function WelcomeClient() {
               <div className={onPaper ? "hidden" : "flex items-center gap-2 sm:col-span-3"}>
                 <Checkbox
                   id="follow-course"
+                  disabled={creating}
                   checked={follow}
                   onCheckedChange={(c) => setFollow(c === true)}
                 />
@@ -482,6 +457,15 @@ export default function WelcomeClient() {
                   Follow the {courseName} course (students see assignments grouped by unit)
                 </Label>
               </div>
+              <StatefulButton
+                type="submit"
+                className="sm:col-span-3 sm:justify-self-start"
+                disabled={creating || noOrg || !className.trim()}
+                state={busyState(creating)}
+                loadingText="Creating…"
+              >
+                Create class
+              </StatefulButton>
               {classError && (
                 <p role="alert" className="text-sm text-destructive sm:col-span-3">
                   {classError}
@@ -533,6 +517,16 @@ export default function WelcomeClient() {
                       <Printer /> Print worksheet {(paperStart ?? sets[0]).key}
                     </Button>
                   )}
+                  {course && suggested && suggested.key !== paperStart?.key && (
+                    <Button variant="outline" asChild>
+                      <Link
+                        href={printHref(curriculumId, suggested.key, course.id)}
+                        target="_blank"
+                      >
+                        Print set {suggested.key} from your warm-up
+                      </Link>
+                    </Button>
+                  )}
                   {course && (
                     <Button variant="outline" asChild>
                       <Link href="/teacher/courses">See every set</Link>
@@ -554,9 +548,11 @@ export default function WelcomeClient() {
         <>
           <Card className={`shadow-none ${course ? "" : "opacity-60"}`}>
             <CardHeader>
-              <CardTitle>2. Assign {withArticle(courseName)} unit</CardTitle>
+              <CardTitle>2. Assign a problem set or unit</CardTitle>
               <CardDescription>
-                Ready-made, auto-graded, answer keys included. Each assignment gets a due date.
+                {plan.length > 0
+                  ? `${confirmed} for ${course?.name}.`
+                  : "Preview problems and answers, choose how many to give, and check the due date before assigning."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -580,123 +576,162 @@ export default function WelcomeClient() {
                 </p>
               ) : (
                 <>
-                  <div className="grid gap-4 sm:grid-cols-3">
-                    <div className="space-y-2 sm:col-span-3">
-                      <Label htmlFor="unit">Unit</Label>
-                      <Select
-                        value={unit}
-                        onValueChange={setUnit}
-                        disabled={!course || assigning || done.length > 0}
+                  {!plan.length ? (
+                    <>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="min-w-0 space-y-2">
+                          <Label htmlFor="unit">Unit</Label>
+                          <Select
+                            value={unit}
+                            onValueChange={(v) => {
+                              setUnit(v);
+                              setChosenSet("");
+                            }}
+                            disabled={!course}
+                          >
+                            <SelectTrigger
+                              id="unit"
+                              className="w-full [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate"
+                            >
+                              <SelectValue placeholder="Choose a unit" />
+                            </SelectTrigger>
+                            <SelectContent className="max-w-[calc(100vw-2rem)]">
+                              {units.map((u) => (
+                                <SelectItem
+                                  key={u.unit}
+                                  value={String(u.unit)}
+                                  disabled={!counts.has(u.unit)}
+                                >
+                                  {unitLabel(u.unit)}
+                                  {!counts.has(u.unit) && " (not published yet)"}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="min-w-0 space-y-2">
+                          <Label htmlFor="welcome-set">Problem set</Label>
+                          <Select
+                            value={key}
+                            onValueChange={setChosenSet}
+                            disabled={!course || !wholeUnit.length}
+                          >
+                            <SelectTrigger
+                              id="welcome-set"
+                              className="w-full [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate"
+                            >
+                              <SelectValue placeholder="Choose a set" />
+                            </SelectTrigger>
+                            <SelectContent className="max-w-[calc(100vw-2rem)]">
+                              {wholeUnit.map((s) => (
+                                <SelectItem key={s.key} value={s.key}>
+                                  {s.key} · {s.title.split(" · ").at(-1)}
+                                </SelectItem>
+                              ))}
+                              {wholeUnit.length > 1 && (
+                                <SelectItem value="unit">
+                                  Whole unit ({wholeUnit.length} sets)
+                                </SelectItem>
+                              )}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      {suggested && key === suggested.key && (
+                        <p className="text-sm text-muted-foreground">
+                          Set {suggested.key} follows your warm-up. You can choose another set
+                          before assigning.
+                        </p>
+                      )}
+                      {unavailable && (
+                        <p className="text-sm text-muted-foreground">
+                          The set from your warm-up is unavailable. Choose another set to continue.
+                        </p>
+                      )}
+                      <Button
+                        disabled={!course || !selected.length}
+                        onClick={() => setReviewing(true)}
                       >
-                        <SelectTrigger id="unit" className="w-full">
-                          <SelectValue placeholder="Choose a unit" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {units.map((u) => {
-                            const n = counts.get(u.unit) ?? 0;
-                            return (
-                              <SelectItem key={u.unit} value={String(u.unit)} disabled={n === 0}>
-                                {apUnitLabel(u.unit)}{" "}
-                                {n
-                                  ? `(${n} assignment${n === 1 ? "" : "s"})`
-                                  : "(not published yet)"}
-                              </SelectItem>
-                            );
-                          })}
-                        </SelectContent>
-                      </Select>
-                      <p className="text-xs text-muted-foreground">
-                        Available now: {unitsWithSets.map((u) => `Unit ${u.unit}`).join(", ")}.
-                      </p>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="amount">How much</Label>
-                      <Select
-                        value={amount}
-                        onValueChange={(v) => setAmount(v as "unit" | "first")}
-                        disabled={!course || assigning || done.length > 0}
-                      >
-                        <SelectTrigger id="amount" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="unit">
-                            The whole unit{wholeUnit.length ? ` (${wholeUnit.length})` : ""}
-                          </SelectItem>
-                          <SelectItem value="first">Just the first set</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="start">First due date</Label>
-                      <Input
-                        id="start"
-                        type="date"
-                        value={start}
-                        onChange={(e) => setStart(e.target.value)}
-                        disabled={!course || assigning || done.length > 0}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="spacing">Spacing</Label>
-                      <SpacingSelect
-                        id="spacing"
-                        value={spacing}
-                        onChange={setSpacing}
-                        disabled={!course || assigning || done.length > 0}
-                      />
-                    </div>
-                  </div>
-
-                  {unit && unitSets.length > 0 && (
-                    <ul className="divide-y divide-border rounded-xl border border-border">
-                      {unitSets.map((s, i) => {
-                        const ok = done.some((d) => d.key === s.key);
-                        return (
+                        {selected.length === 1
+                          ? `Review set ${key}`
+                          : selected.length
+                            ? `Review ${selected.length} sets`
+                            : "Review assignment"}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <ul className="divide-y divide-border rounded-xl border border-border">
+                        {plan.map((item) => (
                           <li
-                            key={s.id}
+                            key={item.key}
                             className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
                           >
-                            <span className="min-w-0 break-words font-medium">{s.title}</span>
-                            <span className="flex items-center gap-2 text-muted-foreground">
-                              {ok && (
-                                <Check className="size-4 text-green-600" aria-label="Assigned" />
-                              )}
-                              {(plan[i] ?? preview[i])
-                                ? `Due ${(plan[i] ?? preview[i]).due.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}`
-                                : "Pick a start date"}
-                            </span>
+                            <div className="min-w-0 break-words">
+                              <p className="font-medium">{item.title}</p>
+                              <p className="text-muted-foreground">
+                                {item.pick?.length ?? sizeFor(item, item.count)}{" "}
+                                {(item.pick?.length ?? sizeFor(item, item.count)) === 1
+                                  ? "problem"
+                                  : "problems"}{" "}
+                                · Due{" "}
+                                {item.due.toLocaleString(undefined, {
+                                  dateStyle: "medium",
+                                  timeStyle: "short",
+                                })}
+                                {item.readFirst && " · Reading required first"}
+                              </p>
+                            </div>
+                            {done.some((d) => d.key === item.key) ? (
+                              <span className="flex items-center gap-2">
+                                <Check className="size-4 text-green-600" aria-hidden /> Visible to
+                                students
+                              </span>
+                            ) : (
+                              "Awaiting confirmation"
+                            )}
                           </li>
-                        );
-                      })}
-                    </ul>
+                        ))}
+                      </ul>
+                      {assignError && (
+                        <div className="space-y-3">
+                          <p role="alert" className="text-sm text-destructive">
+                            {assignError} Retry to finish the same plan. Sets already assigned stay
+                            in place.
+                          </p>
+                          <Button onClick={() => assign(plan)} disabled={assigning}>
+                            Retry assignment
+                          </Button>
+                          {course && (
+                            <Button variant="link" asChild>
+                              <Link
+                                href={`/teacher/courses?class=${encodeURIComponent(course.id)}`}
+                              >
+                                Check Course
+                              </Link>
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    </>
                   )}
-                  {assignError && (
-                    <p role="alert" className="text-sm text-destructive">
-                      {assignError}
-                    </p>
-                  )}
-                  {assigned ? (
-                    <p className="flex items-center gap-2 text-sm">
-                      <Check className="size-4 text-green-600" aria-hidden />
-                      All {done.length} assignment{done.length === 1 ? "" : "s"} assigned to{" "}
-                      {course?.name}.
-                    </p>
-                  ) : (
-                    <StatefulButton
-                      onClick={assignUnit}
-                      disabled={
-                        !course || !unit || !startDate || assigning || unitSets.length === 0
+                  {reviewing && course && selected.length > 0 && (
+                    <AssignDialog
+                      unitLabel={
+                        selected.length === 1 ? selected[0].title : unitLabel(Number(unit))
                       }
-                      state={busyState(assigning)}
-                      loadingText="Assigning…"
-                    >
-                      {unit
-                        ? unitSets.length === 1
-                          ? "Assign it to my class"
-                          : `Assign all ${unitSets.length} to my class`
-                        : "Assign unit"}
-                    </StatefulButton>
+                      className={course.name}
+                      sets={selected}
+                      lessonsCourse={guideUnits(curriculumId).length ? curriculumId : null}
+                      start={start}
+                      spacing={spacing}
+                      calendar={calendar}
+                      busy={assigning}
+                      onStart={setStart}
+                      onSpacing={setSpacing}
+                      onConfirm={assign}
+                      onClose={() => setReviewing(false)}
+                    />
                   )}
                 </>
               )}
@@ -766,28 +801,26 @@ export default function WelcomeClient() {
             <Card className="shadow-none">
               <CardHeader>
                 <CardTitle>What happens next</CardTitle>
-                <CardDescription>You don’t need to do anything else today.</CardDescription>
+                <CardDescription role="status">
+                  {assigned
+                    ? "Students can see the assigned work. Share the class link or code with them."
+                    : plan.length
+                      ? "Check the unconfirmed work in step 2 before inviting students."
+                      : "Your class is ready. No work has been assigned yet."}
+                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <ol className="list-decimal space-y-2 pl-5 text-sm">
+                  {!assigned && <li>Finish step 2 when you’re ready for students to start.</li>}
                   <li>
-                    Students open the link or enter the code, make an account, and land in{" "}
-                    {course.name}. They show up under Classes as they join.
+                    Students open the link or enter the code at {joinHost}/join, then sign in or
+                    create an account. Check Classes to see who has joined {course.name}.
                   </li>
                   <li>
-                    {first
-                      ? `They do ${first.title}. Scorpio grades it as each one turns it in.`
-                      : "Once you assign work, Scorpio grades it as each student turns it in."}
-                  </li>
-                  <li>
-                    Scores appear on Home and in the Gradebook, and Misconceptions shows what the
-                    class got wrong and why.
+                    After students submit work, open Results to review answers and check the
+                    Gradebook for scores.
                   </li>
                 </ol>
-                <p className="text-sm text-muted-foreground">
-                  We’ll email you when your first student joins and when the first results are in.
-                  Home keeps a short checklist until then.
-                </p>
                 <Button asChild>
                   <Link href="/teacher">Go to Home</Link>
                 </Button>
@@ -808,12 +841,12 @@ export default function WelcomeClient() {
               <div>
                 <p className="text-sm text-muted-foreground">1. Go to</p>
                 <p className="break-all font-mono text-2xl font-semibold sm:text-3xl">
-                  {joinHost}/signup
+                  {joinHost}/join
                 </p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground">2. Enter this class code</p>
-                <p className="font-mono text-5xl font-bold tracking-[0.2em] sm:text-7xl">
+                <p className="font-mono text-[min(9vw,4.5rem)] font-bold tracking-[0.15em]">
                   {course.code}
                 </p>
               </div>

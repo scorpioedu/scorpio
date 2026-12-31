@@ -142,6 +142,8 @@ export function VerifyEmailStep({
         We sent a 6-digit code to{" "}
         <span className="font-medium text-foreground break-all">{email}</span>. It can take a
         minute, so check spam too.
+        {role === "teacher" &&
+          " This code expires in 10 minutes. Your teacher access code is for the previous step."}
       </p>
       <OTPInput
         key={round}

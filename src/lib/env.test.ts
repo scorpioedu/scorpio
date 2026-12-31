@@ -2,7 +2,9 @@ import { EnvValidationError, missingEnv, requireEnvGroup } from "./env";
 
 describe("requireEnvGroup", () => {
   it("returns values when the group is complete", () => {
-    expect(requireEnvGroup("gemini", { GEMINI_API_KEY: "k" })).toEqual({ GEMINI_API_KEY: "k" });
+    expect(requireEnvGroup("claude", { ANTHROPIC_API_KEY: "k" })).toEqual({
+      ANTHROPIC_API_KEY: "k",
+    });
   });
 
   it("names every missing variable", () => {
@@ -10,7 +12,7 @@ describe("requireEnvGroup", () => {
   });
 
   it("treats blank values as missing", () => {
-    expect(missingEnv("gemini", { GEMINI_API_KEY: "   " })).toEqual(["GEMINI_API_KEY"]);
+    expect(missingEnv("claude", { ANTHROPIC_API_KEY: "   " })).toEqual(["ANTHROPIC_API_KEY"]);
   });
 
   it("never includes provided values in the error message", () => {
@@ -26,8 +28,6 @@ describe("requireEnvGroup", () => {
   });
 
   it("reports an empty list for a complete group", () => {
-    expect(
-      missingEnv("email", { AWS_ACCESS_KEY_ID: "x", AWS_SECRET_ACCESS_KEY: "y" }),
-    ).toEqual([]);
+    expect(missingEnv("email", { AWS_ACCESS_KEY_ID: "x", AWS_SECRET_ACCESS_KEY: "y" })).toEqual([]);
   });
 });

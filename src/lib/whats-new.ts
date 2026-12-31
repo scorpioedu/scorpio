@@ -45,7 +45,7 @@ export const WHATS_NEW: WhatsNewEntry[] = [
     title: "Raise is now off for students unless you turn it on",
     items: [
       {
-        text: "Students no longer see Raise, hints or the page-finding assistant by default. Study, lessons, practice and marking never used AI and work as before.",
+        text: "Students no longer see Raise, hints or the page-finding assistant by default. Study, lessons, practice and answer-key checks work without AI.",
       },
       {
         text: 'To give a class Raise back, open the class\'s settings and tick "Let students in this class use Raise". Hints on an assignment also need "Allow Raise hints" on that assignment.',

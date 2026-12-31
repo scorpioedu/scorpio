@@ -57,7 +57,7 @@ async function handlePost(req: NextRequest, { requestId }: AuthorizedContext) {
       return NextResponse.json({ error: budgetCheck.error }, { status: 403 });
     }
 
-    // AI Response using centralized logic in gemini.ts ---
+    // Use the shared server-side AI transport.
     const features =
       userRole === "teacher" ? chatbotConfig.teacherFeatures : chatbotConfig.studentFeatures;
     const featuresContext = features

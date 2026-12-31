@@ -354,7 +354,7 @@ live("Claude Haiku 5.5 live: every AI function", () => {
         info.ratesPhrase,
       ) as string;
     });
-    // Same request the route sends (route.ts callGeminiDirect): role-less contents, 512 tokens.
+    // Same request the route sends (route.ts callLandingModel): role-less contents, 512 tokens.
     const ask = (message: string) =>
       inOrg(async () => {
         const result = await config.model.generateContent({
@@ -901,7 +901,7 @@ live("Claude Haiku 5.5 live: every AI function", () => {
         () =>
           generator.generateProblems(
             { apTopic: "1.1", count: 1, difficulty: "easy" },
-            drafts.geminiModelCall,
+            drafts.contentModelCall,
           ),
         "content",
       );

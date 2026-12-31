@@ -50,8 +50,8 @@ export function draftCourse(draft: { course?: unknown } | undefined | null): ApC
   return isApCourseId(draft?.course) ? draft.course : DEFAULT_AP_COURSE;
 }
 
-/** Gemini through the app's single provider choke point (PII scrub, budget, timeouts). */
-export const geminiModelCall: ModelCall = async ({
+/** Claude through the app's single provider choke point (PII scrub, budget, timeouts). */
+export const contentModelCall: ModelCall = async ({
   systemInstruction,
   prompt,
   temperature,

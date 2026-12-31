@@ -75,7 +75,7 @@ describe("POST /api/grade sparse documents", () => {
     });
     const res = await call({ submissionId: "s1" });
     expect(res.status).toBe(403);
-    expect((await res.json()).error).toMatch(/No organization/);
+    expect((await res.json()).code).toBe("grade_drafts_off");
     expect(mockCheckBudget).not.toHaveBeenCalled();
   });
 

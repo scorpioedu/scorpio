@@ -1,8 +1,7 @@
 /**
  * RT-10 characterization: pins exactly which text reaches the provider for every AI entry point
  * that scrubs PII today (tutor, grading, network portfolio, notebook chat), plus the entry points
- * that do not scrub yet. Snapshots in __snapshots__ were recorded BEFORE scrubbing was centralised;
- * the scrubbed-caller snapshots must never change.
+ * that exercise teacher-authored text. Record the Anthropic wire format after scrubbing.
  */
 jest.mock('../src/lib/firebase-admin', () => ({ adminDb: {} }));
 jest.mock('../functions/src/metering', () => ({
@@ -27,16 +26,22 @@ const HISTORY = [
   { role: 'user' as const, content: 'ok, Bob Lee says call 555-123-4567' },
 ];
 
-const okBody = { candidates: [{ content: { parts: [{ text: '{"score":5,"feedback":"ok","reasoning":"r","questions":[]}' }] } }], usageMetadata: { promptTokenCount: 1, candidatesTokenCount: 1 } };
-let bodies: Array<{ systemInstruction?: unknown; contents: unknown }> = [];
-beforeAll(() => { process.env.GEMINI_API_KEY = 'test-key-not-real'; });
+const okBody = {
+  content: [{ type: 'text', text: '{"score":5,"feedback":"ok","reasoning":"r","questions":[]}' }],
+  usage: { input_tokens: 1, output_tokens: 1 },
+};
+let bodies: Array<{ system?: string; messages: unknown }> = [];
+beforeAll(() => {
+  process.env.AI_PROVIDER = 'claude';
+  process.env.ANTHROPIC_API_KEY = 'test-key-not-real';
+});
 beforeEach(() => {
   bodies = [];
   jest.spyOn(console, 'error').mockImplementation(() => undefined);
   jest.spyOn(console, 'log').mockImplementation(() => undefined);
   jest.spyOn(global, 'fetch').mockImplementation((async (_u: unknown, init: { body: string }) => {
     bodies.push(JSON.parse(init.body));
-    return { ok: true, status: 200, json: async () => okBody } as unknown as Response;
+    return Response.json(okBody);
   }) as typeof fetch);
 });
 afterEach(() => jest.restoreAllMocks());
@@ -44,7 +49,7 @@ afterEach(() => jest.restoreAllMocks());
 const inCtx = <T,>(fn: () => Promise<T>) => billingContext.run({ type: 'research', organizationId: '' }, fn).catch(() => undefined);
 /** Only the text the provider sees, in order. */
 const outgoing = () => JSON.parse(
-  JSON.stringify(bodies.map(b => ({ systemInstruction: b.systemInstruction, contents: b.contents })))
+  JSON.stringify(bodies.map(b => ({ system: b.system, messages: b.messages })))
     // The grader wraps untrusted text in per-request random tags; pin everything but the nonce.
     .replace(/(question|rubric|submission)-[0-9a-f]{12}/g, '$1-NONCE'),
 );
@@ -74,7 +79,7 @@ describe('scrubbed entry points: exact outgoing text', () => {
   });
 });
 
-describe('entry points with no scrubbing today: exact outgoing text', () => {
+describe('teacher and public entry points: exact outgoing text', () => {
   test('network limits help, synthesizeRubric, chatbot, assignment', async () => {
     const ctx = { orgName: 'Org', planId: 'free', aiBudgetLimit: 100, aiUsageCurrent: 10 } as unknown as Parameters<typeof getNetworkLimitsHelp>[2];
     await inCtx(() => getNetworkLimitsHelp('How much?', [], ctx));

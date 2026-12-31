@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PublicAnalytics } from "@/components/public-analytics";
 import { notFound } from "next/navigation";
 import { activityPath, warmUps } from "@/data/warm-ups";
 import { Flag, Presentation } from "lucide-react";
@@ -115,7 +116,12 @@ export default async function LessonPage({ params }: Params) {
   if (isUnitSlug(slug)) {
     const unitPage = await publicUnitPage(courseId, slug);
     if (!unitPage) notFound();
-    return <UnitReview page={unitPage} />;
+    return (
+      <>
+        <PublicAnalytics lessonHref={unitPage.unit.href} />
+        <UnitReview page={unitPage} />
+      </>
+    );
   }
   const page = await publicTopicPage(courseId, slug);
   if (!page) notFound();
@@ -137,6 +143,7 @@ function TopicLesson({ page }: { page: PublicTopicPage }) {
 
   return (
     <>
+      <PublicAnalytics lessonHref={topic.href} />
       <JsonLd
         data={[
           {

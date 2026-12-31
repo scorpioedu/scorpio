@@ -1,7 +1,6 @@
 import { reserveBudget, settleBudget, estimateMaximumCost } from "./metering";
 import * as admin from "firebase-admin";
 import { onDocumentUpdated, onDocumentCreated } from "firebase-functions/v2/firestore";
-import { GoogleGenAI } from "@google/genai";
 import Anthropic from "@anthropic-ai/sdk";
 import { defineSecret } from "firebase-functions/params";
 import { onSchedule } from "firebase-functions/v2/scheduler";
@@ -27,26 +26,12 @@ import {
   type SubmittedAnswer,
 } from "./grading-core";
 import { recordMisconceptionEvents } from "./misconception-events";
-import { evaluateBudget } from "./budget-policy";
+import { DRAFTS_OFF, gradeDraftsAllowed } from "./student-ai-policy";
+import { activeAiProvider, evaluateBudget } from "./budget-policy";
 import { nonDefaultApCourse, type ApCourseKey } from "./misconceptions";
 
-// Read only when AI_PROVIDER is "claude"; declared on the grading triggers so the value is mounted.
-// Declaring it means `firebase deploy --only functions` needs the secret to exist in Secret Manager
-// even while AI_PROVIDER is unset: create it (a placeholder is fine) before this code's first
-// functions deploy (docs/claude-migration-plan.md, Rollout step 1).
+// Both triggers bind the same secret. No provider or credential fallback is allowed.
 const anthropicApiKey = defineSecret("ANTHROPIC_API_KEY");
-
-// Initialize the modern Google Gen AI SDK configured for Vertex AI
-const client = new GoogleGenAI({
-  vertexai: true,
-  project: process.env.GCLOUD_PROJECT || process.env.FIREBASE_PROJECT_ID,
-  location: "us-central1",
-});
-
-/** True only when the switch names Claude; unset or "gemini" keeps the Vertex path. */
-function useClaude(): boolean {
-  return process.env.AI_PROVIDER === "claude";
-}
 
 /** Appended to `system` on the Claude path: it has no JSON mime switch and Haiku 5.5 rejects prefill. */
 export const CLAUDE_JSON_ONLY =
@@ -69,9 +54,10 @@ const CLAUDE_MAX_RETRIES = 1;
  * body can echo the prompt, so it is never logged or surfaced.
  */
 async function callClaudeGrader(systemInstruction: string, userPrompt: string, apiKey: string) {
-  if (!apiKey) throw new Error("Claude API key missing");
   const anthropic = new Anthropic({
     apiKey,
+    baseURL: "https://api.anthropic.com",
+    fetchOptions: { redirect: "error" },
     timeout: CLAUDE_ATTEMPT_TIMEOUT_MS,
     maxRetries: CLAUDE_MAX_RETRIES,
     // Prompts carry student text: keep it out of SDK logs and tracing spans.
@@ -81,7 +67,7 @@ async function callClaudeGrader(systemInstruction: string, userPrompt: string, a
   try {
     return await anthropic.messages.create(
       {
-        model: process.env.AI_MODEL || "claude-haiku-5-5",
+        model: activeAiProvider().model,
         system: `${systemInstruction}\n\n${CLAUDE_JSON_ONLY}`,
         messages: [{ role: "user", content: userPrompt }],
         max_tokens: 1024,
@@ -104,9 +90,6 @@ async function callClaudeGrader(systemInstruction: string, userPrompt: string, a
   }
 }
 
-/**
- * GRADE RESPONSE - Re-implemented using modern @google/genai SDK
- */
 async function gradeResponseAI(
   question: string,
   answer: string,
@@ -117,22 +100,16 @@ async function gradeResponseAI(
   apCourse?: ApCourseKey,
 ): Promise<GradeResult> {
   try {
-    if (!question || !answer) {
-      return {
-        score: 0,
-        feedback: "Missing question or answer text for grading.",
-        reasoning: "",
-        misconceptions: [],
-        needsReview: false,
-      };
-    }
+    if (!question || !answer) throw new Error("Grading input missing");
+    if (process.env.AI_PROVIDER !== "claude") throw new Error("AI grading disabled");
+    const apiKey = anthropicApiKey.value()?.trim();
+    if (!apiKey || !/^[!-~]+$/.test(apiKey)) throw new Error("Claude API key missing");
 
     return await gradeWithModel(
       { question, answer, rubric, reference, apCourse },
       async (request) => {
-        // Same choke-point rule as callGeminiDirect: nothing leaves unscrubbed (patterns only; roster names
-        // were already masked in the inputs and must not hit our own template words). Idempotent, so the
-        // already-scrubbed question/answer/rubric inside the prompt are unchanged.
+        // Roster names were already masked in the inputs. Apply the remaining
+        // pattern-based masking to the assembled request before transmission.
         const systemInstruction = scrubPII(request.systemInstruction);
         const userPrompt = scrubPII(request.userPrompt);
         const promptBytes = Buffer.byteLength(systemInstruction) + Buffer.byteLength(userPrompt);
@@ -144,55 +121,28 @@ async function gradeResponseAI(
           undefined,
           estimateMaximumCost(promptBytes, 1024),
         );
-        if (useClaude()) {
-          const message = await callClaudeGrader(
-            systemInstruction,
-            userPrompt,
-            anthropicApiKey.value(),
-          );
-          if (!message.usage) throw new Error("Provider usage missing; reservation retained");
-          const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0);
-          // Every prompt token counts as input, cached or not; thinking is disabled, so it adds nothing.
-          const inputTokens =
-            n(message.usage.input_tokens) +
-            n(message.usage.cache_creation_input_tokens) +
-            n(message.usage.cache_read_input_tokens);
-          const outputTokens = n(message.usage.output_tokens);
-          await settleBudget(admin.firestore(), reservation, inputTokens, outputTokens);
-          // Same as a Gemini safety block: the tokens are paid for, and nothing becomes a grade.
-          if (message.stop_reason === "refusal") throw new Error("AI declined to grade (refusal)");
-          return {
-            text: (message.content || []).map((b) => (b.type === "text" ? b.text : "")).join(""),
-            usage: { inputTokens, outputTokens },
-          };
+        const message = await callClaudeGrader(systemInstruction, userPrompt, apiKey);
+        const usage = message.usage;
+        if (
+          !usage ||
+          !Number.isSafeInteger(usage.input_tokens) ||
+          usage.input_tokens < 0 ||
+          !Number.isSafeInteger(usage.output_tokens) ||
+          usage.output_tokens < 0
+        ) {
+          throw new Error("Provider usage missing or invalid; reservation retained");
         }
-        // Modern @google/genai syntax
-        const result = await client.models.generateContent({
-          model: "gemini-3.8-flash",
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          config: {
-            systemInstruction,
-            maxOutputTokens: 1024,
-            thinkingConfig: { thinkingBudget: 0 },
-            temperature: 0.1,
-            responseMimeType: "application/json",
-          },
-        });
-
-        if (!result.usageMetadata) throw new Error("Provider usage missing; reservation retained");
-        await settleBudget(
-          admin.firestore(),
-          reservation,
-          result.usageMetadata.promptTokenCount || 0,
-          (result.usageMetadata.candidatesTokenCount || 0) +
-            (result.usageMetadata.thoughtsTokenCount || 0),
-        );
+        const inputTokens =
+          usage.input_tokens +
+          (usage.cache_creation_input_tokens ?? 0) +
+          (usage.cache_read_input_tokens ?? 0);
+        const outputTokens = usage.output_tokens;
+        await settleBudget(admin.firestore(), reservation, inputTokens, outputTokens);
+        // A refusal or truncated reply incurs usage but must never produce a grade.
+        if (message.stop_reason !== "end_turn") throw new Error("Incomplete grading response");
         return {
-          text: result.text || "",
-          usage: {
-            inputTokens: result.usageMetadata.promptTokenCount || 0,
-            outputTokens: result.usageMetadata.candidatesTokenCount || 0,
-          },
+          text: (message.content || []).map((b) => (b.type === "text" ? b.text : "")).join(""),
+          usage: { inputTokens, outputTokens },
         };
       },
       {
@@ -230,45 +180,63 @@ async function gradeSubmission(submissionId: string, submissionData: admin.fires
   const answers: SubmittedAnswer[] = submissionData?.answers || [];
   const globalRubric = key?.rubric || assignmentData?.rubric || "";
 
-  // Multiple choice, true/false and numeric answers never need the AI, so they are graded even
-  // without an AI budget. Free-response answers are flagged for the teacher when there is none.
+  // Only written answers and some unparseable numeric answers can need a model.
+  // Keep deterministic scores even if drafting is disabled or cannot be authorized.
+  let unavailableReason = DRAFTS_OFF;
   let aiGrader: AiGrader | undefined;
   if (needsAi(questions, answers)) {
     const studentData = (await db.collection("users").doc(studentId).get()).data();
-    let organizationId = studentData?.organizationId;
-    if (!organizationId && studentData?.role === "student" && studentData?.teacherId) {
-      const teacherDoc = await db.collection("users").doc(studentData.teacherId).get();
-      organizationId = teacherDoc.data()?.organizationId;
-    }
-    const org = organizationId
-      ? (await db.collection("organizations").doc(organizationId).get()).data()
-      : undefined;
-    // The network's credit (free monthly allowance, bonus, paid) and its optional monthly cap. Each
-    // call is still reserved and settled by gradeResponseAI; this only avoids starting without any.
-    const budgetOk = evaluateBudget(org, null, "grading").allowed;
-    if (!organizationId) logger.error("No organization found for grading budget", { submissionId });
-    if (budgetOk) {
-      const studentNames = await rosterNames(db, studentData, submissionId);
-      aiGrader = (input) =>
-        gradeResponseAI(
-          input.question,
-          input.answer,
-          input.rubric,
-          studentNames,
-          organizationId,
-          input.reference,
-          input.apCourse,
-        );
+    const allowed = await gradeDraftsAllowed(studentData, assignmentData, async (id) =>
+      (await db.collection("courses").doc(id).get()).data(),
+    );
+    if (allowed) {
+      unavailableReason = "AI budget unavailable";
+      let organizationId = studentData?.organizationId;
+      if (!organizationId && studentData?.role === "student" && studentData?.teacherId) {
+        const teacherDoc = await db.collection("users").doc(studentData.teacherId).get();
+        organizationId = teacherDoc.data()?.organizationId;
+      }
+      const org = organizationId
+        ? (await db.collection("organizations").doc(organizationId).get()).data()
+        : undefined;
+      // The network's credit (free monthly allowance, bonus, paid) and its optional monthly cap. Each
+      // call is still reserved and settled by gradeResponseAI; this only avoids starting without any.
+      const budgetOk = evaluateBudget(org, null, "grading").allowed;
+      if (!organizationId)
+        logger.error("No organization found for grading budget", { submissionId });
+      if (budgetOk && organizationId) {
+        const studentNames = await rosterNames(db, studentData, submissionId);
+        if (studentNames)
+          aiGrader = (input) =>
+            gradeResponseAI(
+              input.question,
+              input.answer,
+              input.rubric,
+              studentNames,
+              organizationId,
+              input.reference,
+              input.apCourse,
+            );
+        else unavailableReason = "Student name masking unavailable. Review the answers manually.";
+      }
     }
   }
 
-  const result = await gradeSubmissionAnswers(questions, answers, {
-    aiGrader,
+  const options = {
     globalRubric,
     apCourse: nonDefaultApCourse(assignmentData?.apCourse),
     concurrency: GRADING_CONCURRENCY,
     defaultFeedback: "Submission received and pending final review.",
-  });
+  };
+  // The grading core waits for outstanding requests before it rejects. Discard any
+  // partial drafts and keep the local answer-key results without retrying a model.
+  let result: Awaited<ReturnType<typeof gradeSubmissionAnswers>>;
+  try {
+    result = await gradeSubmissionAnswers(questions, answers, { ...options, aiGrader });
+  } catch (error) {
+    if (!aiGrader) throw error;
+    result = await gradeSubmissionAnswers(questions, answers, options);
+  }
 
   const recordEvents = (final: boolean) =>
     recordMisconceptionEvents(
@@ -303,7 +271,7 @@ async function gradeSubmission(submissionId: string, submissionData: admin.fires
         ? DRAFT_REVIEW_REASON
         : aiGrader || !result.reviewReasons.every((r) => r.startsWith("AI grading unavailable"))
           ? result.reviewReasons[0]
-          : "AI budget unavailable";
+          : unavailableReason;
     await db.collection("submissions").doc(submissionId).update({
       answers: hold.answers,
       earnedPoints: hold.earnedPoints,
@@ -340,7 +308,7 @@ async function rosterNames(
   db: admin.firestore.Firestore,
   studentData: admin.firestore.DocumentData | undefined,
   submissionId: string,
-): Promise<string[]> {
+): Promise<string[] | undefined> {
   const names: string[] = [];
   try {
     const teacherId = studentData?.teacherId;
@@ -363,6 +331,7 @@ async function rosterNames(
       submissionId,
       error: e instanceof Error ? e.message : String(e),
     });
+    return undefined;
   }
   return names;
 }
@@ -370,15 +339,15 @@ async function rosterNames(
 /**
  * FIRESTORE TRIGGERS
  */
-let loggedProvider: "claude" | "gemini" | undefined;
+let loggedProvider: "claude" | "disabled" | undefined;
 
 /**
  * Logs the grading provider on an instance's first grading and whenever it changes, so a split
- * between Vercel's AI_PROVIDER and this function's (docs/claude-migration-plan.md, Rollout) shows
+ * between Vercel's AI_PROVIDER and this function's (docs/anthropic-release.md) shows
  * up in the function logs instead of going unnoticed.
  */
 function logGradingProvider() {
-  const provider = process.env.AI_PROVIDER === "claude" ? "claude" : "gemini";
+  const provider = process.env.AI_PROVIDER === "claude" ? "claude" : "disabled";
   if (provider === loggedProvider) return;
   loggedProvider = provider;
   logger.info("Grading AI provider", { provider });

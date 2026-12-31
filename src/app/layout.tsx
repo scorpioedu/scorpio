@@ -10,7 +10,7 @@ import {
   Roboto_Mono,
 } from "next/font/google";
 import "./globals.css";
-import { Analytics } from "@vercel/analytics/next";
+import { PublicAnalytics } from "@/components/public-analytics";
 import { shareImages } from "@/lib/public-metadata";
 import { Providers } from "@/components/providers";
 
@@ -213,8 +213,7 @@ export default function RootLayout({
         className={`${inter.variable} ${ibmPlexSans.variable} ${ptSerif.variable} ${atkinson.variable} ${robotoMono.variable} antialiased bg-background text-foreground`}
       >
         <Providers>{children}</Providers>
-        {/* Cookieless page-view counts (Vercel Web Analytics); no personal data */}
-        <Analytics />
+        <PublicAnalytics />
       </body>
     </html>
   );

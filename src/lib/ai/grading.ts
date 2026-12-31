@@ -43,16 +43,11 @@ export async function gradeResponse(
           },
         });
         const response = await result.response;
-        let text = "";
-        try {
-          text = response.text();
-        } catch (textError) {
-          // Check if it's a safety block
-          if (response.candidates && response.candidates[0]?.finishReason === "SAFETY") {
-            throw new Error("Response blocked; manual review required");
-          }
-          throw textError;
-        }
+        // A refusal or a truncated completion can still contain parseable JSON.
+        // Never turn that partial text into a teacher's draft.
+        const finish = response.candidates?.[0]?.finishReason;
+        if (finish && finish !== "STOP") throw new Error("Response blocked; manual review required");
+        const text = response.text();
         return {
           text,
           usage: {
@@ -94,7 +89,7 @@ export async function synthesizeRubric(
   const result = await model.generateContent({
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     generationConfig: {
-      // Claude writes a longer scoring guide and was cut off at 1024 in every live run; Gemini keeps 1024.
+      // Claude writes a longer scoring guide and was cut off at 1024 in every live run.
       maxOutputTokens: isClaudeProvider() ? 2048 : 1024,
       temperature: 0.7,
     },
