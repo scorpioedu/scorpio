@@ -42,9 +42,7 @@ jobs:
       - run: npm run typecheck
 
   eslint:
-    # Non-blocking: baseline is 246 errors / 195 warnings. Make blocking after RT-31.
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -147,9 +145,7 @@ jobs:
         working-directory: functions
 
   audit:
-    # Non-blocking for now: baseline has 43 high/critical production advisories (fixed by RT-02).
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -159,8 +155,12 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             functions/package-lock.json
-      - run: npm audit --omit=dev --audit-level=high
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm install -g npm@11
+      - name: Audit web production dependencies
+        run: npm audit --omit=dev --audit-level=info
+      - name: Audit Functions production dependencies
+        if: ${{ !cancelled() }} # Report both results even when the first audit fails.
+        run: npm audit --omit=dev --audit-level=info
         working-directory: functions
 
   gitleaks:

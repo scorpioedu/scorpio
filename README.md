@@ -358,12 +358,12 @@ Scorpio includes a research dashboard for monitoring how well the constraint arc
 | Command                                      | Description                                                                                                                                         |
 | :------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run typecheck`                          | `tsc --noEmit` for the app and for `functions/`.                                                                                                    |
-| `npm run lint`                               | ESLint. Existing findings are tracked in `docs/quality-audit/remediation/baseline-counts.json`; new findings should not be introduced.              |
+| `npm run lint` | ESLint fails on any warning or error. |
 | `npm test` / `npm run test:ci` | Public tests with synthetic inputs and topic indexes. CI fails on unexpected skipped or unfinished tests. |
 | `npm run test:private` | Validate the [private course bank](docs/content-pipeline.md) before publishing questions. Requires the complete local bank. |
 | `npm run test:live` | Optional paid Anthropic checks, enabled separately below. |
 | `npm run test:security`                      | Firestore and Storage rules tests in the emulator (requires Java).                                                                                  |
-| `bash docs/quality-audit/remediation/gate.sh` | Full regression gate: typecheck, Jest, security suite, ESLint ceilings and `next build`.                                                            |
+| `bash docs/quality-audit/remediation/gate.sh` | Runs typechecks, both production audits, Jest, Firebase security tests, lint and the Next.js build. |
 
 ### Optional live tests
 
@@ -374,7 +374,9 @@ Public CI runs without the private question bank or API credentials. For paid te
 
 ### Continuous integration
 
-Every pull request and every push to `main` runs `.github/workflows/ci.yml`. The workflow performs a typecheck, ESLint (non-blocking until the baseline is cleared), Jest, the Firebase-emulator security suite, `next build`, `npm audit` (non-blocking for now) and a gitleaks secret scan. CI installs npm 11 and runs `npm ci` in both the root and `functions/`.
+Every pull request targeting `main` and every push to `main` runs [.github/workflows/ci.yml](.github/workflows/ci.yml). All jobs must pass for a green workflow. CI checks types, lint, public Jest tests, Firebase security rules, Playwright browser flows, both builds, production dependencies and secrets. Use Node 22 and npm 11 with `npm ci` at the root and in `functions/`.
+
+Run `npm audit --omit=dev --audit-level=info` at the root and in `functions/` to reproduce the production audits. CI reports both results and fails on any production advisory. Keep paid model checks and the private question bank out of CI.
 
 ---
 

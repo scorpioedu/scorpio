@@ -15,8 +15,12 @@ echo "[gate] node $(node -v) in $ROOT; logs in $OUT"
 step "tsc root";      npx --no-install tsc --noEmit > "$OUT/tsc-root.log" 2>&1 || bad "tsc root (see $OUT/tsc-root.log)"
 step "tsc functions"; (cd functions && npx --no-install tsc --noEmit) > "$OUT/tsc-fn.log" 2>&1 || bad "tsc functions (see $OUT/tsc-fn.log)"
 
+step "audit production dependencies"
+npm audit --omit=dev --audit-level=info > "$OUT/audit-web.log" 2>&1 || bad "web production audit (see $OUT/audit-web.log)"
+(cd functions && npm audit --omit=dev --audit-level=info) > "$OUT/audit-functions.log" 2>&1 || bad "functions production audit (see $OUT/audit-functions.log)"
+
 step "jest"
-npx --no-install jest > "$OUT/jest.log" 2>&1 || bad "jest (see $OUT/jest.log)"
+npm run test:ci > "$OUT/jest.log" 2>&1 || bad "jest (see $OUT/jest.log)"
 
 step "security (emulators)"
 # Serialise emulator runs across worktrees (shared ports).
@@ -33,7 +37,7 @@ if [ "${GATE_PORT_OFFSET:-0}" != "0" ]; then
   require("fs").writeFileSync(".firebase.gate.json",JSON.stringify(c))' "$GATE_PORT_OFFSET"
 fi
 firebase emulators:exec --only firestore,storage --project demo-scorpio-security --config "$CFG" \
-  "npx --no-install jest --config jest.security.config.cjs --runInBand --json --outputFile=$OUT/security.json" > "$OUT/security.log" 2>&1
+  "npx --no-install jest --config jest.security.config.cjs --runInBand --reporters=default --reporters=./tests/no-skipped-tests.cjs --json --outputFile=$OUT/security.json" > "$OUT/security.log" 2>&1 || bad "security run (see $OUT/security.log)"
 rmdir "$LOCK" 2>/dev/null; trap - EXIT
 if [ ! -s "$OUT/security.json" ]; then bad "security produced no result (see $OUT/security.log)"; else
 node -e '
@@ -48,7 +52,7 @@ if(unexpected.length){console.log("[gate] unexpected failures:\n  "+unexpected.j
 fi
 
 step "eslint counts"
-npx --no-install eslint . --ignore-pattern ".next-gate/**" --ignore-pattern "coverage/**" -f json > "$OUT/eslint.json" 2> "$OUT/eslint.err"
+npx --no-install eslint . --ignore-pattern ".next-gate/**" --ignore-pattern "coverage/**" -f json > "$OUT/eslint.json" 2> "$OUT/eslint.err" || bad "eslint (see $OUT/eslint.err)"
 node -e '
 const fs=require("fs");const b=JSON.parse(fs.readFileSync(process.argv[2]));
 let r;try{r=JSON.parse(fs.readFileSync(process.argv[1]))}catch(e){console.log("[gate] eslint output unparsable");process.exit(1)}

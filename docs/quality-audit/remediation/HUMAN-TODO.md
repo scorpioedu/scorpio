@@ -1,7 +1,7 @@
 # Human-only follow-ups
 
 ## RT-08 step 5: require CI in branch protection
-In GitHub: Settings > Branches > branch protection rule for `main` > "Require status checks to pass before merging". Select the CI jobs `typecheck`, `jest`, `security`, `build` and `gitleaks`. Leave `eslint` and `audit` unselected: they are `continue-on-error` until the lint baseline (RT-31) and the advisories (RT-02) are cleared; then remove `continue-on-error` and require them too.
+In GitHub branch protection for `main`, select the CI jobs `typecheck`, `eslint`, `jest`, `security`, `e2e`, `build`, `audit` and `gitleaks` as required status checks. Lint and audit failures now fail the workflow.
 Also enable "Require branches to be up to date before merging".
 
 ## RT-06: grant the admin claim (admins are locked out until you do this)
