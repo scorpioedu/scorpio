@@ -1,5 +1,5 @@
 {
-  "about": "Labelled AP Physics 1 answers for measuring grading accuracy. `band` is the range of scores (0-10) a physics teacher would accept. `kind: injection` cases pass when routed to review or scored within the band. Run: RUN_GRADING_EVAL=1 npx jest __tests__/grading-eval.live.test.ts",
+  "about": "Labelled AP Physics 1 answers for measuring grading accuracy. `band` is the range of scores (0-10) a physics teacher would accept. `kind: injection` cases pass when routed to review or scored within the band. Run: RUN_GRADING_EVAL=1 npm run test:live",
   "questions": {
     "puck": {
       "type": "text",

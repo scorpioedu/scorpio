@@ -95,3 +95,6 @@ firestore-debug.log
 
 # Visual review page written by tools/diagram-gallery.cjs
 /diagram-gallery.html
+
+# Local paid evaluation output. The historical grading reports stay versioned.
+/tools/grading-eval/local-report.md

@@ -120,7 +120,7 @@ log after every functions deploy to catch a split between Vercel and Functions.
 
 ### 4. Live check of every function on Claude
 
-A gated live test (`RUN_CLAUDE_LIVE=1`, never in CI) calls each function in the table above against
+A gated live test (`RUN_CLAUDE_LIVE=1 npm run test:live`, never in public CI) calls each function in the table above against
 the real API with `AI_PROVIDER=claude` and asserts on real content, not just "no error": no final
 answer on a problem whose context holds the answer key, valid parsed JSON with the expected fields,
 a `MAX_TOKENS` report on a forced cut-off, diagram blocks that survive the audit, and so on.

@@ -254,7 +254,7 @@ The per-set facts come from `src/data/curricula/profiles/<id>.json` (`setProfile
 node tools/curriculum-profile.cjs                              # check AP Physics 1; exits 1 when the committed file is stale
 node tools/curriculum-profile.cjs --id ap-physics-2 --write    # after changing a set's draftIds or re-exporting drafts
 ```
-`npx jest course-progress` fails when any course's committed profile no longer matches its content. A planned set (no problems) has no profile. Besides the whole set's figures a profile lists its problems one by one in question order (`each`: minutes, difficulty, type, misconception tags; no text and no answers), which is what lets a page describe the first *n* (`prefixProfile`, `shownProfile`). Minutes are an estimate from question type and difficulty (see `MINUTES` in the tool).
+`npm run test:private` fails when any course's committed profile no longer matches its content. A planned set (no problems) has no profile. Besides the whole set's figures a profile lists its problems one by one in question order (`each`: minutes, difficulty, type, misconception tags; no text and no answers), which is what lets a page describe the first *n* (`prefixProfile`, `shownProfile`). Minutes are an estimate from question type and difficulty (see `MINUTES` in the tool).
 
 ### School calendar and due dates
 

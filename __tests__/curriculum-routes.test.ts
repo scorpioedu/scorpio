@@ -1,8 +1,5 @@
 // Publish by course set, the sets status route, class follow/unfollow, and clone keeping the set fields.
 import { NextRequest } from "next/server";
-import { courseContent, describeWithContent } from "../tests/helpers/course-content";
-
-const units46 = courseContent("content/ap-physics-1/units-4-6.json");
 import { getCurriculum, displayTitle, setSequence } from "../src/data/curricula";
 
 type Data = Record<string, unknown>;
@@ -100,7 +97,24 @@ const post = (path: string, body: unknown, method = "POST") =>
   new NextRequest(`${url}${path}`, { method, body: JSON.stringify(body) });
 
 const set4A = getCurriculum("ap-physics-1")!.sets.find((s) => s.key === "4A")!;
-const draftRecord = (id: string) => units46.drafts.find((d) => d.id === id)!;
+const problem = (n: number) => ({
+  text: `A ${n}.0 kg cart moves at 3.0 m/s. Find the magnitude of its momentum.`,
+  type: "numeric",
+  correctAnswer: `${3 * n}.0 kg*m/s`,
+  solution: `p = mv = (${n}.0 kg)(3.0 m/s) = ${3 * n}.0 kg*m/s.`,
+  distractors: [{ answer: `${n}.0 kg*m/s`, misconception: "momentum-not-vector" }],
+  difficulty: "easy",
+  points: 10,
+});
+// Exercise publishing with synthetic questions using the public set definition.
+const draftRecord = (id: string) => {
+  const index = set4A.draftIds.indexOf(id);
+  return {
+    apUnit: set4A.unit,
+    apTopic: set4A.topics[index % set4A.topics.length],
+    problem: problem(index + 1),
+  };
+};
 function seedDrafts(set = set4A, status = "approved", reviewKind: string | null = "human") {
   for (const id of set.draftIds) {
     const r = draftRecord(id);
@@ -124,7 +138,7 @@ beforeEach(() => {
   delete process.env.FIRESTORE_EMULATOR_HOST;
 });
 
-describeWithContent("publish by course set", () => {
+describe("publish by course set", () => {
   test("title, description, order and set fields come from the definition", async () => {
     seedDrafts();
     const res = await publish(
@@ -214,15 +228,6 @@ describeWithContent("publish by course set", () => {
 // the set's ids come from the definition.
 describe("publish appends to a published set", () => {
   const ids = set4A.draftIds;
-  const problem = (n: number) => ({
-    text: `A ${n}.0 kg cart moves at 3.0 m/s. Find the magnitude of its momentum.`,
-    type: "numeric",
-    correctAnswer: `${3 * n}.0 kg*m/s`,
-    solution: `p = mv = (${n}.0 kg)(3.0 m/s) = ${3 * n}.0 kg*m/s.`,
-    distractors: [{ answer: `${n}.0 kg*m/s`, misconception: "momentum-not-vector" }],
-    difficulty: "easy",
-    points: 10,
-  });
   /** The set as it was published with its first `n` drafts; the rest are approved and waiting. */
   function seed(n: number, reviewKind: string | null = "human") {
     ids.forEach((id, i) =>
@@ -438,7 +443,7 @@ describe("publish appends to a published set", () => {
   });
 });
 
-describeWithContent("GET /api/admin/content/sets", () => {
+describe("GET /api/admin/content/sets", () => {
   const get = (q: string) => setsStatus(new NextRequest(`${url}/api/admin/content/sets${q}`));
 
   test("per-set draft states and whether a set is published", async () => {
@@ -484,7 +489,7 @@ describeWithContent("GET /api/admin/content/sets", () => {
   });
 });
 
-describeWithContent("class follows a course", () => {
+describe("class follows a course", () => {
   const patch = (id: string, body: unknown) =>
     follow(post(`/api/courses/${id}/curriculum`, body, "PATCH"));
   beforeEach(() => {
@@ -575,7 +580,7 @@ describeWithContent("class follows a course", () => {
   });
 });
 
-describeWithContent("clone keeps the course set", () => {
+describe("clone keeps the course set", () => {
   test("curriculumId, curriculumSetKey and curriculumSequence are copied", async () => {
     mockUid = "t1";
     mockDocs.set("users/t1", { role: "teacher", organizationId: "org" });

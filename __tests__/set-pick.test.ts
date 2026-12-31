@@ -1,8 +1,7 @@
 // Which problems a class gets for a chosen set size (src/lib/set-pick.ts).
 import { pickSetIndexes, pickSetProblems } from "../src/lib/set-pick";
 import { CURRICULA } from "../src/data/curricula";
-import { CONTENT_FILES } from "../src/data/curricula/content-files";
-import { courseContent, describeWithContent } from "../tests/helpers/course-content";
+import { problemTopics } from "../tests/helpers/problem-topics";
 
 describe("pickSetIndexes", () => {
   const grouped = ["1.1", "1.1", "1.2", "1.2", "1.2"];
@@ -43,14 +42,11 @@ describe("pickSetIndexes", () => {
   });
 });
 
-describeWithContent("every written set, at every size", () => {
-  const drafts = new Map<string, { problem?: { apTopic?: string } }>();
-  for (const file of Object.values(CONTENT_FILES).flat())
-    for (const d of courseContent(file).drafts) drafts.set(d.id, d);
+describe("every written set, at every size", () => {
   for (const curriculum of CURRICULA) {
     for (const set of curriculum.sets.filter((s) => s.draftIds.length)) {
       test(`${curriculum.id} ${set.key}: a set of 3 or more covers its topics when it can`, () => {
-        const topics = set.draftIds.map((id) => drafts.get(id)?.problem?.apTopic as string);
+        const topics = problemTopics(curriculum.id, set);
         const all = new Set(topics.slice(0, 5));
         for (let count = 3; count <= set.draftIds.length; count++) {
           const got = new Set(pickSetIndexes(topics, count).map((i) => topics[i]));

@@ -1,31 +1,30 @@
-// The reviewed problems of every course (content/<curriculumId>/*.json) hold answer keys and worked
-// solutions, so they are kept out of the public repository (see .gitignore and
-// docs/content-pipeline.md). Tests that read them run where the files exist and are skipped where
-// they do not (a fresh clone, CI).
-import fs from "fs";
-import path from "path";
+// Only loaded by the private suite. Incomplete checkouts must fail before any tests run.
+import fs from "node:fs";
+import path from "node:path";
+import type { DraftProblem } from "../../src/lib/content/problem-format";
 import { CONTENT_FILES } from "../../src/data/curricula/content-files";
 
-const ROOT = path.join(__dirname, "..", "..");
+const ROOT = path.join(__dirname, "../..");
+const files = Object.values(CONTENT_FILES).flat();
+if (!files.every((file) => fs.existsSync(path.join(ROOT, file))))
+  throw new Error(
+    "Private course files missing. Run test:private in a checkout with the full local content/ bank.",
+  );
 
-/** True only when every content file of every course is here; a partial copy would fail tests for the wrong reason. */
-export const hasCourseContent = Object.values(CONTENT_FILES)
-  .flat()
-  .every((file) => fs.existsSync(path.join(ROOT, file)));
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-export interface CourseContentFile {
-  drafts: any[];
-  sets: any[];
+interface CourseContentFile {
+  drafts: Array<{
+    id: string;
+    course?: string;
+    apUnit: number;
+    apTopic: string;
+    reviewKind: string | null;
+    reviewNote?: string | null;
+    problem: DraftProblem;
+  }>;
+  sets: Array<{ draftIds: string[]; unit: number; title: string; topics: string[] }>;
 }
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
-/** A content file by its repo path ("content/ap-physics-1/units-4-6.json"); empty when it is not here. */
 export function courseContent(file: string): CourseContentFile {
-  return hasCourseContent
-    ? JSON.parse(fs.readFileSync(path.join(ROOT, file), "utf8"))
-    : { drafts: [], sets: [] };
+  if (!files.includes(file)) throw new Error("Unknown course file");
+  return JSON.parse(fs.readFileSync(path.join(ROOT, file), "utf8"));
 }
-
-export const describeWithContent = hasCourseContent ? describe : describe.skip;
-export const testWithContent = hasCourseContent ? test : test.skip;

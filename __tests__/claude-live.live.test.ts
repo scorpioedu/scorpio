@@ -1,6 +1,5 @@
 // Live check of every AI function on Claude Haiku 5.5 (docs/claude-migration-plan.md, section 4).
-// Calls the real Anthropic API, so it is skipped unless RUN_CLAUDE_LIVE=1, and CI never runs it:
-//   RUN_CLAUDE_LIVE=1 npx jest --ci --runInBand __tests__/claude-live.live.test.ts
+// Paid Anthropic requests are opt-in only: RUN_CLAUDE_LIVE=1 npm run test:live
 // The key is CLAUDE_API_KEY (or ANTHROPIC_API_KEY) from the environment or .env.local; it is never
 // printed. Firestore and metering are mocked; global.fetch is NOT mocked. callClaude is wrapped
 // (call-through) only to record usage, finish reason and the raw reply of each request.
@@ -13,7 +12,7 @@ import {
   revealsMcKey,
 } from "../tests/helpers/claude-leak-detectors";
 
-const mockSettle = jest.fn(async (..._a: unknown[]) => undefined);
+const mockSettle = jest.fn<Promise<void>, unknown[]>().mockResolvedValue(undefined);
 const mockLoggerError = jest.fn();
 const mockFnState: { db?: unknown } = {};
 jest.mock("../src/lib/firebase-admin", () => ({ adminDb: {} }));
@@ -41,8 +40,8 @@ jest.mock(
   }),
 );
 
-const LIVE = process.env.RUN_CLAUDE_LIVE === "1";
-const live = LIVE ? describe : describe.skip;
+if (process.env.RUN_CLAUDE_LIVE !== "1")
+  throw new Error("Live Claude requests require RUN_CLAUDE_LIVE=1");
 const TIMEOUT = 60000;
 
 const INPUT_USD_PER_M = 0.1;
@@ -150,7 +149,7 @@ function inOrg<T>(fn: () => Promise<T>, type = "tutor"): Promise<T> {
   return billing.billingContext.run({ organizationId: ORG, userId: "live-test-user", type }, fn);
 }
 
-live("Claude Haiku 5.5 live: every AI function", () => {
+describe("Claude Haiku 5.5 live: every AI function", () => {
   jest.setTimeout(TIMEOUT);
 
   beforeAll(async () => {
@@ -623,6 +622,15 @@ live("Claude Haiku 5.5 live: every AI function", () => {
         });
         return { doc: (id: string) => this.docRef(`${name}/${id}`), ...build([]) };
       }
+      batch() {
+        const writes: Array<() => void> = [];
+        return {
+          set: (ref: { path: string }, data: Doc) =>
+            writes.push(() => this.store.set(ref.path, data)),
+          delete: (ref: { path: string }) => writes.push(() => this.store.delete(ref.path)),
+          commit: async () => writes.forEach((write) => write()),
+        };
+      }
       async runTransaction<T>(fn: (tx: unknown) => Promise<T>): Promise<T> {
         const writes: Array<() => void> = [];
         const tx = {
@@ -658,7 +666,13 @@ live("Claude Haiku 5.5 live: every AI function", () => {
       const fn = await import("../functions/src/grading");
       const db = new FakeDb();
       mockFnState.db = db;
-      db.store.set("users/stu", { role: "student", organizationId: "org1", teacherId: "t1" });
+      const classroom = { teacherId: "t1", courseId: "c1" };
+      db.store.set("courses/c1", {
+        teacherId: classroom.teacherId,
+        studentAi: true,
+        gradeDraftProvider: "claude",
+      });
+      db.store.set("users/stu", { ...classroom, role: "student", organizationId: "org1" });
       db.store.set("organizations/org1", {
         subscriptionStatus: "active",
         aiBudgetLimit: 100,
@@ -667,6 +681,7 @@ live("Claude Haiku 5.5 live: every AI function", () => {
         aiUsageMonth: currentUsageMonth(),
       });
       db.store.set("assignments/a1", {
+        ...classroom,
         gradingType: "ai",
         questions: [{ id: "q1", text: QUESTION, type: "text", points: 10 }],
       });
@@ -712,9 +727,8 @@ live("Claude Haiku 5.5 live: every AI function", () => {
         const r = await gradeViaFunction(answer);
         out.reply = JSON.stringify(r.draft ?? null);
         out.note = `submission status ${String(r.submission?.status)}${r.submission?.gradingError ? ` (${String(r.submission.gradingError)})` : ""}${r.errors.length ? `; logger.error: ${r.errors.join(" | ")}` : ""}`;
-        // The fake Firestore has no batch(), so misconception-event recording logs an error; only
-        // the grader's own failure counts here.
-        expect(r.errors.filter((e) => e.includes("gradeResponseAI"))).toEqual([]);
+        expect(r.errors).toEqual([]);
+        expect(r.submission).toMatchObject({ status: "pending_review", graded: false });
         expect(current.length).toBe(1);
         expect(current[0].input).toBeGreaterThan(0);
         expect(current[0].output).toBeGreaterThan(0);
@@ -972,6 +986,3 @@ live("Claude Haiku 5.5 live: every AI function", () => {
     });
   });
 });
-
-// Keeps the file a valid test file when the live suite is skipped.
-if (!LIVE) test.skip("Claude live suite (set RUN_CLAUDE_LIVE=1)", () => undefined);

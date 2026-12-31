@@ -58,7 +58,7 @@ Grading type: **Automatic** (the default on the create page) grades on submit. *
 `tools/grading-eval/cases.json` holds 50 labelled AP Physics 1 answers. Each has the score band a teacher would accept. The set covers rewordings, misconceptions, a right claim with wrong reasoning, arithmetic slips, injections, Spanish, off-topic answers and numeric answers in other units. Run it against the live model with:
 
 ```bash
-RUN_GRADING_EVAL=1 npx jest __tests__/grading-eval.live.test.ts
+RUN_GRADING_EVAL=1 npm run test:live
 ```
 
 Results on 16 Nov 2026 (gemini-3.8-flash, 3 runs per case):

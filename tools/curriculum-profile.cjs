@@ -10,7 +10,7 @@
  *   node tools/curriculum-profile.cjs --write         # rewrite src/data/curricula/profiles/<id>.json
  *   node tools/curriculum-profile.cjs --id ap-physics-1 --write
  *
- * Re-run with --write after changing a set's draftIds or re-exporting drafts. `npx jest curriculum-profile`
+ * Re-run with --write after changing a set's draftIds or re-exporting drafts. `npm run test:private`
  * fails when the committed file no longer matches.
  */
 const fs = require("fs");

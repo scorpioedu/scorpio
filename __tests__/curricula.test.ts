@@ -1,9 +1,7 @@
 import physics1 from "../src/data/curricula/ap-physics-1.json";
+import positions from "../tests/fixtures/set-topic-positions.json";
 import firstFive from "../tests/fixtures/set-first-five.json";
-import { CONTENT_FILES } from "../src/data/curricula/content-files";
-import { courseContent, testWithContent } from "../tests/helpers/course-content";
-
-const units46 = courseContent("content/ap-physics-1/units-4-6.json");
+import { problemTopics } from "../tests/helpers/problem-topics";
 import {
   CURRICULA,
   DEFAULT_SET_SIZE,
@@ -12,7 +10,6 @@ import {
   compareSetKeys,
   curriculumSet,
   curriculumUnits,
-  displayTitle,
   getCurriculum,
   setSequence,
   validateCurriculum,
@@ -46,29 +43,10 @@ import {
   courseCurriculumBody,
 } from "../src/lib/schemas/api-bodies";
 
-const ap = getCurriculum("ap-physics-1")!;
-
 describe("curriculum definitions", () => {
   test("every shipped curriculum is valid", () => {
     for (const c of CURRICULA) expect(validateCurriculum(c)).toEqual([]);
   });
-
-  testWithContent(
-    "the full course: 32 sets, 4 per unit, 1A-8D; 4A-6D round-trip to the Units 4-6 titles",
-    () => {
-      const keys = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((u) =>
-        ["A", "B", "C", "D"].map((l) => `${u}${l}`),
-      );
-      expect(ap.sets.map((s) => s.key)).toEqual(keys);
-      expect(ap.sets.every((s) => s.draftIds.length >= 5 && s.draftIds.length <= 10)).toBe(true);
-      const mid = ap.sets.filter((s) => s.unit >= 4 && s.unit <= 6);
-      expect(mid.map((s) => displayTitle(s))).toEqual(units46.sets.map((s) => s.title));
-      mid.forEach((s, i) => {
-        expect(s.draftIds).toEqual(units46.sets[i].draftIds);
-        expect(s.topics).toEqual(units46.sets[i].topics);
-      });
-    },
-  );
 
   test("units come in order with their sets; sequence follows unit then letter", () => {
     const units = curriculumUnits("ap-physics-1");
@@ -131,29 +109,22 @@ describe("curriculum definitions", () => {
     expect(now).toEqual(firstFive);
   });
 
-  testWithContent(
-    "every assignment of the usual size or larger covers all of its set's topics",
-    () => {
-      for (const c of CURRICULA) {
-        const topicOf = new Map<string, string>(
-          (CONTENT_FILES[c.id] ?? []).flatMap((file) =>
-            courseContent(file).drafts.map((d) => [d.id, d.apTopic] as [string, string]),
-          ),
-        );
-        for (const s of c.sets.filter((x) => x.draftIds.length)) {
-          const topics = s.draftIds.map((id) => topicOf.get(id));
-          // Every prefix a class can get from the default size up, however long the pool grows.
-          for (let n = Math.max(DEFAULT_SET_SIZE, s.topics.length); n <= s.draftIds.length; n++)
-            expect([
-              c.id,
-              s.key,
-              n,
-              s.topics.filter((t) => !topics.slice(0, n).includes(t)),
-            ]).toEqual([c.id, s.key, n, []]);
-        }
+  test("every assignment of the usual size or larger covers all of its set's topics", () => {
+    const expectedKeys = CURRICULA.flatMap((c) =>
+      c.sets.filter((set) => set.draftIds.length).map((set) => c.id + "/" + set.key),
+    );
+    expect(Object.keys(positions).sort()).toEqual(expectedKeys.sort());
+    for (const c of CURRICULA) {
+      for (const s of c.sets.filter((x) => x.draftIds.length)) {
+        const topics = problemTopics(c.id, s);
+        // Every prefix a class can get from the default size up, however long the pool grows.
+        for (let n = Math.max(DEFAULT_SET_SIZE, s.topics.length); n <= s.draftIds.length; n++)
+          expect([c.id, s.key, n, s.topics.filter((t) => !topics.slice(0, n).includes(t))]).toEqual(
+            [c.id, s.key, n, []],
+          );
       }
-    },
-  );
+    }
+  });
 });
 
 describe("how many problems a set's copy gets", () => {

@@ -1,6 +1,4 @@
 // Class progress on the roadmap and the rule-based re-teach suggestions.
-import fs from "fs";
-import path from "path";
 import { CURRICULA, getCurriculum } from "../src/data/curricula";
 import {
   curriculumProfile,
@@ -20,22 +18,11 @@ import {
 } from "../src/lib/course-progress";
 import type { InsightEvent } from "../src/lib/insights";
 
-import { testWithContent } from "../tests/helpers/course-content";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const tool = require("../tools/curriculum-profile.cjs");
 const ID = "ap-physics-1";
 
 describe("set profiles", () => {
-  testWithContent("the committed profiles match the content files, for every course", () => {
-    for (const { id } of CURRICULA) {
-      const fresh = tool.buildProfile(getCurriculum(id), tool.loadDrafts(id));
-      const committed = JSON.parse(
-        fs.readFileSync(path.join(__dirname, `../src/data/curricula/profiles/${id}.json`), "utf8"),
-      );
-      expect([id, committed]).toEqual([id, fresh]);
-    }
-  });
-
   test("every written set of the newer courses has a profile whose tags belong to the course", () => {
     for (const id of ["ap-physics-2", "ap-physics-c-mech"]) {
       const curriculum = getCurriculum(id)!;

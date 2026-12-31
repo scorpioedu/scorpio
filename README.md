@@ -359,9 +359,18 @@ Scorpio includes a research dashboard for monitoring how well the constraint arc
 | :------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run typecheck`                          | `tsc --noEmit` for the app and for `functions/`.                                                                                                    |
 | `npm run lint`                               | ESLint. Existing findings are tracked in `docs/quality-audit/remediation/baseline-counts.json`; new findings should not be introduced.              |
-| `npm test` / `npm run test:ci`               | Jest unit tests.                                                                                                                                    |
+| `npm test` / `npm run test:ci` | Public tests with synthetic inputs and topic indexes. CI fails on unexpected skipped or unfinished tests. |
+| `npm run test:private` | Validate the [private course bank](docs/content-pipeline.md) before publishing questions. Requires the complete local bank. |
+| `npm run test:live` | Optional paid Anthropic checks, enabled separately below. |
 | `npm run test:security`                      | Firestore and Storage rules tests in the emulator (requires Java).                                                                                  |
 | `bash docs/quality-audit/remediation/gate.sh` | Full regression gate: typecheck, Jest, security suite, ESLint ceilings and `next build`.                                                            |
+
+### Optional live tests
+
+Public CI runs without the private question bank or API credentials. For paid tests, use synthetic inputs and a server-side Anthropic key (`ANTHROPIC_API_KEY` or `CLAUDE_API_KEY`). Choose the scope explicitly. Both commands make real model calls.
+
+- `RUN_CLAUDE_LIVE=1 npm run test:live` checks the AI features and Firebase grading.
+- `RUN_GRADING_EVAL=1 npm run test:live` evaluates the [labelled grading cases](docs/grading.md). Set `GRADING_EVAL_OUT` to choose a report path.
 
 ### Continuous integration
 

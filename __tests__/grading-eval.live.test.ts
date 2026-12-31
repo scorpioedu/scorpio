@@ -1,17 +1,17 @@
-// Live grading accuracy eval. Calls the real model, so it is skipped unless RUN_GRADING_EVAL=1:
-//   RUN_GRADING_EVAL=1 npx jest __tests__/grading-eval.live.test.ts
+// Paid grading evaluation: RUN_GRADING_EVAL=1 npm run test:live
 // Cases and accepted score bands: tools/grading-eval/cases.json. Writes the report to
-// GRADING_EVAL_OUT (default tools/grading-eval/last-report.md).
+// GRADING_EVAL_OUT (default tools/grading-eval/local-report.md).
 import { writeFileSync } from "fs";
 import { join } from "path";
 import { gradeWithModel } from "../functions/src/grading-schema";
 import { gradeSubmissionAnswers, type GradedAnswer } from "../functions/src/grading-core";
 import { runEval, modelCall, formatReport } from "../tools/grading-eval/run-eval";
 
-const live = process.env.RUN_GRADING_EVAL === "1" ? test : test.skip;
+if (process.env.RUN_GRADING_EVAL !== "1")
+  throw new Error("Live grading requires RUN_GRADING_EVAL=1");
 jest.setTimeout(900000);
 
-live("grading pipeline accuracy against labelled answers", async () => {
+test("grading pipeline accuracy against labelled answers", async () => {
   // Claude Haiku 5.5 only. Write the report with GRADING_EVAL_OUT.
   const call = modelCall();
   const report = await runEval(
@@ -39,7 +39,7 @@ live("grading pipeline accuracy against labelled answers", async () => {
 
   const text = formatReport(report);
   writeFileSync(
-    process.env.GRADING_EVAL_OUT || join(__dirname, "../tools/grading-eval/last-report.md"),
+    process.env.GRADING_EVAL_OUT || join(__dirname, "../tools/grading-eval/local-report.md"),
     text + "\n",
   );
   console.log(text);
