@@ -2,9 +2,8 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import * as admin from "firebase-admin";
 
-// Run with the demo emulators and tools/seed-emulator-demo.cjs. For the new-account
-// test also set SCORPIO_E2E_LOG to the local Next server's stdout (the emulator's
-// mail sink). Never substitute a real inbox or a production project.
+// Run with the demo emulators and tools/seed-emulator-demo.cjs.
+// Never substitute a real inbox or a production project.
 function db() {
   if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? ""))
     throw new Error("Local Firestore emulator required");
@@ -179,7 +178,7 @@ test("a mobile warm-up request survives approval, invitation and verification re
   browser,
 }) => {
   const log = process.env.SCORPIO_E2E_LOG;
-  test.skip(!log, "Requires local Next emulator mail log");
+  if (!log) throw new Error("Missing emulator mail log. Run npm run test:e2e.");
   const stamp = Date.now();
   const email = `physics-${stamp}@school.test`;
   const name = "AP Physics 1 · Period 3";
@@ -229,7 +228,7 @@ test("a mobile warm-up request survives approval, invitation and verification re
   const otp = teacher.getByLabel("Verification code");
   await expect(otp).toBeVisible();
   const readCode = () =>
-    readFileSync(log!, "utf8").split(`emulator: code for ${email} is `)[1]?.slice(0, 6);
+    readFileSync(log, "utf8").split(`emulator: code for ${email} is `)[1]?.slice(0, 6);
   await expect.poll(readCode).toMatch(/^\d{6}$/);
   await teacher.reload();
   await expect(otp).toBeVisible();

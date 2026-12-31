@@ -1,4 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 // End-to-end smoke test. Run it with `npm run test:e2e`, which starts the Firebase emulators on
 // their own ports (firebase.e2e.json), seeds the demo accounts and then runs this config.
@@ -8,6 +11,15 @@ const EMULATOR = { auth: "29099", firestore: "28080", storage: "29199" };
 
 // The tests read the emulator's Firestore too (never a real project).
 process.env.FIRESTORE_EMULATOR_HOST ??= `127.0.0.1:${EMULATOR.firestore}`;
+
+// The Auth emulator's mail sink is Next's stdout. Workers inherit this path.
+// Keep synthetic codes out of CI logs and uploaded Playwright artifacts.
+const reuseServer = !process.env.CI && !!process.env.SCORPIO_E2E_LOG;
+if (!process.env.SCORPIO_E2E_LOG) {
+  const dir = mkdtempSync(join(tmpdir(), "scorpio-e2e-"));
+  process.env.SCORPIO_E2E_LOG = join(dir, "server.log");
+  process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
+}
 
 export default defineConfig({
   testDir: "e2e",
@@ -30,10 +42,10 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: process.env.CI
-      ? `npx next build --webpack && npx next start -p ${PORT}`
-      : `npx next dev --webpack -p ${PORT}`,
+      ? `npx next build --webpack && npx next start -p ${PORT} >> "$SCORPIO_E2E_LOG"`
+      : `npx next dev --webpack -p ${PORT} >> "$SCORPIO_E2E_LOG"`,
     url: `http://localhost:${PORT}/login`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: reuseServer,
     timeout: 900_000,
     env: {
       AI_PROVIDER: "claude",
