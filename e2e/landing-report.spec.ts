@@ -70,7 +70,8 @@ test("hover runs one lap, then the diagram can replay without changing the repor
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/#home");
+  await page.goto("/");
+  await expect(page.locator("#scorpio-intro")).toHaveCount(0);
   const hero = page.locator("#home");
   const report = hero.getByRole("heading", { name: /8 of 22 students/ });
   const loop = hero.getByRole("img", { name: /satellite orbits Earth clockwise/ });

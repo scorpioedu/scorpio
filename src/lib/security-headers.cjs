@@ -27,8 +27,8 @@ function buildCsp(options = {}) {
 
   const directives = {
     "default-src": ["'self'"],
-    // 'unsafe-inline' is required today for the inline theme script (src/app/layout.tsx), the
-    // intro script (src/components/loading-screen.tsx) and Next's own bootstrap scripts.
+    // 'unsafe-inline' is required today for the inline theme script (src/app/layout.tsx)
+    // and Next's own bootstrap scripts.
     // A nonce/hash policy is tracked in FOLLOWUPS.md.
     "script-src": [
       "'self'",

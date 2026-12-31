@@ -18,10 +18,7 @@ export const COURSE_NAMES = CURRICULA.map(
 export const COURSE_LIST = `${COURSE_NAMES.slice(0, -1).join(", ")} and ${COURSE_NAMES.at(-1)}`;
 
 const TICK = 2800;
-/** Ticks after the splash closes before the first switch, so the intro finishes first. */
-const FIRST_AFTER = 1;
 const OUT_MS = 400;
-const HOLD_SELECTOR = "#scorpio-intro[open]";
 const REDUCE = "(prefers-reduced-motion: reduce)";
 const subscribeReduce = (cb: () => void) => {
   const mq = window.matchMedia(REDUCE);
@@ -40,7 +37,7 @@ export function useReducedMotion() {
 /**
  * The course in the headline. Every few seconds the name blurs out and the next one comes up out
  * of the same blur, in the same spot. The slot's width eases between names so the words after it
- * glide instead of jumping. Waits for the splash, pauses on hover and in a hidden tab, and is
+ * glide instead of jumping. Pauses on hover and in a hidden tab, and is
  * hidden from screen readers (the headline carries the full list for them).
  */
 export function CourseRotator({
@@ -61,14 +58,11 @@ export function CourseRotator({
 
   useEffect(() => {
     if (still) return;
-    let ready = 0;
     let n = 0;
     const id = window.setInterval(() => {
-      if (document.hidden || document.querySelector(HOLD_SELECTOR)) return;
+      if (document.hidden) return;
       // Hold the name still while the pointer is on the headline.
       if (slot.current?.closest("h1")?.matches(":hover")) return;
-      ready += 1;
-      if (ready < FIRST_AFTER) return;
       setPrev(n);
       n = (n + 1) % COURSE_NAMES.length;
       setI(n);

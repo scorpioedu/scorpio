@@ -1,8 +1,7 @@
 /*
  * The hero's entrance, in order: the headline developing word by word, the button, then the live
- * class window and the pitch beside it. Every step waits while the splash or the role gate is open, so the
- * sequence starts when the page is seen. Each element sets its own start in `--d` (ms); words also
- * set `--i`.
+ * class window and the pitch beside it. Each element sets its own start in `--d` (ms);
+ * words also set `--i`.
  */
 @media (prefers-reduced-motion: no-preference) {
   .word {
@@ -37,11 +36,6 @@
 
   .nameOut {
     animation: blur-out 380ms cubic-bezier(0.45, 0, 0.55, 1) forwards;
-  }
-
-  /* Hold everything at its first frame while the splash or the first-visit role gate covers the page. */
-  :global(html:has(#scorpio-intro[open])) :is(.word, .step) {
-    animation-play-state: paused;
   }
 
   /* Keyboard focus never waits on the sequence. */

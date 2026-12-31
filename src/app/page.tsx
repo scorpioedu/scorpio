@@ -7,7 +7,6 @@ import { ColumnGuides } from "@/components/landing/line-art";
 import { FreeForever, HomeCTA } from "@/components/landing/split-sections";
 import { WorkflowRows } from "@/components/landing/workflow-rows";
 import { LandingFAQ } from "@/components/landing-faq";
-import { LoadingScreen } from "@/components/loading-screen";
 
 export default function Home() {
   return (
@@ -15,7 +14,6 @@ export default function Home() {
       id="home-page"
       className={`${reveal.scope} ${reveal.journey} relative isolate min-h-screen bg-background`}
     >
-      <LoadingScreen />
       <HomeHeader />
 
       <main className="relative isolate overflow-x-clip [&>section]:scroll-mt-20">
