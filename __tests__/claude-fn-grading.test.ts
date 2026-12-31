@@ -5,11 +5,12 @@ const mockState: { db?: unknown } = {};
 const mockSdkPath = require.resolve("@anthropic-ai/sdk", {
   paths: [`${__dirname}/../functions`],
 });
-jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
-  const firestore = Object.assign(() => mockState.db, {
+jest.mock("../functions/src/lib/admin", () => {
+  return {
+    getFirestore: () => mockState.db,
     FieldValue: { serverTimestamp: () => "SERVER_TS" },
-  });
-  return { firestore, initializeApp: jest.fn() };
+    initializeApp: jest.fn(),
+  };
 });
 jest.mock(
   require.resolve("../functions/node_modules/firebase-functions/lib/logger/index.js"),

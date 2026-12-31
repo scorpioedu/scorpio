@@ -1,4 +1,4 @@
-import type { firestore } from "firebase-admin";
+import type * as firestore from "firebase-admin/firestore";
 import { MISCONCEPTION_IDS, apCourseKey, isUnitOfCourse, type ApCourseKey } from "./misconceptions";
 
 // One document per (submission, question, misconception tag) in the server-only

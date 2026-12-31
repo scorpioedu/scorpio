@@ -42,11 +42,12 @@ function describePlan({ project, uids, apply, revoke }, emulatorHost) {
 async function main(argv, env) {
   const args = parseArgs(argv);
   console.log(describePlan(args, env.FIREBASE_AUTH_EMULATOR_HOST));
-  const admin = (await import('firebase-admin')).default;
-  admin.initializeApp(env.FIREBASE_AUTH_EMULATOR_HOST
+  const { applicationDefault, initializeApp } = require("firebase-admin/app");
+  const { getAuth } = require("firebase-admin/auth");
+  initializeApp(env.FIREBASE_AUTH_EMULATOR_HOST
     ? { projectId: args.project }
-    : { projectId: args.project, credential: admin.credential.applicationDefault() });
-  const auth = admin.auth();
+    : { projectId: args.project, credential: applicationDefault() });
+  const auth = getAuth();
   let failed = 0;
   for (const uid of args.uids) {
     try {

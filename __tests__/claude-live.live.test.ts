@@ -24,11 +24,12 @@ jest.mock("../functions/src/metering", () => ({
   TOKEN_RATES: { input: 0, output: 0 },
 }));
 // The Cloud Functions copy of firebase-admin, for gradeResponseAI (case j5) only.
-jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
-  const firestore = Object.assign(() => mockFnState.db, {
+jest.mock("../functions/src/lib/admin", () => {
+  return {
+    getFirestore: () => mockFnState.db,
     FieldValue: { serverTimestamp: () => "SERVER_TS" },
-  });
-  return { firestore, initializeApp: jest.fn() };
+    initializeApp: jest.fn(),
+  };
 });
 jest.mock(
   require.resolve("../functions/node_modules/firebase-functions/lib/logger/index.js"),

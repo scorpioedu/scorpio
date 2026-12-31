@@ -8,7 +8,8 @@
  */
 
 import * as React from "react";
-import * as admin from "firebase-admin";
+import type * as firestore from "firebase-admin/firestore";
+import { getFirestore } from "./lib/admin";
 import * as logger from "firebase-functions/logger";
 import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
@@ -42,11 +43,11 @@ import {
 import { AssignmentCreatedEmail } from "./templates/AssignmentCreatedEmail";
 import { ResultsReadyEmail } from "./templates/ResultsReadyEmail";
 
-type Doc = admin.firestore.DocumentData;
+type Doc = firestore.DocumentData;
 
 /** The class name, the teacher's name and where replies go. */
 async function classContext(
-  db: admin.firestore.Firestore,
+  db: firestore.Firestore,
   assignment: Doc,
   teacher: Doc | undefined,
 ) {
@@ -79,7 +80,7 @@ export async function announceAssignment(
   assignment: Doc,
   credentials?: SesCredentials,
 ) {
-  const db = admin.firestore();
+  const db = getFirestore();
   const teacherId = text(assignment.teacherId);
   if (!teacherId) {
     logger.info("No teacherId found on assignment, skipping emails.");
@@ -216,7 +217,7 @@ export const onAssignmentAssigned = onDocumentUpdated(
 
 /** Hourly: remind students who have not turned in work due within the next day. */
 export async function runDueReminders(
-  db: admin.firestore.Firestore,
+  db: firestore.Firestore,
   now: Date,
   credentials?: SesCredentials,
 ) {
@@ -328,7 +329,7 @@ export const sendDueReminders = onSchedule(
     timeoutSeconds: 300,
   },
   async () => {
-    const sent = await runDueReminders(admin.firestore(), new Date(), sesCredentials());
+    const sent = await runDueReminders(getFirestore(), new Date(), sesCredentials());
     logger.info("Due reminders sent", { sent });
   },
 );
@@ -353,7 +354,7 @@ export const onSubmissionReviewed = onDocumentUpdated(
   async (event) => {
     const result = reviewedResult(event.data?.before.data(), event.data?.after.data());
     if (!result || !event.data) return;
-    const db = admin.firestore();
+    const db = getFirestore();
     const [student, assignment] = await Promise.all([
       db
         .collection("users")

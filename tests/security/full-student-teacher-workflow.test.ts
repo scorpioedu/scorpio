@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import * as admin from 'firebase-admin';
+import { deleteApp, getApps } from "firebase-admin/app";
 import {
   initializeTestEnvironment,
   assertSucceeds,
@@ -11,12 +11,9 @@ import { ref, uploadBytes, getBytes } from 'firebase/storage';
 import * as fs from 'node:fs';
 
 jest.mock('../../src/lib/firebase-admin', () => {
-  const admin = jest.requireActual<typeof import('firebase-admin')>('firebase-admin');
-  if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Emulator required');
-  if (!admin.apps.length) admin.initializeApp({ projectId: 'demo-scorpio-security' });
+  const { emulatorAdmin } = jest.requireActual<typeof import('./emulator-admin')>('./emulator-admin');
   return {
-    adminDb: admin.firestore(),
-    adminFieldWithValue: admin.firestore.FieldValue,
+    ...emulatorAdmin(),
     adminAuth: {
       verifyIdToken: async (token: string) => ({
         uid: token,
@@ -156,7 +153,7 @@ describe('Full End-to-End Student-Teacher Workflow', () => {
   afterAll(async () => {
     global.fetch = originalFetch;
     await env?.cleanup();
-    await Promise.all(admin.apps.filter(Boolean).map((app) => app!.delete()));
+    await Promise.all(getApps().map(deleteApp));
   });
 
   const clientDb = (uid: string) => env.authenticatedContext(uid).firestore();

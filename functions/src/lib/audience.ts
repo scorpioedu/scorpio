@@ -3,7 +3,7 @@
  * email recipients (who have a valid address and have not opted out of emails).
  */
 
-import type * as admin from "firebase-admin";
+import type * as firestore from "firebase-admin/firestore";
 import { studentWantsEmails } from "../student-email-rules";
 
 export interface StudentDocLike {
@@ -27,7 +27,7 @@ export function selectClassStudents(docs: StudentDocLike[], courseId: unknown): 
 
 /** Query all active (non-`pending_invite`) students for a teacher/course. */
 export async function getClassStudents(
-  db: admin.firestore.Firestore,
+  db: firestore.Firestore,
   teacherId: string,
   courseId: unknown,
 ): Promise<StudentRecord[]> {

@@ -11,12 +11,13 @@
  * Each student answers each question correctly, with one of the key's tagged distractors (the
  * common wrong answers), or with an untagged wrong answer, using a fixed seed so runs repeat.
  */
-const admin = require("firebase-admin");
+const { deleteApp, getApps, initializeApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
   throw new Error("Emulators only: set FIRESTORE_EMULATOR_HOST and FIREBASE_AUTH_EMULATOR_HOST");
 }
-admin.initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || "demo-scorpio" });
-const db = admin.firestore();
+initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || "demo-scorpio" });
+const db = getFirestore();
 
 const [assignmentId, countArg] = process.argv.slice(2);
 if (!assignmentId)
@@ -110,7 +111,7 @@ function wrongAnswer(q, key) {
   console.log(
     `Submitted ${count} demo students' answers for ${assignmentId}; the functions emulator grades them.`,
   );
-  await Promise.all(admin.apps.map((a) => a.delete()));
+  await Promise.all(getApps().map(deleteApp));
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

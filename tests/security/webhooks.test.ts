@@ -1,7 +1,7 @@
-import * as admin from 'firebase-admin';
+import { deleteApp, getApps } from "firebase-admin/app";
 jest.mock('../../src/lib/firebase-admin',()=>{
- const admin=jest.requireActual<typeof import('firebase-admin')>('firebase-admin');if(!process.env.FIRESTORE_EMULATOR_HOST)throw new Error('Emulator required');
- if(!admin.apps.length)admin.initializeApp({projectId:'demo-scorpio-security'});return {adminDb:admin.firestore()};
+  const { emulatorAdmin } = jest.requireActual<typeof import('./emulator-admin')>('./emulator-admin');
+  return emulatorAdmin();
 });
 jest.mock('@polar-sh/sdk/webhooks',()=>({validateEvent:(body:string)=>JSON.parse(body)}));
 import {POST} from '../../src/app/api/webhooks/polar/route';
@@ -22,7 +22,7 @@ beforeEach(async()=>{
  await adminDb.recursiveDelete(ref());
  await ref().set({ownerId:'teacher',aiPaidCents:0,aiUsageCurrent:12,aiUsageMonth:'2026-11'});
 });
-afterAll(async()=>{await Promise.all(admin.apps.filter(Boolean).map(app=>app!.delete()))});
+afterAll(async()=>{await Promise.all(getApps().map(deleteApp))});
 
 test('order.paid credits the net amount minus the fee exactly once, however often it is delivered',async()=>{
  for(let i=0;i<3;i++)expect((await order('order.paid')).status).toBe(200);

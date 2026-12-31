@@ -6,7 +6,8 @@
  *   visibility transitions to `"network"`.
  */
 
-import * as admin from "firebase-admin";
+import type * as firestore from "firebase-admin/firestore";
+import { getFirestore } from "./lib/admin";
 import * as logger from "firebase-functions/logger";
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import {
@@ -61,7 +62,7 @@ export function countPendingSubmissions(
 
 /** Synchronize `users/{teacherId}/notifications/pending_review_{assignmentId}` with Firestore. */
 export async function syncPendingReviewNotification(
-  db: admin.firestore.Firestore,
+  db: firestore.Firestore,
   before: Doc,
   after: Doc,
 ): Promise<void> {
@@ -129,7 +130,7 @@ export const onSubmissionNotification = onDocumentWritten(
   async (event) => {
     try {
       await syncPendingReviewNotification(
-        admin.firestore(),
+        getFirestore(),
         event.data?.before.data(),
         event.data?.after.data(),
       );
@@ -144,7 +145,7 @@ export const onSubmissionNotification = onDocumentWritten(
 
 /** Notify other teachers in the same network when an assignment is shared to `"network"`. */
 export async function notifyAssignmentShared(
-  db: admin.firestore.Firestore,
+  db: firestore.Firestore,
   assignmentId: string,
   before: Doc,
   after: Doc,
@@ -190,7 +191,7 @@ export const onAssignmentShared = onDocumentWritten(
   async (event) => {
     try {
       await notifyAssignmentShared(
-        admin.firestore(),
+        getFirestore(),
         event.params.assignmentId,
         event.data?.before.data(),
         event.data?.after.data(),

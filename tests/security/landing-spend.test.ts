@@ -1,10 +1,8 @@
-import * as admin from 'firebase-admin';
+import { deleteApp, getApps } from "firebase-admin/app";
 import { NextRequest } from 'next/server';
 jest.mock('../../src/lib/firebase-admin', () => {
-  const adm: typeof admin = jest.requireActual('firebase-admin');
-  if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Emulator required');
-  if (!adm.apps.length) adm.initializeApp({ projectId: 'demo-scorpio-security' });
-  return { adminDb: adm.firestore(), adminFieldWithValue: adm.firestore.FieldValue, adminAuth: {} };
+  const { emulatorAdmin } = jest.requireActual<typeof import('./emulator-admin')>('./emulator-admin');
+  return { ...emulatorAdmin(), adminAuth: {} };
 });
 import { adminDb } from '../../src/lib/firebase-admin';
 import { billingContext } from '../../src/lib/billing-context';
@@ -58,7 +56,7 @@ beforeEach(async () => {
   fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async () => okResponse());
 });
 afterEach(() => { jest.restoreAllMocks(); });
-afterAll(async () => { await Promise.all(admin.apps.filter(Boolean).map(app => app!.delete())); });
+afterAll(async () => { await Promise.all(getApps().map(deleteApp)); });
 
 describe('visitor identity and per-visitor limit', () => {
   test('normal visitor: first reply is 200, sets an httpOnly signed cookie and reports remaining', async () => {

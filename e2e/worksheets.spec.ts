@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import * as admin from "firebase-admin";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 
 // Printed worksheets, end to end, against the Firebase emulators (never a real project):
 //   1. a teacher prints a course set, changes the worksheet, and counts it as done on paper;
@@ -15,8 +16,8 @@ const POOL = 6; // problems in each published set; a worksheet starts with the f
 
 function emulatorDb() {
   if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Emulators only");
-  const app = admin.apps[0] ?? admin.initializeApp({ projectId: "demo-scorpio" });
-  return app.firestore();
+  const app = getApps()[0] ?? initializeApp({ projectId: "demo-scorpio" });
+  return getFirestore(app);
 }
 
 const setId = (key: string) => `ws-set-${key}`;
@@ -271,7 +272,7 @@ test("a teacher prints a set, changes the worksheet and counts it as done on pap
     await course.close();
     // Put the class back for the next test.
     await emulatorDb().collection("courses").doc(ONLINE_CLASS).update({
-      curriculumPlan: admin.firestore.FieldValue.delete(),
+      curriculumPlan: FieldValue.delete(),
     });
   });
 

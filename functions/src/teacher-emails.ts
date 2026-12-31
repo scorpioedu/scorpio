@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import * as admin from "firebase-admin";
+import { getFirestore } from "./lib/admin";
 import * as logger from "firebase-functions/logger";
 import {
   onDocumentCreated,
@@ -47,7 +47,7 @@ export const onAccessRequestCreated = onDocumentCreated(
     const request = newPendingRequest(event.data?.data());
     if (!request || !event.data) return;
     await withClaim(
-      admin.firestore(),
+      getFirestore(),
       event.data.ref,
       "receivedEmailSentAt",
       async () => {
@@ -85,7 +85,7 @@ export const onAccessRequestApproved = onDocumentUpdated(
     const approved = approvedRequest(event.data?.before.data(), event.data?.after.data());
     if (!approved || !event.data) return;
     await withClaim(
-      admin.firestore(),
+      getFirestore(),
       event.data.after.ref,
       "approvalEmailSentAt",
       async () => {
@@ -130,7 +130,7 @@ export const onStudentEnrolled = onDocumentWritten(
     // The 5th student can arrive after the first results; pay a pending referral then.
     await payReferralSafely(enrolled.teacherId);
 
-    const db = admin.firestore();
+    const db = getFirestore();
     const studentId = event.params.studentId;
     const teacherRef = db.collection("users").doc(enrolled.teacherId);
     const course = enrolled.courseId
@@ -221,7 +221,7 @@ export const onFirstResults = onDocumentUpdated(
     const result = newResult(event.data?.before.data(), event.data?.after.data());
     if (!result) return;
     await payReferralSafely(result.teacherId);
-    const db = admin.firestore();
+    const db = getFirestore();
     const teacherRef = db.collection("users").doc(result.teacherId);
     if (
       !(await claim(db, teacherRef, "onboardingEmails.firstResultsAt", { requireExists: true }))

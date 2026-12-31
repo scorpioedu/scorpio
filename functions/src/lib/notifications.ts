@@ -2,7 +2,8 @@
  * Server-side Firestore helpers for `users/{uid}/notifications/{id}` inside Cloud Functions.
  */
 
-import * as admin from "firebase-admin";
+import type * as firestore from "firebase-admin/firestore";
+import { FieldValue } from "./admin";
 
 export type NotificationKind =
   | "assignment_created"
@@ -36,7 +37,7 @@ function stripUndefined(obj: Record<string, unknown>): Record<string, unknown> {
 }
 
 function serverTimestamp(): unknown {
-  return admin.firestore.FieldValue.serverTimestamp();
+  return FieldValue.serverTimestamp();
 }
 
 function isAlreadyExists(error: unknown): boolean {
@@ -50,10 +51,10 @@ function isAlreadyExists(error: unknown): boolean {
 }
 
 function notifRef(
-  db: admin.firestore.Firestore,
+  db: firestore.Firestore,
   uid: string,
   id: string,
-): admin.firestore.DocumentReference {
+): firestore.DocumentReference {
   return db.collection("users").doc(uid).collection("notifications").doc(id);
 }
 
@@ -63,7 +64,7 @@ function notifRef(
  * `readAt` on a notification the user already read). Pass `overwrite: true` to force `set`.
  */
 export async function writeNotification(
-  db: admin.firestore.Firestore,
+  db: firestore.Firestore,
   uid: string,
   id: string,
   payload: NotificationPayload,
@@ -95,7 +96,7 @@ export async function writeNotification(
  * row resurfaces at the top of `orderBy("createdAt", "desc")`.
  */
 export async function upsertGroupedNotification(
-  db: admin.firestore.Firestore,
+  db: firestore.Firestore,
   uid: string,
   id: string,
   updater: (existing: Record<string, unknown> | undefined) => NotificationPayload | null,
@@ -125,7 +126,7 @@ export async function upsertGroupedNotification(
  * to 0). No-op if the document does not exist or is already read.
  */
 export async function resolveGroupedNotification(
-  db: admin.firestore.Firestore,
+  db: firestore.Firestore,
   uid: string,
   id: string,
 ): Promise<boolean> {
@@ -139,7 +140,7 @@ export async function resolveGroupedNotification(
 
 /** Write many notifications across users, chunked into Firestore batches of 400. */
 export async function writeNotificationBatch(
-  db: admin.firestore.Firestore,
+  db: firestore.Firestore,
   items: Array<{ uid: string; id: string; payload: NotificationPayload }>,
 ): Promise<number> {
   const valid = items.filter((item) => validId(item.uid) && validId(item.id));

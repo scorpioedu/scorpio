@@ -1,15 +1,17 @@
+// Admin 14 uses jose, and its Storage client dynamically imports node-fetch via
+// teeny-request. Compile this chain for Jest's CommonJS runtime in both installs.
+const adminModules = "jose|teeny-request|node-fetch|data-uri-to-buffer|fetch-blob|formdata-polyfill";
+
 /** @type {import("jest").Config} **/
 module.exports = {
   preset: "ts-jest",
   testEnvironment: "node",
-  // Node 22 loads domutils v4 through htmlparser2's require(). Jest needs the
-  // ESM package and its nested dependencies compiled for its CommonJS runtime.
   transformIgnorePatterns: [
-    "<rootDir>/node_modules/",
-    "<rootDir>/functions/node_modules/(?!domutils/)",
+    `<rootDir>/node_modules/(?!(?:${adminModules})/)`,
+    `<rootDir>/functions/node_modules/(?!(?:domutils|${adminModules})/)`,
   ],
   transform: {
-    "functions/node_modules/domutils/.+\\.js$": [
+    [`node_modules/(?:domutils|${adminModules})/.+\\.js$`]: [
       "ts-jest",
       { tsconfig: { allowJs: true, module: "CommonJS" } },
     ],

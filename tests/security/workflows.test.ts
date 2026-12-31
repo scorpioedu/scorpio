@@ -1,10 +1,8 @@
 import { NextRequest } from 'next/server';
-import * as admin from 'firebase-admin';
+import { deleteApp, getApps } from "firebase-admin/app";
 jest.mock('../../src/lib/firebase-admin',()=>{
- const admin=jest.requireActual<typeof import('firebase-admin')>('firebase-admin');
- if(!process.env.FIRESTORE_EMULATOR_HOST)throw new Error('Emulator required');
- if(!admin.apps.length)admin.initializeApp({projectId:'demo-scorpio-security'});
- return {adminDb:admin.firestore(),adminFieldWithValue:admin.firestore.FieldValue,adminAuth:{verifyIdToken:async(token:string)=>({uid:token,email:`${token}@example.test`,email_verified:true,auth_time:Math.floor(Date.now()/1000)}),deleteUser:jest.fn(async()=>undefined)}};
+  const { emulatorAdmin } = jest.requireActual<typeof import('./emulator-admin')>('./emulator-admin');
+  return { ...emulatorAdmin(), adminAuth:{verifyIdToken:async(token:string)=>({uid:token,email:`${token}@example.test`,email_verified:true,auth_time:Math.floor(Date.now()/1000)}),deleteUser:jest.fn(async()=>undefined)}};
 });
 import { POST as register } from '../../src/app/api/auth/register/route';
 import { POST as createAssignment, GET as teacherAssignment } from '../../src/app/api/assignments/route';
@@ -23,7 +21,7 @@ beforeAll(async()=>{
  await adminDb.collection('organizations').doc('worg').set({ownerId:'wt',planId:'free',subscriptionStatus:'active',aiBudgetLimit:50,aiUsageCurrent:0});
  await adminDb.collection('courses').doc('wc').set({teacherId:'wt',organizationId:'worg',code:'WORKFLOW'});
 });
-afterAll(async()=>{await Promise.all(admin.apps.filter(Boolean).map(app=>app!.delete()))});
+afterAll(async()=>{await Promise.all(getApps().map(deleteApp))});
 test('student signup resolves enrollment server-side; teacher signup requires a valid invite',async()=>{
  expect((await register(req('auth/register','ws',{role:'student',name:'Synthetic Student',code:'WORKFLOW',organizationId:'attacker'}))).status).toBe(200);
  const student=(await adminDb.collection('users').doc('ws').get()).data()!;expect(student.organizationId).toBe('worg');expect(student.courseId).toBe('wc');

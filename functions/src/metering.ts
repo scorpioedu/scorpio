@@ -1,4 +1,4 @@
-import type { firestore } from 'firebase-admin';
+import type * as firestore from "firebase-admin/firestore";
 import { randomUUID } from 'node:crypto';
 import { activeAiProvider, evaluateBudget, getActiveTokenRates, splitSpend, currentUsageMonth } from './budget-policy';
 

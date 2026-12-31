@@ -1,7 +1,7 @@
 /** Credit-model emails and notifications: one low-balance warning per network per month. */
 
 import * as React from "react";
-import * as admin from "firebase-admin";
+import { getFirestore } from "./lib/admin";
 import * as logger from "firebase-functions/logger";
 import { onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { FOUNDER_REPLY_TO, SES_SECRETS, sendEmail, sesCredentials } from "./lib/email";
@@ -26,7 +26,7 @@ export const onLowBalance = onDocumentUpdated(
     if (!crossed || !event.data || !after) return;
     if (after.lowBalanceEmailMonth === crossed.month) return;
 
-    const db = admin.firestore();
+    const db = getFirestore();
     const ownerId =
       typeof after.ownerId === "string" && after.ownerId && !after.ownerId.includes("/")
         ? after.ownerId

@@ -1,13 +1,14 @@
 // AI grades a teacher has not released (submission_drafts/{submissionId}) are read only by the
 // assignment's teacher and never by the student they are about: firestore.rules.
-import * as admin from 'firebase-admin';
+import { deleteApp, getApps, initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 import fs from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Emulator required');
-if (!admin.apps.length) admin.initializeApp({ projectId: 'demo-scorpio-security' });
-const adminDb = admin.firestore();
+if (!getApps().length) initializeApp({ projectId: 'demo-scorpio-security' });
+const adminDb = getFirestore();
 
 let env: RulesTestEnvironment;
 const as = (uid: string) => env.authenticatedContext(uid).firestore();
@@ -30,7 +31,7 @@ beforeEach(async () => {
 });
 afterAll(async () => {
   await env.cleanup();
-  await Promise.all(admin.apps.filter(Boolean).map(app => app!.delete()));
+  await Promise.all(getApps().map(deleteApp));
 });
 
 test('the student can read their own held submission, which carries nothing from the AI', async () => {

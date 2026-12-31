@@ -1,6 +1,7 @@
 // The seeded-waypoint leak: answers stored inline on global assignment docs are readable by any
 // teacher through the client SDK. tools/answer-key-migration.cjs moves them to assignment_keys.
-import * as admin from 'firebase-admin';
+import { deleteApp, getApps, initializeApp } from "firebase-admin/app";
+import { FieldPath, getFirestore, type Firestore } from "firebase-admin/firestore";
 import fs from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc } from 'firebase/firestore';
@@ -8,8 +9,8 @@ import { doc, getDoc } from 'firebase/firestore';
 const { migrateAnswerKeys } = require('../../tools/answer-key-migration.cjs');
 
 let env: RulesTestEnvironment;
-let db: admin.firestore.Firestore;
-const documentId = admin.firestore.FieldPath.documentId();
+let db: Firestore;
+const documentId = FieldPath.documentId();
 const SEEDED = {
   teacherId: 'system-seed', visibility: 'global', title: 'Seeded kinematics',
   questions: [
@@ -20,8 +21,8 @@ const SEEDED = {
 
 beforeAll(async () => {
   if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Emulator required');
-  if (!admin.apps.length) admin.initializeApp({ projectId: 'demo-scorpio-security' });
-  db = admin.firestore();
+  if (!getApps().length) initializeApp({ projectId: 'demo-scorpio-security' });
+  db = getFirestore();
   env = await initializeTestEnvironment({ projectId: 'demo-scorpio-security', firestore: {
     host: '127.0.0.1', port: Number((process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8188').split(':').pop()),
     rules: fs.readFileSync('firestore.rules', 'utf8') } });
@@ -31,7 +32,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await env.cleanup();
-  await Promise.all(admin.apps.filter(Boolean).map(app => app!.delete()));
+  await Promise.all(getApps().map(deleteApp));
 });
 
 const teacherRead = (path: string) => getDoc(doc(env.authenticatedContext('migTeacher').firestore(), path));

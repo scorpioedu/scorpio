@@ -6,7 +6,7 @@
  */
 
 import * as React from "react";
-import * as admin from "firebase-admin";
+import { getFirestore } from "./lib/admin";
 import * as logger from "firebase-functions/logger";
 import { grantCredit } from "./credits";
 import { FOUNDER_REPLY_TO, SITE_URL, sendEmail, type SesCredentials } from "./lib/email";
@@ -29,7 +29,7 @@ export async function payReferralIfEligible(
   referredUid: string,
   opts: { credentials?: SesCredentials; now?: Date },
 ): Promise<void> {
-  const db = admin.firestore();
+  const db = getFirestore();
   const now = opts.now ?? new Date();
   const referredRef = db.collection("users").doc(referredUid);
   const referred = (await referredRef.get()).data();

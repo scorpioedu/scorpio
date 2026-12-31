@@ -62,7 +62,7 @@
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
     "firebase": "^12.6.0",
-    "firebase-admin": "^13.7.0",
+    "firebase-admin": "^14.7.0",
     "framer-motion": "^12.23.25",
     "katex": "^0.19.6",
     "lucide-react": "^0.555.0",
@@ -114,6 +114,10 @@
     },
     "micromark-extension-math": {
       "katex": "$katex"
+    },
+    "firebase-admin": {
+      "@firebase/database-types": "1.0.22",
+      "@firebase/database-compat": "2.1.7"
     }
   }
 }

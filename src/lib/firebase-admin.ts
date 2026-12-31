@@ -1,11 +1,13 @@
-import * as admin from 'firebase-admin';
-import type { firestore, auth, app } from 'firebase-admin';
+import { cert, getApp as getDefaultApp, getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
+import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import type * as app from 'firebase-admin/app';
+import type * as auth from 'firebase-admin/auth';
+import type * as firestore from 'firebase-admin/firestore';
 import { planAdminInit } from './firebase-emulator';
 
 // Re-export type for external use
 export type { firestore, auth, app };
-
-let _app: app.App | null = null;
 
 /** Reads `prop` off `service`, binding functions so they keep their receiver when called through the proxy. */
 function readBound(service: object, prop: string | symbol): unknown {
@@ -16,11 +18,8 @@ function readBound(service: object, prop: string | symbol): unknown {
 function getApp(): app.App | null {
   if (typeof window !== 'undefined') return null;
 
-  if (admin.apps.length > 0) {
-    return admin.apps[0];
-  }
-  
-  if (_app) return _app;
+  const existing = getApps()[0];
+  if (existing) return existing;
 
   const plan = planAdminInit(process.env);
 
@@ -37,10 +36,10 @@ function getApp(): app.App | null {
   console.log('[firebase-admin] Initializing for Project:', projectId, plan.mode === 'emulator' ? '(emulator, no credentials)' : '');
 
   try {
-    _app = plan.mode === 'emulator'
-      ? admin.initializeApp({ projectId })
-      : admin.initializeApp({
-          credential: admin.credential.cert({
+    const initialized = plan.mode === 'emulator'
+      ? initializeApp({ projectId })
+      : initializeApp({
+          credential: cert({
             projectId,
             clientEmail: plan.clientEmail,
             privateKey: plan.privateKey
@@ -48,10 +47,10 @@ function getApp(): app.App | null {
           projectId,
         });
     console.log('[firebase-admin] Initialized successfully.');
-    return _app;
+    return initialized;
   } catch (e: unknown) {
     if (/already exists/.test((e as { message?: string }).message as string)) {
-      return admin.app();
+      return getDefaultApp();
     }
     console.error('[firebase-admin] Initialization failed:', e);
     return null;
@@ -65,7 +64,7 @@ export const adminDb: firestore.Firestore = new Proxy({} as firestore.Firestore,
   get: (_, prop) => {
     const app = getApp();
     if (!app) return undefined;
-    const service = admin.firestore(app);
+    const service = getFirestore(app);
     return readBound(service, prop);
   }
 });
@@ -74,7 +73,7 @@ export const adminAuth: auth.Auth = new Proxy({} as auth.Auth, {
   get: (_, prop) => {
     const app = getApp();
     if (!app) return undefined;
-    const service = admin.auth(app);
+    const service = getAuth(app);
     return readBound(service, prop);
   }
 });
@@ -83,7 +82,6 @@ export const adminFieldWithValue: typeof firestore.FieldValue = new Proxy({} as 
   get: (_, prop) => {
     const app = getApp();
     if (!app) return undefined;
-    const FV = admin.firestore.FieldValue;
-    return readBound(FV, prop);
+    return readBound(FieldValue, prop);
   }
 });

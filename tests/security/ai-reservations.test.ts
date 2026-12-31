@@ -1,9 +1,7 @@
-import * as admin from 'firebase-admin';
+import { deleteApp, getApps } from "firebase-admin/app";
 jest.mock('../../src/lib/firebase-admin', () => {
-  const adm: typeof admin = jest.requireActual('firebase-admin');
-  if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Emulator required');
-  if (!adm.apps.length) adm.initializeApp({ projectId: 'demo-scorpio-security' });
-  return { adminDb: adm.firestore(), adminFieldWithValue: adm.firestore.FieldValue, adminAuth: {} };
+  const { emulatorAdmin } = jest.requireActual<typeof import('./emulator-admin')>('./emulator-admin');
+  return { ...emulatorAdmin(), adminAuth: {} };
 });
 import { adminDb } from '../../src/lib/firebase-admin';
 import { billingContext } from '../../src/lib/billing-context';
@@ -24,7 +22,7 @@ beforeEach(async () => {
   await org().set({ planId: 'pro', subscriptionStatus: 'active', aiBudgetLimit: 1000, aiUsageCurrent: 0, aiUsageReserved: PRIOR_RESERVED });
 });
 afterEach(() => { jest.restoreAllMocks(); });
-afterAll(async () => { await Promise.all(admin.apps.filter(Boolean).map(app => app!.delete())); });
+afterAll(async () => { await Promise.all(getApps().map(deleteApp)); });
 
 describe('provider call success path (characterization)', () => {
   test('settles actual usage, releases the hold and records the reservation as settled', async () => {

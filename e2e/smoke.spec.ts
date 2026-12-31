@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import * as admin from "firebase-admin";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { buildInsightsReport } from "../src/lib/insights";
 
 // The one flow that must never break: a teacher assigns work, a student in the class turns it in,
@@ -14,8 +15,8 @@ const ADMIN = { email: "admin@demo.test", password: "demo-admin-pass" };
 // the emulator, and the check below keeps this file from ever touching a real project.
 function emulatorDb() {
   if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error("Emulators only");
-  const app = admin.apps[0] ?? admin.initializeApp({ projectId: "demo-scorpio" });
-  return app.firestore();
+  const app = getApps()[0] ?? initializeApp({ projectId: "demo-scorpio" });
+  return getFirestore(app);
 }
 
 async function recordedErrors() {
@@ -310,7 +311,7 @@ test("teacher Home warms Assignments, Courses and Gradebook before navigation", 
     await context.close();
     await Promise.all([
       submission.delete(),
-      course.update({ curriculumId: previousCurriculum ?? admin.firestore.FieldValue.delete() }),
+      course.update({ curriculumId: previousCurriculum ?? FieldValue.delete() }),
     ]);
   }
 });
@@ -394,7 +395,7 @@ test("student Home warms Grades and Study and stale Study renders during refresh
     await Promise.all([
       submission.delete(),
       archived.delete(),
-      course.update({ curriculumId: previousCurriculum ?? admin.firestore.FieldValue.delete() }),
+      course.update({ curriculumId: previousCurriculum ?? FieldValue.delete() }),
     ]);
   }
 });

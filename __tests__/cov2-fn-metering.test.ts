@@ -1,6 +1,6 @@
 // Edge-case behaviour of functions/src/metering.ts: organization documents with no usage counters yet and
 // stale reservations whose organization has been deleted. In-memory Firestore fake; no network.
-import type { firestore } from 'firebase-admin';
+import type * as firestore from "firebase-admin/firestore";
 import { releaseStaleReservations, settleBudget, getActiveTokenRates } from '../functions/src/metering';
 
 type Doc = Record<string, unknown>;

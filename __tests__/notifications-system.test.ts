@@ -55,8 +55,8 @@ function makeCollection(colPath: string) {
   return { doc: (id: string) => makeRef(`${colPath}/${id}`), ...query([]) };
 }
 
-jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
-  const firestore = () => ({
+jest.mock("../functions/src/lib/admin", () => {
+  const getFirestore = () => ({
     collection: (name: string) => makeCollection(name),
     batch: () => {
       const ops: Array<() => void> = [];
@@ -84,10 +84,10 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
         },
       }),
   });
-  (firestore as unknown as { FieldValue: unknown }).FieldValue = {
+  const FieldValue = {
     serverTimestamp: () => "SERVER_TS",
   };
-  return { initializeApp: jest.fn(), firestore };
+  return { initializeApp: jest.fn(), getFirestore, FieldValue };
 });
 
 jest.mock(
@@ -95,7 +95,7 @@ jest.mock(
   () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
 );
 
-import * as admin from "../functions/node_modules/firebase-admin";
+import { getFirestore } from "../functions/src/lib/admin";
 import {
   resolveGroupedNotification,
   upsertGroupedNotification,
@@ -113,7 +113,7 @@ import {
 } from "../functions/src/submission-notifications";
 import { truncatePreview } from "../src/lib/notifications-server";
 
-const db = admin.firestore();
+const db = getFirestore();
 
 beforeEach(() => {
   store.clear();

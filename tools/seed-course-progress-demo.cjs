@@ -16,12 +16,13 @@
  *
  * The due dates it replaces are printed first, so a run can be put back by hand.
  */
-const admin = require("firebase-admin");
+const { deleteApp, getApps, initializeApp } = require("firebase-admin/app");
+const { Timestamp, getFirestore } = require("firebase-admin/firestore");
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
   throw new Error("Emulators only: set FIRESTORE_EMULATOR_HOST and FIREBASE_AUTH_EMULATOR_HOST");
 }
-admin.initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || "demo-scorpio" });
-const db = admin.firestore();
+initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || "demo-scorpio" });
+const db = getFirestore();
 
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
@@ -169,7 +170,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await db
         .collection("assignments")
         .doc(s.id)
-        .update({ dueDate: admin.firestore.Timestamp.fromDate(due) });
+        .update({ dueDate: Timestamp.fromDate(due) });
     console.log(
       `  ${s.key}: due ${due.toDateString()}, ${had.size + added} of ${roster.length} handed in (${added} new)`,
     );
@@ -190,7 +191,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         : `${written.length} new submissions graded.`,
     );
   }
-  await Promise.all(admin.apps.map((a) => a.delete()));
+  await Promise.all(getApps().map(deleteApp));
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

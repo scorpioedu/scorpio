@@ -4,7 +4,8 @@
  */
 
 import * as React from "react";
-import * as admin from "firebase-admin";
+import type * as firestore from "firebase-admin/firestore";
+import { getFirestore } from "./lib/admin";
 import * as logger from "firebase-functions/logger";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { FOUNDER_REPLY_TO, SES_SECRETS, SITE_URL, sendEmail, sesCredentials } from "./lib/email";
@@ -46,7 +47,7 @@ function digestSummaryDetail(digest: Digest): string {
 
 /** Builds and sends every digest due at `now`. Returns how many were sent. */
 export async function runTeacherDigests(
-  db: admin.firestore.Firestore,
+  db: firestore.Firestore,
   now: Date,
   send: Send,
 ): Promise<number> {
@@ -226,7 +227,7 @@ export const sendTeacherDigests = onSchedule(
   },
   async () => {
     const sent = await runTeacherDigests(
-      admin.firestore(),
+      getFirestore(),
       new Date(),
       (to, subject, greeting, digest) =>
         sendEmail({

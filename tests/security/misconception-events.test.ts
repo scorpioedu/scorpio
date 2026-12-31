@@ -1,13 +1,14 @@
 import * as fs from 'fs';
-import * as admin from 'firebase-admin';
+import { deleteApp, initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 import { initializeTestEnvironment, assertFails, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { collection, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
 import { recordMisconceptionEvents, MISCONCEPTION_EVENTS } from '../../functions/src/misconception-events';
 import { gradeSubmissionAnswers } from '../../functions/src/grading-core';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Emulator required');
-const app = admin.initializeApp({ projectId: 'demo-scorpio-security' }, 'misconception-events-test');
-const db = app.firestore();
+const app = initializeApp({ projectId: 'demo-scorpio-security' }, 'misconception-events-test');
+const db = getFirestore(app);
 let env: RulesTestEnvironment;
 
 beforeAll(async () => {
@@ -17,7 +18,7 @@ beforeAll(async () => {
   await db.doc('users/meTeacher').set({ role: 'teacher', organizationId: 'meOrg' });
   await db.doc('users/meStudent').set({ role: 'student', teacherId: 'meTeacher', organizationId: 'meOrg' });
 });
-afterAll(async () => { await env.cleanup(); await app.delete(); });
+afterAll(async () => { await env.cleanup(); await deleteApp(app); });
 
 const assignment = {
   title: 'Momentum HW', teacherId: 'meTeacher', organizationId: 'meOrg', courseId: 'meCourse', apUnit: 4, apTopics: ['4.3'],

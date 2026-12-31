@@ -2,11 +2,12 @@
 // stuck-submission sweep, with firebase-admin, Claude and Firestore replaced by in-memory fakes.
 const mockCreate = jest.fn();
 const mockState: { db?: unknown } = {};
-jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
-  const firestore = Object.assign(() => mockState.db, {
+jest.mock("../functions/src/lib/admin", () => {
+  return {
+    getFirestore: () => mockState.db,
     FieldValue: { serverTimestamp: () => "SERVER_TS" },
-  });
-  return { firestore, initializeApp: jest.fn() };
+    initializeApp: jest.fn(),
+  };
 });
 // Resolve the worker's SDK, even if the web package has a different copy.
 const mockSdkPath = require.resolve("@anthropic-ai/sdk", { paths: [`${__dirname}/../functions`] });

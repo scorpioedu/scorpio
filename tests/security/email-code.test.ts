@@ -1,16 +1,13 @@
 import { NextRequest } from 'next/server';
-import * as admin from 'firebase-admin';
+import { deleteApp, getApps } from "firebase-admin/app";
 
 const verified = new Set<string>();
 const sent: Record<string, string> = {};
 let sendFails = false;
 jest.mock('../../src/lib/firebase-admin', () => {
-  const admin = jest.requireActual<typeof import('firebase-admin')>('firebase-admin');
-  if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Emulator required');
-  if (!admin.apps.length) admin.initializeApp({ projectId: 'demo-scorpio-security' });
+  const { emulatorAdmin } = jest.requireActual<typeof import('./emulator-admin')>('./emulator-admin');
   return {
-    adminDb: admin.firestore(),
-    adminFieldWithValue: admin.firestore.FieldValue,
+    ...emulatorAdmin(),
     adminAuth: {
       // A `gm-` token signs in with a personal (Gmail) address; any other with a school-style one.
       verifyIdToken: async (token: string) => ({ uid: token, email: `${token}@${token.startsWith('gm-') ? 'gmail.com' : 'example.test'}`, email_verified: verified.has(token) }),
@@ -42,7 +39,7 @@ beforeAll(async () => {
   await adminDb.collection('users').doc('ect').set({ role: 'teacher', organizationId: 'ecorg' });
   await adminDb.collection('courses').doc('ecc').set({ teacherId: 'ect', organizationId: 'ecorg', code: 'ECCLASS' });
 });
-afterAll(async () => { await Promise.all(admin.apps.filter(Boolean).map((app) => app!.delete())); });
+afterAll(async () => { await Promise.all(getApps().map(deleteApp)); });
 
 test('no profile exists until the emailed code is entered, and the code is not stored readably', async () => {
   const res = await start('gm-ok', { role: 'student', name: 'Sam', code: 'ECCLASS' });

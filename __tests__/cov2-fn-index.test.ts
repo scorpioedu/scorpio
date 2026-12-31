@@ -11,8 +11,8 @@ const state = {
   teacherReads: [] as string[],
 };
 
-jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
-  const firestore = () => ({
+jest.mock("../functions/src/lib/admin", () => {
+  const getFirestore = () => ({
     collection: (name: string) => ({
       doc: (id: string) => ({
         id,
@@ -44,10 +44,10 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
       });
     },
   });
-  (firestore as unknown as { FieldValue: unknown }).FieldValue = {
+  const FieldValue = {
     serverTimestamp: () => "SERVER_TS",
   };
-  return { initializeApp: jest.fn(), firestore, storage: jest.fn() };
+  return { initializeApp: jest.fn(), getFirestore, FieldValue, getStorage: jest.fn() };
 });
 jest.mock(
   require.resolve("../functions/node_modules/firebase-functions/lib/logger/index.js"),

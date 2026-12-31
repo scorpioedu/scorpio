@@ -1,4 +1,4 @@
-import type { firestore } from "firebase-admin";
+import type * as firestore from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 
 // Deliberately free of runtime firebase-admin imports so the lease/sweep logic can

@@ -1,13 +1,14 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import * as admin from "firebase-admin";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 
 // Run with the demo emulators and tools/seed-emulator-demo.cjs.
 // Never substitute a real inbox or a production project.
 function db() {
   if (!/^127\.0\.0\.1:\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? ""))
     throw new Error("Local Firestore emulator required");
-  return (admin.apps[0] ?? admin.initializeApp({ projectId: "demo-scorpio" })).firestore();
+  return getFirestore(getApps()[0] ?? initializeApp({ projectId: "demo-scorpio" }));
 }
 const keys = ["4A", "4B", "4C", "4D"];
 const sourceId = (key: string) => `onboarding-set-${key}`;

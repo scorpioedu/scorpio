@@ -1,4 +1,4 @@
-import * as admin from "firebase-admin";
+import { getFirestore } from "./lib/admin";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { logger } from "firebase-functions";
 import { releaseStaleReservations } from "./metering";
@@ -12,6 +12,6 @@ export const expireStaleReservations = onSchedule({
     timeoutSeconds: 120,
     memory: "256MiB"
 }, async () => {
-    const expired = await releaseStaleReservations(admin.firestore());
+    const expired = await releaseStaleReservations(getFirestore());
     logger.info("Expired stale AI reservations", { expired });
 });

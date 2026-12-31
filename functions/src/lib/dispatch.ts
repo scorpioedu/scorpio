@@ -3,7 +3,7 @@
  * Claims can be released on transient failures so retries are not permanently burned.
  */
 
-import type * as admin from "firebase-admin";
+import type * as firestore from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 
 export interface ClaimOptions {
@@ -15,7 +15,7 @@ export interface ClaimOptions {
   requireExists?: boolean;
 }
 
-function readField(snap: admin.firestore.DocumentSnapshot, field: string): unknown {
+function readField(snap: firestore.DocumentSnapshot, field: string): unknown {
   if (typeof snap.get === "function") return snap.get(field);
   const data = snap.data();
   if (!data) return undefined;
@@ -32,8 +32,8 @@ function readField(snap: admin.firestore.DocumentSnapshot, field: string): unkno
  * When `value` is provided, succeeds iff `field !== value` and writes `value`.
  */
 export async function claim(
-  db: admin.firestore.Firestore,
-  ref: admin.firestore.DocumentReference,
+  db: firestore.Firestore,
+  ref: firestore.DocumentReference,
   field: string,
   options: ClaimOptions = {},
 ): Promise<boolean> {
@@ -50,7 +50,7 @@ export async function claim(
 
 /** Best-effort release of a claim after a transient send failure. */
 export async function releaseClaim(
-  ref: admin.firestore.DocumentReference,
+  ref: firestore.DocumentReference,
   field: string,
   previousValue: unknown = null,
 ): Promise<void> {
@@ -77,8 +77,8 @@ export interface WithClaimOptions<T> extends ClaimOptions {
  * returns `true` (so transient outages or skipped sends do not permanently block retries).
  */
 export async function withClaim<T>(
-  db: admin.firestore.Firestore,
-  ref: admin.firestore.DocumentReference,
+  db: firestore.Firestore,
+  ref: firestore.DocumentReference,
   field: string,
   fn: () => Promise<T>,
   options: WithClaimOptions<T> = {},

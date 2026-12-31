@@ -12,13 +12,15 @@
  * with no class, for trying Study; solo2@demo.test / demo-solo-pass, made the same way to test sign-up
  * from a lesson page landing in Study.
  */
-const admin = require("firebase-admin");
+const { deleteApp, getApps, initializeApp } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore } = require("firebase-admin/firestore");
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
   throw new Error("Emulators only: set FIRESTORE_EMULATOR_HOST and FIREBASE_AUTH_EMULATOR_HOST");
 }
-admin.initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || "demo-scorpio" });
-const db = admin.firestore();
-const auth = admin.auth();
+initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || "demo-scorpio" });
+const db = getFirestore();
+const auth = getAuth();
 
 async function account(email, password, displayName, profile) {
   let user;
@@ -396,7 +398,7 @@ async function account(email, password, displayName, profile) {
   console.log(
     "Seeded demo-org, demo-course, four accounts, notifications, AI usage, an access request and one legacy waypoint.",
   );
-  await Promise.all(admin.apps.map((a) => a.delete()));
+  await Promise.all(getApps().map(deleteApp));
 })().catch((e) => {
   console.error(e);
   process.exitCode = 1;

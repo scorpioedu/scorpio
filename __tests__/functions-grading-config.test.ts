@@ -1,4 +1,4 @@
-jest.mock('firebase-admin', () => ({ initializeApp: jest.fn(), firestore: jest.fn() }));
+jest.mock('../functions/src/lib/admin', () => ({ initializeApp: jest.fn(), getFirestore: jest.fn() }));
 
 import * as fns from '../functions/src/index';
 

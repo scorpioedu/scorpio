@@ -1,16 +1,13 @@
 // Sprint 1: answer keys reach only the owning teacher, through the API (route handlers against the
 // emulator) and through direct client reads (firestore.rules on assignment_keys).
 import { NextRequest } from 'next/server';
-import * as admin from 'firebase-admin';
+import { deleteApp, getApps } from "firebase-admin/app";
 import fs from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc } from 'firebase/firestore';
 jest.mock('../../src/lib/firebase-admin', () => {
-  const admin = jest.requireActual<typeof import('firebase-admin')>('firebase-admin');
-  if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Emulator required');
-  if (!admin.apps.length) admin.initializeApp({ projectId: 'demo-scorpio-security' });
-  return { adminDb: admin.firestore(), adminFieldWithValue: admin.firestore.FieldValue,
-    adminAuth: { verifyIdToken: async (token: string) => ({ uid: token, email: `${token}@example.test`, auth_time: Math.floor(Date.now() / 1000) }) } };
+  const { emulatorAdmin } = jest.requireActual<typeof import('./emulator-admin')>('./emulator-admin');
+  return { ...emulatorAdmin(), adminAuth: { verifyIdToken: async (token: string) => ({ uid: token, email: `${token}@example.test`, auth_time: Math.floor(Date.now() / 1000) }) } };
 });
 jest.mock('../../src/lib/rate-limit', () => ({ enforceRateLimit: async () => null, checkRateLimit: async () => ({ allowed: true }) }));
 import { POST as createAssignment, GET as getAssignment } from '../../src/app/api/assignments/route';
@@ -48,7 +45,7 @@ beforeAll(async () => {
 }, 30000);
 afterAll(async () => {
   await env.cleanup();
-  await Promise.all(admin.apps.filter(Boolean).map(app => app!.delete()));
+  await Promise.all(getApps().map(deleteApp));
 });
 
 const expectNoKey = (json: { rubric?: unknown; questions: Array<Record<string, unknown>> }) => {

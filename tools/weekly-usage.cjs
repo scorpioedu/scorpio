@@ -11,7 +11,8 @@
  */
 const fs = require("fs");
 const path = require("path");
-const admin = require("firebase-admin");
+const { cert, deleteApp, getApps, initializeApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
 
 function loadEnvLocal() {
   const file = process.env.SCORPIO_ENV_FILE || path.join(__dirname, "..", ".env.local");
@@ -25,7 +26,7 @@ function loadEnvLocal() {
 
 function init() {
   if (process.env.FIRESTORE_EMULATOR_HOST) {
-    admin.initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || "demo-scorpio" });
+    initializeApp({ projectId: process.env.FIREBASE_PROJECT_ID || "demo-scorpio" });
     return `emulator at ${process.env.FIRESTORE_EMULATOR_HOST}`;
   }
   loadEnvLocal();
@@ -36,8 +37,8 @@ function init() {
       "Set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY (in .env.local).",
     );
   }
-  admin.initializeApp({
-    credential: admin.credential.cert({ projectId, clientEmail, privateKey }),
+  initializeApp({
+    credential: cert({ projectId, clientEmail, privateKey }),
     projectId,
   });
   return `project ${projectId}`;
@@ -55,7 +56,7 @@ const ms = (v) => {
   const days = daysArg > -1 ? Number(process.argv[daysArg + 1]) : 7;
   if (!Number.isFinite(days) || days <= 0) throw new Error("--days needs a positive number");
   const target = init();
-  const db = admin.firestore();
+  const db = getFirestore();
   const since = Date.now() - days * 24 * 60 * 60 * 1000;
 
   const [orgs, users, courses, assignments, submissions, errors] = await Promise.all([
@@ -177,7 +178,7 @@ const ms = (v) => {
     `Active = signed in during the window. Assigned and Turned in count the window only; Awaiting grade and Never turned in count everything so far.`,
   );
   console.log(out.join("\n"));
-  await Promise.all(admin.apps.map((a) => a.delete()));
+  await Promise.all(getApps().map(deleteApp));
 })().catch((e) => {
   console.error(e.message || e);
   process.exitCode = 1;

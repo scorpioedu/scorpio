@@ -10,10 +10,10 @@
 import { setGlobalOptions } from "firebase-functions";
 import * as logger from "firebase-functions/logger";
 import { onDocumentDeleted } from "firebase-functions/v2/firestore";
-import * as admin from "firebase-admin";
+import { getFirestore, getStorage, initializeApp } from "./lib/admin";
 import { collectSubmissionObjects, deleteStorageObjects } from "./assignment-cleanup";
 
-admin.initializeApp();
+initializeApp();
 
 // Setting global options for all V2 functions.
 setGlobalOptions({ maxInstances: 10 });
@@ -25,14 +25,14 @@ export const onAssignmentDeleted = onDocumentDeleted(
   "assignments/{assignmentId}",
   async (event) => {
     const assignmentId = event.params.assignmentId;
-    const db = admin.firestore();
+    const db = getFirestore();
     const submissionsRef = db.collection("submissions");
 
     const snapshot = await submissionsRef.where("assignmentId", "==", assignmentId).get();
 
     // Remove uploaded files first (only under submissions/{studentId}/), then the documents that reference them.
     const objects = collectSubmissionObjects(snapshot.docs.map((doc) => doc.data()));
-    const failedObjects = await deleteStorageObjects(admin.storage().bucket(), objects);
+    const failedObjects = await deleteStorageObjects(getStorage().bucket(), objects);
     if (failedObjects.length > 0) {
       logger.error(
         `Could not delete ${failedObjects.length} storage objects for assignment ${assignmentId}`,

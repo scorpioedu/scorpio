@@ -1,5 +1,6 @@
 import { reserveBudget, settleBudget, estimateMaximumCost } from "./metering";
-import * as admin from "firebase-admin";
+import type * as firestore from "firebase-admin/firestore";
+import { getFirestore } from "./lib/admin";
 import { onDocumentUpdated, onDocumentCreated } from "firebase-functions/v2/firestore";
 import Anthropic from "@anthropic-ai/sdk";
 import { defineSecret } from "firebase-functions/params";
@@ -115,7 +116,7 @@ async function gradeResponseAI(
         const promptBytes = Buffer.byteLength(systemInstruction) + Buffer.byteLength(userPrompt);
         if (promptBytes > 100000) throw new Error("Submission is too long for AI grading");
         const reservation = await reserveBudget(
-          admin.firestore(),
+          getFirestore(),
           organizationId,
           "grading",
           undefined,
@@ -137,7 +138,7 @@ async function gradeResponseAI(
           (usage.cache_creation_input_tokens ?? 0) +
           (usage.cache_read_input_tokens ?? 0);
         const outputTokens = usage.output_tokens;
-        await settleBudget(admin.firestore(), reservation, inputTokens, outputTokens);
+        await settleBudget(getFirestore(), reservation, inputTokens, outputTokens);
         // A refusal or truncated reply incurs usage but must never produce a grade.
         if (message.stop_reason !== "end_turn") throw new Error("Incomplete grading response");
         return {
@@ -161,8 +162,8 @@ async function gradeResponseAI(
 /**
  * MAIN GRADING PROCESSOR
  */
-async function gradeSubmission(submissionId: string, submissionData: admin.firestore.DocumentData) {
-  const db = admin.firestore();
+async function gradeSubmission(submissionId: string, submissionData: firestore.DocumentData) {
+  const db = getFirestore();
   const assignmentId = submissionData.assignmentId;
   const studentId = submissionData.studentId;
 
@@ -305,8 +306,8 @@ async function gradeSubmission(submissionId: string, submissionData: admin.fires
 }
 
 async function rosterNames(
-  db: admin.firestore.Firestore,
-  studentData: admin.firestore.DocumentData | undefined,
+  db: firestore.Firestore,
+  studentData: firestore.DocumentData | undefined,
   submissionId: string,
 ): Promise<string[] | undefined> {
   const names: string[] = [];
@@ -355,7 +356,7 @@ function logGradingProvider() {
 
 async function processGrading(submissionId: string) {
   logGradingProvider();
-  await processGradingWith(admin.firestore(), submissionId, gradeSubmission);
+  await processGradingWith(getFirestore(), submissionId, gradeSubmission);
 }
 
 export const onSubmissionCreated = onDocumentCreated(
@@ -406,6 +407,6 @@ export const sweepStuckGrading = onSchedule(
     memory: "256MiB",
   },
   async () => {
-    await sweepStuckSubmissions(admin.firestore());
+    await sweepStuckSubmissions(getFirestore());
   },
 );

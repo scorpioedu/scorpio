@@ -1,10 +1,11 @@
-import * as admin from 'firebase-admin';
+import { deleteApp, initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 import { processGradingWith, sweepStuckSubmissions, GRADING_LEASE_MS, STUCK_AFTER_MS } from '../../functions/src/grading-runner';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Emulator required');
-const app = admin.initializeApp({ projectId: 'demo-scorpio-security' }, 'grading-runner-test');
-const db = app.firestore();
-afterAll(async () => { await app.delete(); });
+const app = initializeApp({ projectId: 'demo-scorpio-security' }, 'grading-runner-test');
+const db = getFirestore(app);
+afterAll(async () => { await deleteApp(app); });
 
 const ago = (ms: number) => new Date(Date.now() - ms);
 const seed = (id: string, data: Record<string, unknown>) => db.collection('submissions').doc(id).set({ assignmentId: 'a-ai', studentId: 's', graded: false, ...data });

@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
-import * as admin from "firebase-admin";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 
 test("independent and linked questions keep one draft, review and final submission", async ({
   page,
 }) => {
   if (!/^(?:localhost|127\.0\.0\.1):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? ""))
     throw new Error("Local emulator required");
-  const db = (admin.apps[0] ?? admin.initializeApp({ projectId: "demo-scorpio" })).firestore();
+  const db = getFirestore(getApps()[0] ?? initializeApp({ projectId: "demo-scorpio" }));
   const course = await db.doc("courses/demo-course").get();
   const assignment = db.collection("assignments").doc();
   await assignment.set({

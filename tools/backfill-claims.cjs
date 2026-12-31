@@ -56,16 +56,18 @@ function describePlan({ project, apply, limit }, emulatorHost) {
 async function main(argv, env) {
   const args = parseArgs(argv);
   console.log(describePlan(args, env.FIREBASE_AUTH_EMULATOR_HOST));
-  const admin = (await import('firebase-admin')).default;
-  admin.initializeApp(env.FIREBASE_AUTH_EMULATOR_HOST
+  const { applicationDefault, initializeApp } = require("firebase-admin/app");
+  const { getAuth } = require("firebase-admin/auth");
+  const { FieldPath, getFirestore } = require("firebase-admin/firestore");
+  initializeApp(env.FIREBASE_AUTH_EMULATOR_HOST
     ? { projectId: args.project }
-    : { projectId: args.project, credential: admin.credential.applicationDefault() });
-  const db = admin.firestore();
-  const auth = admin.auth();
+    : { projectId: args.project, credential: applicationDefault() });
+  const db = getFirestore();
+  const auth = getAuth();
   const stats = { seen: 0, changed: 0, unchanged: 0, noAuthUser: 0, failed: 0 };
   let cursor;
   scan: while (true) {
-    let q = db.collection('users').orderBy(admin.firestore.FieldPath.documentId()).limit(200);
+    let q = db.collection('users').orderBy(FieldPath.documentId()).limit(200);
     if (cursor) q = q.startAfter(cursor);
     const page = await q.get();
     if (page.empty) break;

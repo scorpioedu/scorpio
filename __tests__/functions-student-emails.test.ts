@@ -5,7 +5,7 @@
 type Doc = Record<string, unknown>;
 const db: Record<string, Record<string, Doc>> = {};
 
-jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
+jest.mock("../functions/src/lib/admin", () => {
   const ref = (collection: string, id: string) => ({
     id,
     path: `${collection}/${id}`,
@@ -39,7 +39,7 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
     if (op === "<=") return t(v) <= t(value);
     return false;
   };
-  const firestore = () => ({
+  const getFirestore = () => ({
     collection: (name: string) => {
       const query = (filters: Filter[]) => ({
         where: (f: string, op: string, v: unknown) => query([...filters, [f, op, v]]),
@@ -81,10 +81,10 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
         },
       }),
   });
-  (firestore as unknown as { FieldValue: unknown }).FieldValue = {
+  const FieldValue = {
     serverTimestamp: () => "SERVER_TS",
   };
-  return { initializeApp: jest.fn(), firestore, storage: jest.fn() };
+  return { initializeApp: jest.fn(), getFirestore, FieldValue, getStorage: jest.fn() };
 });
 jest.mock(
   require.resolve("../functions/node_modules/firebase-functions/lib/logger/index.js"),
@@ -116,7 +116,7 @@ jest.mock("../functions/src/lib/email", () => ({
   },
 }));
 
-import * as admin from "../functions/node_modules/firebase-admin";
+import { getFirestore } from "../functions/src/lib/admin";
 import * as student from "../functions/src/student-emails";
 
 type Runnable = { run: (event: unknown) => Promise<unknown> };
@@ -166,7 +166,7 @@ beforeEach(() => {
 });
 
 describe("runDueReminders", () => {
-  const run = () => student.runDueReminders(admin.firestore(), NOW);
+  const run = () => student.runDueReminders(getFirestore(), NOW);
 
   test("emails only class members who have not handed it in, once", async () => {
     expect(await run()).toBe(1);

@@ -1,6 +1,6 @@
 // Behavioural tests for functions/src/metering.ts, grading-runner.ts and reservations.ts
 // against a small in-memory Firestore fake (no network, no firebase-admin).
-import type { firestore } from 'firebase-admin';
+import type * as firestore from "firebase-admin/firestore";
 import {
   estimateMaximumCost, getActiveTokenRates, releaseStaleReservations, reserveBudget, settleBudget,
   STALE_RESERVATION_MS,
@@ -306,7 +306,7 @@ describe('expireStaleReservations schedule handler', () => {
     db.seed('organizations/org1', { aiUsageReserved: 5 });
     db.seed('ai_reservations/old', { organizationId: 'org1', maxCost: 5, status: 'pending', createdAt: new Date(Date.now() - STALE_RESERVATION_MS - 5000) });
     await jest.isolateModulesAsync(async () => {
-      jest.doMock(require.resolve('../functions/node_modules/firebase-admin'), () => ({ firestore: () => db }));
+      jest.doMock('../functions/src/lib/admin', () => ({ getFirestore: () => db }));
       const mod = await import('../functions/src/reservations');
       await (mod.expireStaleReservations as unknown as { run: () => Promise<void> }).run();
     });

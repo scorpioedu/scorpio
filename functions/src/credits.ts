@@ -1,4 +1,4 @@
-import type { firestore } from 'firebase-admin';
+import type * as firestore from "firebase-admin/firestore";
 import { BONUS_LIFETIME_DAYS } from './budget-policy';
 
 /**

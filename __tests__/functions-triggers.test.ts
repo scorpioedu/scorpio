@@ -13,15 +13,15 @@ const state = {
   bucketFail: new Set<string>(),
 };
 
-// functions/ has its own node_modules; mock that copy of firebase-admin, not the root one.
-jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
+// Mock the Functions SDK entry points separately from the web app.
+jest.mock("../functions/src/lib/admin", () => {
   const docRef = (collection: string, id: string) => ({ collection, id });
   const snap = (rows: Array<{ id: string; data: Doc }>) => ({
     docs: rows.map((r) => ({ id: r.id, ref: docRef("submissions", r.id), data: () => r.data })),
     size: rows.length,
     empty: rows.length === 0,
   });
-  const firestore = () => ({
+  const getFirestore = () => ({
     collection: (name: string) => ({
       doc: (id: string) => ({
         ...docRef(name, id),
@@ -77,10 +77,10 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
         },
       }),
   });
-  (firestore as unknown as { FieldValue: unknown }).FieldValue = {
+  const FieldValue = {
     serverTimestamp: () => "SERVER_TS",
   };
-  const storage = () => ({
+  const getStorage = () => ({
     bucket: () => ({
       file: (name: string) => ({
         delete: async () => {
@@ -91,7 +91,7 @@ jest.mock(require.resolve("../functions/node_modules/firebase-admin"), () => {
       }),
     }),
   });
-  return { initializeApp: jest.fn(), firestore, storage };
+  return { initializeApp: jest.fn(), getFirestore, FieldValue, getStorage };
 });
 
 const sendEmail = jest.fn(async (args: { to: string | string[] }) => {
