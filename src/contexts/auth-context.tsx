@@ -1,6 +1,15 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import type { User } from "firebase/auth";
 import type { UserProfile, UserRole } from "@/lib/types";
 import type { AuthSeed } from "@/lib/server-auth-seed";
@@ -23,6 +32,25 @@ const initialState: AuthState = {
 };
 
 const AuthContext = createContext(initialState);
+type PendingLogin = { resume?: () => void };
+const LoginContext = createContext<RefObject<PendingLogin | null> | null>(null);
+
+// The session endpoint reads the profile during sign-in. Wait to open a live listener
+// until the form needs it (e.g. unfinished registration), or the user leaves the form.
+// A successful sign-in loads a fresh document with its own auth provider.
+export function useDeferLoginProfile(submitting: boolean) {
+  const pendingRef = useContext(LoginContext);
+  useEffect(() => {
+    if (!submitting || !pendingRef) return;
+    const pending: PendingLogin = {};
+    pendingRef.current = pending;
+    return () => {
+      pendingRef.current = null;
+      pending.resume?.();
+    };
+  }, [pendingRef, submitting]);
+}
+
 const AuthSeedContext = createContext<AuthSeed | null>(null);
 
 export function AuthSeedProvider({
@@ -37,6 +65,7 @@ export function AuthSeedProvider({
 
 export function AuthProvider({ children, needsAuth }: { children: ReactNode; needsAuth: boolean }) {
   const [state, setState] = useState(initialState);
+  const pendingLogin = useRef<PendingLogin | null>(null);
   const [started, setStarted] = useState(needsAuth);
 
   // After an app route starts auth, keep the session listener across navigation.
@@ -71,6 +100,16 @@ export function AuthProvider({ children, needsAuth }: { children: ReactNode; nee
         }
 
         setState({ user, role: "checking", profile: null, loading: true });
+        if (pendingLogin.current) {
+          pendingLogin.current.resume = () => {
+            if (!disposed && auth.currentUser === user) watchProfile(user);
+          };
+        } else {
+          watchProfile(user);
+        }
+      });
+
+      function watchProfile(user: User) {
         let syncedSessionKey: string | null = null;
         profileUnsubscribe = onSnapshot(
           doc(db, "users", user.uid),
@@ -108,7 +147,7 @@ export function AuthProvider({ children, needsAuth }: { children: ReactNode; nee
             setState({ user, role: null, profile: null, loading: false });
           },
         );
-      });
+      }
     }
 
     connect().catch((error) => {
@@ -124,7 +163,11 @@ export function AuthProvider({ children, needsAuth }: { children: ReactNode; nee
     };
   }, [started]);
 
-  return <AuthContext.Provider value={state}>{children}</AuthContext.Provider>;
+  return (
+    <LoginContext.Provider value={pendingLogin}>
+      <AuthContext.Provider value={state}>{children}</AuthContext.Provider>
+    </LoginContext.Provider>
+  );
 }
 
 export function useAuth() {

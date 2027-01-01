@@ -181,6 +181,24 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {/* An async app script can fail before webpack attaches its listener. Remember that
+            event so the loader can retry instead of waiting for an already-fired event. */}
+        {process.env.NODE_ENV === "production" && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `
+                window.addEventListener("error", (event) => {
+                  const script = event.target;
+                  if (!(script instanceof HTMLScriptElement) || script.onerror) return;
+                  const src = script.getAttribute("src");
+                  if (!src || !src.startsWith("/_next/static/chunks/app/")) return;
+                  window.__scorpioFailedChunks ??= new Map();
+                  window.__scorpioFailedChunks.set(src, event);
+                }, true);
+              `,
+            }}
+          />
+        )}
         <script
           dangerouslySetInnerHTML={{
             __html: `

@@ -13,7 +13,7 @@ import {
 import { login } from "@/lib/firebase";
 import { confettiOnArrival } from "@/lib/confetti";
 import { FinishSignup } from "@/components/auth/finish-signup";
-import { useAuth } from "@/contexts/auth-context";
+import { useAuth, useDeferLoginProfile } from "@/contexts/auth-context";
 import { AccountHeading, AuthSplit } from "@/components/landing/auth-split";
 import { busyState, StatefulButton } from "@/components/ui/stateful-button";
 import { Input } from "@/components/ui/input";
@@ -83,6 +83,7 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  useDeferLoginProfile(loading);
   const finishSignup = useCallback(
     (joined: "teacher" | "student") => {
       window.location.href =

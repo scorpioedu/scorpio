@@ -46,10 +46,11 @@ async function signIn(
 
 async function signInOnPage(page: Page, role: "teacher" | "student", who: typeof TEACHER) {
   await page.goto("/login");
-  await expect(page.getByRole("button", { name: "Preparing..." })).toBeHidden();
   if (role === "teacher") await page.getByRole("tab", { name: "Teacher" }).click();
   await page.locator(`#${role}-email`).fill(who.email);
   await page.locator(`#${role}-password`).fill(who.password);
+  // The form may still be waiting for Firebase when autofill finishes.
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
   await page.locator(`#${role}-password`).press("Enter");
   await page.waitForURL(new RegExp(`/${role}(\\?|$)`));
 }
@@ -524,6 +525,18 @@ test.describe("student session in another time zone", () => {
   });
 });
 
+test("sign-in starts the live profile listener in the portal", async ({ page }) => {
+  const listeningOn: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.includes("google.firestore.v1.Firestore/Listen/")) {
+      listeningOn.push(new URL(page.url()).pathname);
+    }
+  });
+  await signInOnPage(page, "student", STUDENT);
+  await expect.poll(() => listeningOn).toContain("/student");
+  expect(listeningOn).not.toContain("/login");
+});
+
 test("a session timeout lets the student retry without blaming their password", async ({
   page,
 }) => {
@@ -585,6 +598,7 @@ test("unfinished signup handles offline sign-out and restart, then recovers", as
     await page.goto("/login");
     await page.locator("#student-email").fill(email);
     await page.locator("#student-password").fill(STUDENT.password);
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
     await page.locator("#student-password").press("Enter");
     const restart = page.getByRole("button", { name: "Go to sign up" });
     await expect(restart).toBeVisible();
