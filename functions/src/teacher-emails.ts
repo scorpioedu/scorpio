@@ -101,7 +101,7 @@ export const onAccessRequestApproved = onDocumentUpdated(
             greeting: hello(approved.name),
             paragraphs: [
               "Thanks for your interest in Scorpio. Your access request is approved.",
-              "The button below opens the teacher signup with your access code already filled in. Setting up a class and assigning a first unit takes about five minutes.",
+              "Sign up with the same email address that received this invitation. The button below fills in your access code. If you need to use a different address, reply to request a replacement.",
               `If the button doesn't work, go to scorpioedu.org/signup, choose Teacher and enter this code: ${approved.code}`,
             ],
             action: { label: "Create your teacher account", link: signupLink(approved.code) },

@@ -12,10 +12,12 @@ let txThrows = false;
 jest.mock('../src/lib/firebase-admin', () => ({
   adminFieldWithValue: { serverTimestamp: () => 'SERVER_TS' },
   adminDb: {
+    getAll: async (...args: Array<{get?:()=>Promise<unknown>}>) => Promise.all(args.slice(0,-1).map(r=>r.get!())),
     runTransaction: async (fn: (tx: unknown) => Promise<unknown>) => {
       if (txThrows) throw new Error('tx failed');
       return fn({
         get: async (ref: { get: () => Promise<unknown> }) => ref.get(),
+        create: (ref: { path: string }, data: Record<string, unknown>) => { txSets.push({ path: ref.path, data }); },
         set: (ref: { path: string }, data: Record<string, unknown>) => { txSets.push({ path: ref.path, data }); },
         update: (ref: { path: string }, data: Record<string, unknown>) => { txUpdates.push({ path: ref.path, data }); },
       });
@@ -30,7 +32,7 @@ jest.mock('../src/lib/firebase-admin', () => ({
         doc: (id: string = 'auto-id') => ({
           id,
           path: `${name}/${id}`,
-          get: async () => ({ exists: docs.has(`${name}/${id}`), data: () => docs.get(`${name}/${id}`) }),
+          get: async () => ({ id, exists: docs.has(`${name}/${id}`), data: () => docs.get(`${name}/${id}`) }),
           update: async (data: Record<string, unknown>) => { updates.push({ path: `${name}/${id}`, data }); },
         }),
       });
@@ -40,7 +42,7 @@ jest.mock('../src/lib/firebase-admin', () => ({
 
 // Admin gating is covered in admin-routes.test.ts; here the wrapped handler runs directly.
 jest.mock('../src/lib/auth-verify', () => ({
-  withAuthorizedRequest: (handler: (req: NextRequest) => Promise<Response>) => (req: NextRequest) => handler(req),
+  withAuthorizedRequest: (handler: (req: NextRequest, ctx: unknown) => Promise<Response>) => (req: NextRequest) => handler(req, {caller:{uid:"reviewer"}}),
 }));
 const mockEnforce = jest.fn();
 jest.mock('../src/lib/rate-limit', () => ({ enforceRateLimit: (...a: unknown[]) => mockEnforce(...a) }));
@@ -109,9 +111,11 @@ describe('request-access list', () => {
         createdAt: { toDate: () => created }, reviewedAt: { toDate: () => reviewed }, generatedCode: 'SCORP-AAAA-BBBB',
       },
     }];
+    docs.set('teacherInviteCodes/SCORP-AAAA-BBBB', { requestId:'r1', isUsed:false, expiresAt:new Date('2099-01-01') });
     const res = await call({ action: 'list' });
     expect(res.status).toBe(200);
-    expect((await res.json()).requests).toEqual([{
+    expect((await res.json()).requests).toMatchObject([{
+      canShare:true, canReissue:true, redeemedAt:null,
       id: 'r1', name: 'Ada', email: 'a@b.co', institution: 'MIT', role: 'Teacher', message: 'hello', status: 'approved',
       createdAt: '2026-01-02T03:04:05.000Z', reviewedAt: '2026-02-03T04:05:06.000Z', generatedCode: 'SCORP-AAAA-BBBB', approvalEmailSentAt: null, referredByName: null,
       courses: [], pilotInterest: false,
@@ -153,7 +157,7 @@ describe('request-access approve and reject', () => {
   });
 
   test('approve of an unknown request is 404 and issues no code', async () => {
-    const res = await call({ action: 'approve', id: 'ghost' });
+    const res = await call({ action: 'approve', reason: 'Directory reviewed', id: 'ghost' });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'Request not found' });
     expect(txSets).toEqual([]);
@@ -161,7 +165,7 @@ describe('request-access approve and reject', () => {
 
   test('approve of a non-pending request is 409', async () => {
     docs.set('accessRequests/r1', { status: 'approved', name: 'Ada', institution: 'MIT' });
-    const res = await call({ action: 'approve', id: 'r1' });
+    const res = await call({ action: 'approve', reason: 'Directory reviewed', id: 'r1' });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: 'Request is not pending' });
     expect(txSets).toEqual([]);
@@ -169,14 +173,14 @@ describe('request-access approve and reject', () => {
 
   test('approve of a pending request writes an invite code and marks the request approved', async () => {
     docs.set('accessRequests/r1', { status: 'pending', name: 'Ada', institution: 'MIT' });
-    const res = await call({ action: 'approve', id: 'r1' });
+    const res = await call({ action: 'approve', reason: 'Directory reviewed', id: 'r1' });
     const body = await res.json();
     expect(res.status).toBe(200);
     expect(body.code).toMatch(/^SCORP-[0-9A-F]{4}-[0-9A-F]{4}$/);
     expect(txSets).toHaveLength(1);
     expect(txSets[0].path).toBe(`teacherInviteCodes/${body.code}`);
     expect(txSets[0].data).toMatchObject({ code: body.code, label: 'Ada — MIT', isUsed: false, requestId: 'r1', organizationId: null });
-    expect(txUpdates).toEqual([{ path: 'accessRequests/r1', data: { status: 'approved', reviewedAt: 'SERVER_TS', generatedCode: body.code } }]);
+    expect(txUpdates).toEqual([{ path: 'accessRequests/r1', data: { status: 'approved', reviewedAt: 'SERVER_TS', reviewedBy:'reviewer',reviewReason:'Directory reviewed', generatedCode: body.code } }]);
   });
 
   test('submitting and approving carry only a known warm-up, including pilot approvals', async () => {
@@ -188,7 +192,7 @@ describe('request-access approve and reject', () => {
     const listed = await (await call({ action: 'list' })).json();
     expect(listed.requests[0].warmUpSlug).toBe(warmUpSlug);
     docs.set('accessRequests/r1', txSets[0].data);
-    const approval = await call({ action: 'approve', id: 'r1', warmUpSlug: 'torque-angle', pilot: true });
+    const approval = await call({ action: 'approve', reason: 'Directory reviewed', id: 'r1', warmUpSlug: 'torque-angle', pilot: true });
     expect(approval.status).toBe(200);
     expect(txSets[1].data).toMatchObject({ warmUpSlug, isPilot: true, requestId: 'r1' });
     expect(txSets[1].data).not.toHaveProperty('message');
@@ -198,7 +202,7 @@ describe('request-access approve and reject', () => {
     await call({ ...valid, warmUpSlug: 'constructor' });
     expect(txSets[0].data).not.toHaveProperty('warmUpSlug');
     docs.set('accessRequests/r1', { ...txSets[0].data, warmUpSlug: '../4D' });
-    await call({ action: 'approve', id: 'r1' });
+    await call({ action: 'approve', reason: 'Directory reviewed', id: 'r1' });
     expect(txSets[1].data).not.toHaveProperty('warmUpSlug');
   });
 
@@ -209,17 +213,17 @@ describe('request-access approve and reject', () => {
   });
 
   test('reject of an unknown request is 404 and updates nothing', async () => {
-    const res = await call({ action: 'reject', id: 'ghost' });
+    const res = await call({ action: 'reject', reason: 'Withdrawn', id: 'ghost' });
     expect(res.status).toBe(404);
     expect(updates).toEqual([]);
   });
 
   test('reject of an existing request marks it rejected', async () => {
     docs.set('accessRequests/r1', { status: 'pending' });
-    const res = await call({ action: 'reject', id: 'r1' });
+    const res = await call({ action: 'reject', reason: 'Withdrawn', id: 'r1' });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ success: true });
-    expect(updates).toEqual([{ path: 'accessRequests/r1', data: { status: 'rejected', reviewedAt: 'SERVER_TS' } }]);
+    expect(txUpdates).toEqual([{ path: 'accessRequests/r1', data: { status: 'rejected',reviewedBy:'reviewer',reviewReason:'Withdrawn', reviewedAt: 'SERVER_TS' } }]);
   });
 });
 

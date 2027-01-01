@@ -1,3 +1,4 @@
+import { ReviewMetrics } from "@/components/admin/review-metrics";
 import { renderToStaticMarkup } from "react-dom/server";
 import { RequestRow, ReviewHistory, type AccessRequest } from "@/components/admin/access-requests";
 import { ClarificationDraft } from "@/components/admin/access-review";
@@ -120,4 +121,29 @@ test("an old invite that needs replacement cannot be shared before reissue", () 
   const html = history({ canShare: false });
   expect(html).toContain("Reissue invite");
   expect(html).not.toMatch(/INVITE-123|mailto:|Copy code/);
+});
+
+test("activation medians exclude incomplete, negative and pending intervals", () => {
+  const completed = {
+    ...approved,
+    reviewSeconds: 8,
+    redeemedAt: "2026-05-03T17:48:00Z",
+    firstAssignmentAt: "2026-05-03T19:48:00Z",
+  };
+  const html = renderToStaticMarkup(
+    <ReviewMetrics
+      requests={[
+        request,
+        completed,
+        { ...approved, status: "rejected", reviewSeconds: 12, reviewedAt: "2026-05-03T16:44:00Z" },
+      ]}
+    />,
+  );
+  for (const metric of ["44m · 1", "10s · 2", "4m · 1", "2.0h · 1"]) expect(html).toContain(metric);
+  expect(
+    renderToStaticMarkup(
+      <ReviewMetrics requests={[{ ...completed, assignmentMetricsAvailable: false }]} />,
+    ),
+  ).toContain("Unavailable");
+  expect(renderToStaticMarkup(<ReviewMetrics requests={[request]} />)).toBe("");
 });

@@ -66,6 +66,9 @@ jest.mock("../src/lib/firebase-admin", () => ({
           r.__query
             ? { empty: queryDocs.docs.length === 0, docs: queryDocs.docs }
             : snap(store[r.__path as string]),
+        create: (r: { __path: string }, d: Record<string, unknown>) => {
+          written.push({ path: r.__path, data: d, via: "tx.create" });
+        },
         set: (r: { __path: string }, d: Record<string, unknown>) => {
           written.push({ path: r.__path, data: d, via: "tx.set" });
         },
@@ -381,24 +384,24 @@ describe("POST /api/auth/request-access", () => {
     expect(await json(list)).toEqual({ requests: [] });
     store["accessRequests/r1"] = { status: "pending", name: "N", institution: "I" };
     const approve = await accessPost(
-      post("/api/auth/request-access", { action: "approve", id: "r1" }),
+      post("/api/auth/request-access", { action: "approve", reason: "Directory reviewed", id: "r1" }),
     );
     expect(approve.status).toBe(200);
     expect((await json(approve)).code).toMatch(/^SCORP-[0-9A-F]{4}-[0-9A-F]{4}$/);
     expect(writesTo("accessRequests/r1").some((w) => w.data.status === "approved")).toBe(true);
     store["accessRequests/r2"] = { status: "approved" };
     expect(
-      (await accessPost(post("/api/auth/request-access", { action: "approve", id: "r2" }))).status,
+      (await accessPost(post("/api/auth/request-access", { action: "approve", reason: "Directory reviewed", id: "r2" }))).status,
     ).toBe(409);
     expect(
-      (await accessPost(post("/api/auth/request-access", { action: "approve", id: "missing" })))
+      (await accessPost(post("/api/auth/request-access", { action: "approve", reason: "Directory reviewed", id: "missing" })))
         .status,
     ).toBe(404);
     const noId = await accessPost(post("/api/auth/request-access", { action: "reject" }));
     expect([noId.status, (await json(noId)).error]).toEqual([400, "Missing request id"]);
     store["accessRequests/r3"] = { status: "pending" };
     expect(
-      (await accessPost(post("/api/auth/request-access", { action: "reject", id: "r3" }))).status,
+      (await accessPost(post("/api/auth/request-access", { action: "reject", reason: "Withdrawn", id: "r3" }))).status,
     ).toBe(200);
   });
 
@@ -431,14 +434,14 @@ describe("POST /api/auth/request-access", () => {
     ["slash id", "a/b"],
   ])("red: approve with a %s is a 400", async (_n, id) => {
     verifyIdToken.mockResolvedValue({ uid: "root", admin: true });
-    const res = await accessPost(post("/api/auth/request-access", { action: "approve", id }));
+    const res = await accessPost(post("/api/auth/request-access", { action: "approve", reason: "Directory reviewed", id }));
     expect(res.status).toBe(400);
   });
 
   it("red (G-009): approve and submit run inside a transaction", async () => {
     verifyIdToken.mockResolvedValue({ uid: "root", admin: true });
     store["accessRequests/r1"] = { status: "pending", name: "N", institution: "I" };
-    await accessPost(post("/api/auth/request-access", { action: "approve", id: "r1" }));
+    await accessPost(post("/api/auth/request-access", { action: "approve", reason: "Directory reviewed", id: "r1" }));
     expect(runTransactionSpy).toHaveBeenCalledTimes(1);
     await accessPost(post("/api/auth/request-access", submit(), false));
     expect(runTransactionSpy).toHaveBeenCalledTimes(2);

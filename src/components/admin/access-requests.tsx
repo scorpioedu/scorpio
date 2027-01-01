@@ -228,6 +228,7 @@ export function ReviewHistory({
         <p>{r.reviewReason || "No decision reason recorded."}</p>
         {r.reviewOutcome && (
           <p className="text-xs text-muted-foreground">
+            {r.reissuedAt && "At original approval · "}
             {EVIDENCE_LABELS[r.reviewOutcome]}
             {r.evidenceCheckedAt && ` · Checked ${new Date(r.evidenceCheckedAt).toLocaleString()}`}
           </p>
@@ -306,13 +307,14 @@ export function AccessRequests({
     return data;
   }, []);
 
+  const showMetrics = useRef(false);
   const latestLoad = useRef(0);
   const fetchRequests = useCallback(async () => {
     const load = ++latestLoad.current;
     setLoading(true);
     setError(null);
     try {
-      const data = await call({ action: "list" });
+      const data = await call({ action: "list", includeAssignments: showMetrics.current });
       if (load === latestLoad.current) setRequests(data.requests ?? []);
     } catch (e: unknown) {
       if (load !== latestLoad.current) return;
@@ -385,7 +387,14 @@ export function AccessRequests({
 
   return (
     <section className="space-y-3">
-      <ReviewMetrics requests={requests} />
+      <ReviewMetrics
+        requests={requests}
+        loading={loading}
+        onVisibility={(open) => {
+          showMetrics.current = open;
+          if (open && !processing) void fetchRequests();
+        }}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Status">
           {FILTERS.map((f) => (

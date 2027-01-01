@@ -3,14 +3,17 @@ import { pilotInviteFields } from "@/lib/organization-defaults";
 import { adminDb, adminFieldWithValue as FieldValue } from "@/lib/firebase-admin";
 import { warmUpIntent } from "@/lib/warm-up-intent";
 import { randomBytes } from "crypto";
-import { withAuthorizedRequest } from "@/lib/auth-verify";
+import { requestProgress, linkedUnused } from "@/lib/admin/request-progress";
+import { teacherEvidence } from "@/lib/teacher-evidence";
+import { withAuthorizedRequest, type AuthorizedContext } from "@/lib/auth-verify";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { z } from "zod";
 import { normalizeReferralCode, resolveReferrer } from "@/lib/referral";
-import { parseJsonBody, parseValue } from "@/lib/api-schema";
+import { parseJsonBody, parseValue, type FieldIssue } from "@/lib/api-schema";
 import {
   requestAccessAction,
   requestAccessReviewBody,
+  requestAccessReissueBody,
   requestAccessSubmitBody,
 } from "@/lib/schemas/api-bodies";
 
@@ -19,7 +22,7 @@ function generateCode(): string {
   return `SCORP-${segment()}-${segment()}`;
 }
 
-async function handleRequestAccess(req: NextRequest) {
+async function handleRequestAccess(req: NextRequest, context?: AuthorizedContext) {
   try {
     const envelope = await parseJsonBody(req, z.record(z.string(), z.unknown()));
     if (!envelope.ok) return envelope.response;
@@ -63,10 +66,12 @@ async function handleRequestAccess(req: NextRequest) {
         }
       }
 
+      const progress = await requestProgress(docs, raw.includeAssignments === true);
       const requests = docs.map((d) => {
         const data = d.data();
         return {
           id: d.id,
+          ...progress(d.id, data),
           name: data.name,
           email: data.email,
           institution: data.institution,
@@ -80,7 +85,9 @@ async function handleRequestAccess(req: NextRequest) {
           reviewedAt: data.reviewedAt?.toDate?.()?.toISOString() ?? null,
           generatedCode: data.generatedCode ?? null,
           // Set by the onAccessRequestApproved function once the code has been emailed.
-          approvalEmailSentAt: data.approvalEmailSentAt?.toDate?.()?.toISOString() ?? null,
+          approvalEmailSentAt: data.reissuedAt
+            ? null
+            : (data.approvalEmailSentAt?.toDate?.()?.toISOString() ?? null),
           referredByName: data.referredBy ? (referrerNames.get(data.referredBy) ?? null) : null,
         };
       });
@@ -88,33 +95,106 @@ async function handleRequestAccess(req: NextRequest) {
       return NextResponse.json({ requests });
     }
 
-    // ─── APPROVE (admin only) — generates invite code + marks request approved ─
-    if (action === "approve") {
-      const review = parseValue(raw, requestAccessReviewBody, "Missing request id");
-      if (!review.ok) return review.response;
-      const { id, pilot } = review.data;
-
+    // Only this authenticated handler makes decisions. Evidence cannot grant a code or a pilot.
+    if (action === "approve" || action === "reject" || action === "reissue") {
+      if (!context?.caller.uid)
+        return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+      const reviewer = context.caller.uid;
+      const message = (fields: FieldIssue[]) =>
+        fields.some((f) => f.path === "id")
+          ? "Missing request id"
+          : "Check the review details and provide a reason.";
+      const parsed =
+        action === "reissue"
+          ? parseValue(raw, requestAccessReissueBody, message)
+          : parseValue(raw, requestAccessReviewBody, message);
+      if (!parsed.ok) return parsed.response;
+      const review = parsed.data;
+      const { id, reason } = review;
       const requestRef = adminDb.collection("accessRequests").doc(id);
-      const codeRef = adminDb.collection("teacherInviteCodes").doc(generateCode());
-      // One transaction so two concurrent approvals cannot both issue an invite code (G-009).
-      const outcome = await adminDb.runTransaction(async (tx: FirebaseFirestore.Transaction) => {
-        const reqDoc = await tx.get(requestRef);
-        if (!reqDoc.exists) return { status: 404, error: "Request not found" } as const;
-        const data = reqDoc.data()!;
+      const outcome = await adminDb.runTransaction(async (tx) => {
+        const data = (await tx.get(requestRef)).data();
+        if (!data) return { status: 404, error: "Request not found" } as const;
+        const timestamp = FieldValue.serverTimestamp();
+        const codes = adminDb.collection("teacherInviteCodes");
+        const expiresAt = new Date(Date.now() + 60 * 86400000);
+        if ("expectedCode" in review) {
+          if (
+            data.status !== "approved" ||
+            data.redeemedAt ||
+            data.generatedCode !== review.expectedCode
+          )
+            return { status: 409, error: "This invite has changed. Refresh the queue." } as const;
+          const previous = codes.doc(review.expectedCode);
+          const old = (await tx.get(previous)).data();
+          if (!old || !linkedUnused(old, id))
+            return {
+              status: 409,
+              error: "Only unused request invitations can be replaced.",
+            } as const;
+          const replacement = codes.doc(generateCode());
+          tx.create(replacement, {
+            code: replacement.id,
+            requestId: id,
+            label: old.label ?? null,
+            organizationId: null,
+            createdAt: timestamp,
+            expiresAt,
+            isUsed: false,
+            usedAt: null,
+            usedBy: null,
+            usedByEmail: null,
+            ...(old.warmUpSlug ? { warmUpSlug: old.warmUpSlug } : {}),
+            ...(old.referredBy ? { referredBy: old.referredBy } : {}),
+            ...(old.isPilot === true && old.pilot ? { isPilot: true, pilot: old.pilot } : {}),
+          });
+          tx.update(previous, { expiresAt: timestamp, revokedAt: timestamp });
+          // This is a deliberate manual replacement, not a second approval or an email retry.
+          tx.update(requestRef, {
+            email: review.email,
+            generatedCode: replacement.id,
+            reissuedAt: timestamp,
+            reissuedBy: reviewer,
+            reissueReason: reason,
+          });
+          return { status: 200, code: replacement.id } as const;
+        }
+
         if (data.status !== "pending")
           return { status: 409, error: "Request is not pending" } as const;
-
-        // Generate a teacher invite code labelled with the requester's info
+        const observation = review.observation;
+        const decision = {
+          reviewedAt: timestamp,
+          reviewedBy: reviewer,
+          reviewReason: reason,
+          ...(review.reviewSeconds !== undefined ? { reviewSeconds: review.reviewSeconds } : {}),
+          ...(observation
+            ? {
+                evidenceCheckedAt: observation.checkedAt,
+                reviewOutcome: teacherEvidence(
+                  {
+                    name: data.name,
+                    email: data.email,
+                    institution: data.institution,
+                    role: data.role,
+                  },
+                  observation,
+                ).outcome,
+              }
+            : {}),
+        };
+        if (action === "reject") {
+          tx.update(requestRef, { ...decision, status: "rejected" });
+          return { status: 200 } as const;
+        }
+        const codeRef = codes.doc(generateCode());
         const code = codeRef.id;
-        const expiresAt = new Date();
-        expiresAt.setDate(expiresAt.getDate() + 60); // 60-day expiry for requested codes
-
         const intent = warmUpIntent(data.warmUpSlug);
-        tx.set(codeRef, {
+        tx.create(codeRef, {
           code,
           label: `${data.name} — ${data.institution}`,
           organizationId: null,
-          createdAt: FieldValue.serverTimestamp(),
+          createdAt: timestamp,
           expiresAt,
           isUsed: false,
           usedAt: null,
@@ -123,35 +203,17 @@ async function handleRequestAccess(req: NextRequest) {
           requestId: id,
           ...(intent ? { warmUpSlug: intent.slug } : {}),
           ...(data.referredBy ? { referredBy: data.referredBy } : {}),
-          ...(pilot ? pilotInviteFields() : {}),
+          ...(review.pilot ? pilotInviteFields() : {}),
         });
-        tx.update(requestRef, {
-          status: "approved",
-          reviewedAt: FieldValue.serverTimestamp(),
-          generatedCode: code,
-        });
+        tx.update(requestRef, { ...decision, status: "approved", generatedCode: code });
         return { status: 200, code } as const;
       });
       if ("error" in outcome)
         return NextResponse.json({ error: outcome.error }, { status: outcome.status });
-      return NextResponse.json({ success: true, code: outcome.code });
-    }
-
-    // ─── REJECT (admin only) ──────────────────────────────────────────────────
-    if (action === "reject") {
-      const review = parseValue(raw, requestAccessReviewBody, "Missing request id");
-      if (!review.ok) return review.response;
-      const { id } = review.data;
-
-      const reqDoc = await adminDb.collection("accessRequests").doc(id).get();
-      if (!reqDoc.exists) return NextResponse.json({ error: "Request not found" }, { status: 404 });
-
-      await adminDb.collection("accessRequests").doc(id).update({
-        status: "rejected",
-        reviewedAt: FieldValue.serverTimestamp(),
+      return NextResponse.json({
+        success: true,
+        ...("code" in outcome ? { code: outcome.code } : {}),
       });
-
-      return NextResponse.json({ success: true });
     }
 
     // ─── SUBMIT (public — called from /request-access page) ──────────────────
@@ -211,8 +273,8 @@ async function handleRequestAccess(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true });
-  } catch (err) {
-    console.error("[request-access] Error:", err);
+  } catch {
+    console.error("[request-access] Operation failed");
     return NextResponse.json(
       { error: "An unexpected error occurred. Please try again." },
       { status: 500 },
@@ -220,8 +282,7 @@ async function handleRequestAccess(req: NextRequest) {
   }
 }
 
-// list, approve and reject require the admin claim; submitting a request stays public.
-const ADMIN_ACTIONS = new Set(["list", "approve", "reject"]);
+// Every recognized action needs the admin claim. Only submissions omit the action.
 const adminRequestAccess = withAuthorizedRequest(handleRequestAccess, {
   admin: true,
   rateLimit: "write",
@@ -234,7 +295,7 @@ export async function POST(req: NextRequest) {
   } catch {
     action = undefined;
   }
-  if (typeof action === "string" && ADMIN_ACTIONS.has(action)) return adminRequestAccess(req);
+  if (requestAccessAction.safeParse(action).success) return adminRequestAccess(req);
   // The public actions are unauthenticated, so they are keyed by the trusted client IP (RT-11).
   const limited = await enforceRateLimit(req, "requestAccess");
   if (limited) return limited;

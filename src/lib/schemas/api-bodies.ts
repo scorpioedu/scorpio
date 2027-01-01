@@ -167,7 +167,7 @@ export const notebookChatBody = z.object({
 });
 
 // ─── POST /api/auth/request-access ─────────────────────────────────────────
-export const requestAccessAction = z.enum(["list", "approve", "reject"]);
+export const requestAccessAction = z.enum(["list", "approve", "reject", "reissue"]);
 /** Public submission from /request-access: it sends no `action`. */
 export const requestAccessSubmitBody = z.object({
   name: z.string().max(500),
@@ -184,7 +184,30 @@ export const requestAccessSubmitBody = z.object({
   /** Ticked "interested in a department pilot". */
   pilotInterest: z.boolean().nullish(),
 });
-export const requestAccessReviewBody = z.object({ id: docId, pilot: z.boolean().optional() });
+const reviewReason = z.string().trim().min(1).max(500);
+const listingComparison = z.enum(["match", "conflict", "unknown"]);
+export const requestAccessReviewBody = z.object({
+  id: docId,
+  reason: reviewReason,
+  pilot: z.boolean().optional(),
+  reviewSeconds: z.number().int().min(0).max(3600).optional(),
+  observation: z
+    .object({
+      checkedAt: z.iso.datetime(),
+      name: z.enum(["match", "ambiguous", "unknown"]),
+      role: listingComparison,
+      institution: listingComparison,
+      email: listingComparison,
+      unavailable: z.boolean().optional(),
+    })
+    .optional(),
+});
+export const requestAccessReissueBody = z.object({
+  id: docId,
+  expectedCode: docId,
+  reason: reviewReason,
+  email: z.string().trim().toLowerCase().max(320).pipe(z.email()),
+});
 
 // ─── POST /api/grade ───────────────────────────────────────────────────────
 export const gradeBody = z.object({ submissionId: docId });

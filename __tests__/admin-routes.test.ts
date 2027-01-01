@@ -48,8 +48,9 @@ const adminCalls: Array<[string, string, Post, unknown]> = [
   ['teacher-code list', '/api/auth/teacher-code', teacherCodePost, { action: 'list' }],
   ['teacher-code revoke', '/api/auth/teacher-code', teacherCodePost, { action: 'revoke', code: 'SCORP-1' }],
   ['request-access list', '/api/auth/request-access', requestAccessPost, { action: 'list' }],
-  ['request-access approve', '/api/auth/request-access', requestAccessPost, { action: 'approve', id: 'r1' }],
-  ['request-access reject', '/api/auth/request-access', requestAccessPost, { action: 'reject', id: 'r1' }],
+  ['request-access approve', '/api/auth/request-access', requestAccessPost, { action: 'approve', id: 'r1', reason: 'Staff directory' }],
+  ['request-access reject', '/api/auth/request-access', requestAccessPost, { action: 'reject', id: 'r1', reason: 'Withdrawn' }],
+  ['request-access reissue', '/api/auth/request-access', requestAccessPost, { action: 'reissue', id: 'r1', reason: 'Changed address', email:'new@example.test', expectedCode:'SCORP-AAAA-BBBB' }],
   ['research respond', '/api/research/respond', researchPost, { message: 'hi', mode: 'concept', level: 'FULL' }],
 ];
 

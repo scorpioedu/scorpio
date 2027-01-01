@@ -77,6 +77,8 @@ async function handleTeacherCode(req: NextRequest) {
           usedAt: d.usedAt?.toDate?.()?.toISOString() ?? null,
           usedByEmail: d.usedByEmail,
           isPilot: d.isPilot === true,
+          requestLinked: d.requestId !== undefined,
+          revokedAt: d.revokedAt?.toDate?.()?.toISOString() ?? null,
         };
       });
 
@@ -110,7 +112,7 @@ async function handleTeacherCode(req: NextRequest) {
 
       const data = doc.data()!;
 
-      if (data.isUsed) {
+      if (data.isUsed || data.revokedAt) {
         return NextResponse.json({ valid: false, reason: "Code already used" });
       }
 
