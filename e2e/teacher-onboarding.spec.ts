@@ -204,12 +204,31 @@ test("a mobile warm-up request survives approval, invitation and verification re
   const row = reviewer.getByRole("listitem").filter({ hasText: email });
   await expect(row).toContainText("Collisions on Tuesday");
   await expect(row).toContainText("4D");
+  await expect(row).toContainText("Insufficient evidence");
+  await expect(row.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+  await row.getByRole("button", { name: "Ask for clarification" }).click();
+  await row.getByLabel("Clarification draft").fill("Could you confirm your current role?");
+  await reviewer.setViewportSize({ width: 390, height: 844 });
+  await fits(reviewer);
+  if (process.env.SCORPIO_E2E_SHOTS) {
+    await reviewer.setViewportSize({ width: 390, height: 1600 });
+    await row.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+    await row.screenshot({
+      path: process.env.SCORPIO_E2E_SHOTS + "/review-mobile.png",
+      animations: "disabled",
+    });
+    await reviewer.setViewportSize({ width: 390, height: 844 });
+  }
+  const submitted = await db().collection("accessRequests").where("email", "==", email).get();
+  expect(submitted.docs[0].data()).toMatchObject({ status: "pending", generatedCode: null });
+  await row.getByLabel("Decision reason").fill("Confirmed role with the school manually.");
   const approval = reviewer.waitForResponse(
     (r) =>
       r.url().endsWith("/api/auth/request-access") &&
       r.request().postDataJSON().action === "approve",
   );
-  await row.getByRole("button", { name: "Approve and create code" }).click();
+  await row.getByRole("button", { name: "Approve", exact: true }).click();
+  await button(reviewer, "Confirm approval").click();
   const { code } = await (await approval).json();
   expect(code).toBeTruthy();
   await reviewer.close();
@@ -398,4 +417,74 @@ test("demo carries the chosen activity and a teacher can remove it before reques
   await button(page, "Remove").click();
   await expect(page.getByText(/AP Physics 1 · 5B/)).toHaveCount(0);
   await expect(page.locator("#req-message")).toBeVisible();
+});
+
+test("assisted review keeps a match pending until a human confirms and reissues only on request", async ({
+  browser,
+}) => {
+  const request = db().collection("accessRequests").doc();
+  const email = "scorpio-synthetic-" + request.id + "@washoeschools.net";
+  await request.set({
+    status: "pending",
+    name: "Jordan Example",
+    email,
+    institution: "Damonte Ranch High School",
+    role: "high_school_teacher",
+    pilotInterest: true,
+    createdAt: new Date(),
+  });
+  const reviewer = await signIn(browser, "admin");
+  await reviewer.goto("/admin/access");
+  const row = reviewer.getByRole("listitem").filter({ hasText: "Jordan Example" });
+  await expect(row).toContainText("Insufficient evidence");
+  await expect(row.getByRole("link", { name: /Damonte Ranch/ })).toHaveAttribute(
+    "referrerpolicy",
+    "no-referrer",
+  );
+  await row.getByText("Review staff listing").click();
+  await row.getByLabel("Listing unavailable").check();
+  await expect(row).toContainText("Check unavailable");
+  await row.getByLabel("Listing unavailable").uncheck();
+  for (const label of ["Name", "Staff email", "Role", "Institution"])
+    await row.getByLabel(label, { exact: true }).selectOption("match");
+  await expect(row).toContainText("Official staff listing matches");
+  await fits(reviewer);
+  if (process.env.SCORPIO_E2E_SHOTS) {
+    await reviewer.setViewportSize({ width: 1280, height: 1600 });
+    await row.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+    await row.screenshot({
+      path: process.env.SCORPIO_E2E_SHOTS + "/review-desktop.png",
+      animations: "disabled",
+    });
+    await reviewer.setViewportSize({ width: 1280, height: 720 });
+  }
+  await row
+    .getByLabel("Decision reason")
+    .fill("Reviewed the staff listing and approved the pilot.");
+  await row.getByRole("button", { name: "Approve as pilot" }).click();
+  expect((await request.get()).data()?.status).toBe("pending");
+  expect(
+    (await db().collection("teacherInviteCodes").where("requestId", "==", request.id).get()).empty,
+  ).toBe(true);
+  await button(reviewer, "Confirm pilot").click();
+  await expect(row.getByRole("button", { name: "Reissue invite" })).toBeVisible();
+  await expect(row).toContainText("Reviewed the staff listing and approved the pilot.");
+  const approved = (await request.get()).data()!;
+  expect(approved.reviewOutcome).toBe("match");
+  const old = db().collection("teacherInviteCodes").doc(approved.generatedCode);
+  expect((await old.get()).data()?.isPilot).toBe(true);
+  await row.getByRole("button", { name: "Reissue invite" }).click();
+  await row.getByLabel("Invite email").fill("replacement-" + request.id + "@school.test");
+  await row.getByLabel("Reissue reason").fill("Confirmed a change of address with the teacher.");
+  await row.getByRole("button", { name: "Confirm reissue" }).click();
+  await expect(row).toContainText("Share the replacement");
+  expect((await old.get()).data()?.revokedAt).toBeTruthy();
+  const updated = (await request.get()).data()!;
+  expect(updated.generatedCode).not.toEqual(approved.generatedCode);
+  await reviewer.close();
+  await Promise.all([
+    old.delete(),
+    db().collection("teacherInviteCodes").doc(updated.generatedCode).delete(),
+    request.delete(),
+  ]);
 });
