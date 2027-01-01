@@ -17,6 +17,7 @@ export interface SignupDetails {
   code?: string | null;
 }
 
+const INVALID_INVITE = "Invalid or expired invite code";
 const UNKNOWN_CLASS =
   "That class code doesn't match a class. Check it with your teacher, or clear the field and join from Home later.";
 
@@ -33,7 +34,9 @@ function inviteDoc(code: string) {
 function isOpenInvite(
   invite: firestore.DocumentData | undefined,
 ): invite is firestore.DocumentData {
-  return !!invite && !invite.isUsed && !!invite.expiresAt && invite.expiresAt.toDate() > new Date();
+  return (
+    !!invite && !invite.isUsed && !invite.revokedAt && invite.expiresAt?.toDate?.() > new Date()
+  );
 }
 
 /** Rejects a bad invite or class code before an email is spent on it. createProfile checks again. */
@@ -42,7 +45,7 @@ export async function checkSignupCode({ role, code }: SignupDetails) {
   if (role === "teacher") {
     if (!normalized) throw new ClientError("A teacher invite code is required");
     if (!isOpenInvite((await inviteDoc(normalized).get()).data()))
-      throw new ClientError("Invalid or expired invite code");
+      throw new ClientError(INVALID_INVITE);
   } else if (normalized) {
     const course = await findClassByCode(normalized);
     if (!course) throw new ClientError(UNKNOWN_CLASS);
@@ -50,9 +53,9 @@ export async function checkSignupCode({ role, code }: SignupDetails) {
   }
 }
 
-/** Provisions the profile for an account whose email address has been verified. */
+/** Only a verified Auth token or the server's email-code verifier may supply this identity. */
 export async function createProfile(
-  caller: { uid: string; email?: string },
+  caller: { uid: string; email?: string; email_verified?: boolean },
   { role, name, code }: SignupDetails,
 ) {
   const userRef = adminDb.collection("users").doc(caller.uid);
@@ -67,6 +70,7 @@ export async function createProfile(
     if (course?.onPaper) throw new ClientError(PAPER_JOIN_MESSAGE);
     let orgId: string | null = course?.organizationId ?? null;
     let inviteRef;
+    let requestRef;
     let warmUpSlug: string | undefined;
     let attribution: Record<string, unknown> | null = null;
     let pilotGrant: PilotGrant | null = null;
@@ -74,7 +78,29 @@ export async function createProfile(
       if (!normalizedCode) throw new ClientError("A teacher invite code is required");
       inviteRef = inviteDoc(normalizedCode);
       const invite = (await tx.get(inviteRef)).data();
-      if (!isOpenInvite(invite)) throw new ClientError("Invalid or expired invite code");
+      if (!isOpenInvite(invite)) throw new ClientError(INVALID_INVITE);
+      const email = caller.email?.trim().toLowerCase();
+      if (!email || caller.email_verified !== true)
+        throw new ClientError("Verify your email first", 403);
+
+      // Generic and colleague invites have no requestId. A broken link must never
+      // downgrade a reviewed invite into one that anyone with the code can use.
+      if ("requestId" in invite) {
+        const id = invite.requestId;
+        if (typeof id !== "string" || !id.trim() || id.includes("/"))
+          throw new ClientError(INVALID_INVITE);
+        requestRef = adminDb.collection("accessRequests").doc(id);
+        const request = (await tx.get(requestRef)).data();
+        // Match exactly as submitted. No plus-address, domain or alias guessing.
+        if (
+          request?.status !== "approved" ||
+          request.generatedCode !== inviteRef.id ||
+          request.redeemedAt != null ||
+          typeof request.email !== "string" ||
+          request.email.trim().toLowerCase() !== email
+        )
+          throw new ClientError(INVALID_INVITE);
+      }
       orgId = invite.organizationId || newOrg.id;
       warmUpSlug = warmUpIntent(invite.warmUpSlug)?.slug;
       // A pilot invite makes the teacher's new network a pilot from the start (admin "Create pilot invite").
@@ -147,6 +173,7 @@ export async function createProfile(
         createdAt: new Date(),
       });
     }
+    if (requestRef) tx.update(requestRef, { redeemedAt: new Date() });
     if (inviteRef)
       tx.update(inviteRef, {
         isUsed: true,

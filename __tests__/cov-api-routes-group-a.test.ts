@@ -375,6 +375,19 @@ describe("POST /api/teacher/network/membership", () => {
       ]);
     });
 
+    test("request-linked codes cannot be consumed as colleague invites", async () => {
+      mockDb.seed("teacherInviteCodes/REQ123", {
+        organizationId: "org1",
+        requestId: "reviewed",
+        isUsed: false,
+        expiresAt: future(),
+      });
+      const res = await call({ action: "join", code: "REQ123" });
+      expect(res.status).toBe(400);
+      expect(await json(res)).toEqual({ error: "Invalid network invite" });
+      expect(mockDb.writes).toEqual([]);
+    });
+
     test("a teacher already in a network must leave first", async () => {
       mockDb.seed("users/t1", { role: "teacher", organizationId: "org9" });
       mockDb.seed("organizations/org9", {});
@@ -842,6 +855,74 @@ describe("POST /api/auth/register", () => {
       const res = await call({ role: "teacher", name: "Tia" });
       expect(res.status).toBe(400);
       expect(await json(res)).toEqual({ error: "A teacher invite code is required" });
+    });
+
+    describe("request-linked invites", () => {
+      const details = { role: "teacher", name: "Tia", code: " linked " };
+      const approved = { status: "approved", generatedCode: "LINKED", email: " U1@SCHOOL.TEST " };
+      const invite = () => ({ isUsed: false, expiresAt: future(), requestId: "r1" });
+
+      beforeEach(() => {
+        mockDb.seed("teacherInviteCodes/LINKED", invite());
+      });
+
+      test("an old linked code without contactEmail resolves the reviewed address on the server", async () => {
+        mockDb.seed("accessRequests/r1", approved);
+        const res = await call(details);
+        expect(res.status).toBe(200);
+        expect(mockDb.docs.get("teacherInviteCodes/LINKED")).toMatchObject({
+          isUsed: true,
+          usedBy: "u1",
+          usedByEmail: "u1@school.test",
+        });
+        expect(mockDb.docs.get("accessRequests/r1")).toMatchObject({
+          status: "approved",
+          redeemedAt: expect.any(Date),
+        });
+      });
+
+      test.each([
+        ["missing", undefined],
+        ["pending", { ...approved, status: "pending" }],
+        ["rejected", { ...approved, status: "rejected" }],
+        ["reissued", { ...approved, generatedCode: "REPLACEMENT" }],
+        ["missing its code", { ...approved, generatedCode: null }],
+        ["already redeemed", { ...approved, redeemedAt: new Date() }],
+        ["missing its address", { ...approved, email: null }],
+        ["addressed elsewhere", { ...approved, email: "other@school.test" }],
+        ["addressed to a plus alias", { ...approved, email: "u1+work@school.test" }],
+      ] as const)("no writes or address disclosure for a request that is %s", async (_, review) => {
+        if (review) mockDb.seed("accessRequests/r1", review);
+        const res = await call({
+          ...details,
+          email: review?.email,
+          email_verified: true,
+          requestId: "spoofed",
+        });
+        expect(res.status).toBe(400);
+        expect(await json(res)).toEqual({ error: "Invalid or expired invite code" });
+        expect(mockDb.writes).toEqual([]);
+      });
+
+      test.each([null, "", "   ", "r1/nested/id", 123])(
+        "a malformed requestId %p does not convert the code to a generic invite",
+        async (requestId) => {
+          mockDb.seed("teacherInviteCodes/LINKED", { ...invite(), requestId });
+          expect((await call(details)).status).toBe(400);
+          expect(mockDb.writes).toEqual([]);
+        },
+      );
+
+      test.each([
+        { uid: "u1", email_verified: true },
+        { uid: "u1", email_verified: false, email: "u1@school.test" },
+      ])("a verified address must come from Auth, never the request body", async (caller) => {
+        mockVerifyIdToken.mockResolvedValue(caller);
+        mockDb.seed("accessRequests/r1", approved);
+        const res = await call({ ...details, email: "u1@school.test", email_verified: true });
+        expect(res.status).toBe(403);
+        expect(mockDb.writes).toEqual([]);
+      });
     });
 
     test("a standalone invite creates a personal network owned by the new teacher and consumes the invite", async () => {

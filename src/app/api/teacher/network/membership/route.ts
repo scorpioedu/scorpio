@@ -49,6 +49,9 @@ export const POST = withAuthorizedRequest(
           const invite = (await tx.get(inviteRef)).data();
           if (
             !invite?.organizationId ||
+            // Access-request codes are redeemed only by signup's mailbox-bound transaction.
+            "requestId" in invite ||
+            invite.revokedAt ||
             invite.isUsed ||
             !invite.expiresAt ||
             invite.expiresAt.toDate() <= new Date()

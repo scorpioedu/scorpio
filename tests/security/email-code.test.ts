@@ -11,7 +11,10 @@ jest.mock('../../src/lib/firebase-admin', () => {
     adminAuth: {
       // A `gm-` token signs in with a personal (Gmail) address; any other with a school-style one.
       verifyIdToken: async (token: string) => ({ uid: token, email: `${token}@${token.startsWith('gm-') ? 'gmail.com' : 'example.test'}`, email_verified: verified.has(token) }),
-      updateUser: async (uid: string) => { verified.add(uid); },
+      updateUser: async (uid: string) => {
+        verified.add(uid);
+        return { email: `${uid}@${uid.startsWith('gm-') ? 'gmail.com' : 'example.test'}`, emailVerified: true };
+      },
     },
   };
 });
