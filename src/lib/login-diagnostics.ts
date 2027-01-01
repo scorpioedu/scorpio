@@ -1,6 +1,7 @@
 // Only fixed labels belong here. Never retain the rejection, credentials, URL or an SDK token.
 export type LoginStep =
   | "form"
+  | "security check"
   | "Firebase Auth"
   | "ID token"
   | "session"

@@ -10,7 +10,7 @@ import {
   networkInvitePath,
   selectAccountTab,
 } from "@/lib/onboarding-links";
-import { login } from "@/lib/firebase";
+import { login, waitForLoginCheck } from "@/lib/firebase";
 import { observeLoginForm, type LoginStep } from "@/lib/login-diagnostics";
 import { confettiOnArrival } from "@/lib/confetti";
 import { FinishSignup } from "@/components/auth/finish-signup";
@@ -84,6 +84,13 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [reloadNeeded, setReloadNeeded] = useState(false);
+  const pendingCheck = useRef<symbol | null>(null);
+  useEffect(() => {
+    return () => {
+      pendingCheck.current = null;
+    };
+  }, []);
   useDeferLoginProfile(loading);
   const loginStep = useRef<LoginStep>("form");
   useEffect(() => observeLoginForm(loginStep), []);
@@ -99,6 +106,14 @@ function LoginForm() {
     [classCode, studyNext],
   );
 
+  // Never submit the old credentials if the person edits the form or changes roles.
+  function cancelPendingCheck() {
+    if (!pendingCheck.current) return;
+    pendingCheck.current = null;
+    loginStep.current = "form";
+    setLoading(false);
+  }
+
   const handleLogin = async (loginRole: "teacher" | "student") => {
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
@@ -106,10 +121,31 @@ function LoginForm() {
       return;
     }
 
+    setReloadNeeded(false);
     setLoading(true);
     setError("");
 
     try {
+      if (waitForLoginCheck) {
+        const check = Symbol();
+        pendingCheck.current = check;
+        loginStep.current = "security check";
+        const result = await waitForLoginCheck();
+        if (pendingCheck.current !== check) return;
+        pendingCheck.current = null;
+        if (result !== "continue") {
+          const failed = result === "script failed";
+          setReloadNeeded(failed);
+          setError(
+            failed
+              ? "reCAPTCHA couldn’t load. Check your connection, then reload this page."
+              : "The security check is taking longer than usual. Please try signing in again.",
+          );
+          loginStep.current = "after sign-in failure";
+          setLoading(false);
+          return;
+        }
+      }
       loginStep.current = "Firebase Auth";
       const userCredential = await login(trimmedEmail, password);
       loginStep.current = "ID token";
@@ -190,6 +226,8 @@ function LoginForm() {
       <AccountTabs
         role={activeRole}
         onChange={(role) => {
+          cancelPendingCheck();
+          setReloadNeeded(false);
           selectAccountTab(role, !navigation.teacherInvite);
           setError("");
         }}
@@ -197,6 +235,7 @@ function LoginForm() {
         <form
           className="space-y-5"
           noValidate
+          onChange={cancelPendingCheck}
           onSubmit={(e) => {
             e.preventDefault();
             if (!loading && !authLoading) handleLogin(activeRole);
@@ -238,6 +277,15 @@ function LoginForm() {
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
+              {reloadNeeded && (
+                <button
+                  type="button"
+                  className="ml-1 font-medium underline"
+                  onClick={() => window.location.reload()}
+                >
+                  Reload page
+                </button>
+              )}
             </p>
           )}
           <StatefulButton

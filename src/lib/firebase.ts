@@ -29,6 +29,7 @@ import {
 } from "firebase/storage";
 import { UserProfile } from "./types";
 import { clearPortalCache } from "./portal-cache";
+import { watchLoginCheck } from "./login-check";
 import { setAppCheckWarmup } from "./login-diagnostics";
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -46,6 +47,7 @@ const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0
 // Emulator mode is read as a literal so Next.js can inline it at build time.
 const useEmulators = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS;
 
+export let waitForLoginCheck: ReturnType<typeof watchLoginCheck> | undefined;
 let appCheck: ReturnType<typeof initializeAppCheck> | null = null;
 // App Check (reCAPTCHA) is skipped in emulator mode: emulators do not enforce it and the demo project has no site key.
 if (typeof window !== "undefined" && useEmulators !== "true") {
@@ -77,7 +79,7 @@ if (typeof window !== "undefined" && useEmulators !== "true") {
 
       // Immediately request token to warm up App Check and register executes in Google Cloud Console
       setAppCheckWarmup("pending");
-      getToken(appCheck, false)
+      const warmup = getToken(appCheck, false)
         .then((tok) => {
           setAppCheckWarmup(tok?.token ? "ready" : "failed");
           if (tok?.token) {
@@ -88,6 +90,11 @@ if (typeof window !== "undefined" && useEmulators !== "true") {
           setAppCheckWarmup("failed");
           console.warn("[Firebase App Check] Initial token fetch error:", e);
         });
+      const loader = isEnterprise ? "enterprise" : "api";
+      const script = window.document?.querySelector(
+        `script[src="https://www.google.com/recaptcha/${loader}.js"]`,
+      );
+      waitForLoginCheck = watchLoginCheck(warmup, script ?? null);
     } catch (e) {
       setAppCheckWarmup("failed");
       console.warn("[Firebase App Check] Initialization failed:", e);
