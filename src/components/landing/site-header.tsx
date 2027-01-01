@@ -116,7 +116,8 @@ export function SiteHeader({ activeSection, autoHide = true }: SiteHeaderProps) 
       if (next === null) return;
       setHidden(next);
       // Sticky bars under the header (the lesson contents) move up with it.
-      document.documentElement.toggleAttribute("data-header-hidden", next);
+      if (next) document.documentElement.setAttribute("data-header-hidden", "");
+      else document.documentElement.removeAttribute("data-header-hidden");
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });

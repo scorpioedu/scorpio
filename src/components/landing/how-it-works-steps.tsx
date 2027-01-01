@@ -71,7 +71,8 @@ export function HowItWorksSteps({ steps }: { steps: HowStep[] }) {
     const measure = () => {
       setVertical(wide.matches);
       const height = stage.offsetHeight;
-      section.toggleAttribute("data-oversize", height + 112 > window.innerHeight);
+      if (height + 112 > window.innerHeight) section.setAttribute("data-oversize", "");
+      else section.removeAttribute("data-oversize");
       section.style.setProperty("--stage-height", `${height}px`);
       if (section.offsetHeight > height) {
         window.addEventListener("scroll", schedule, { passive: true });

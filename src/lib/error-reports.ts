@@ -50,7 +50,7 @@ export function scrub(value: unknown, max: number): string {
     .join("")
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "<email>")
     .replace(/[?#][^\s)'"]*/g, "")
-    .replace(/(\/join\/(?:network|class)\/)[^/\s)'"]+/gi, "$1<code>")
+    .replace(/(\/(?:join\/(?:network|class)|study\/share)\/)[^/\s)'"]+/gi, "$1<code>")
     .replace(/\b(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{20,}\b/g, "<id>")
     .slice(0, max);
 }
@@ -102,17 +102,20 @@ export function describeError(error: unknown): {
   stack: string;
   digest: string;
 } {
-  const digest =
-    typeof error === "object" && error !== null && "digest" in error
-      ? String((error as { digest?: unknown }).digest ?? "")
-      : "";
-  if (error instanceof Error)
-    return { name: error.name, message: error.message, stack: error.stack ?? "", digest };
+  // Errors from a different window can fail instanceof Error. Read only known
+  // string fields, never serialize an arbitrary rejection payload.
+  const fields =
+    typeof error === "object" && error !== null ? (error as Record<string, unknown>) : {};
   return {
-    name: "Error",
-    message: typeof error === "string" ? error : String(error),
-    stack: "",
-    digest,
+    name: typeof fields.name === "string" ? fields.name : "Error",
+    message:
+      typeof fields.message === "string"
+        ? fields.message
+        : typeof error === "object" && error !== null
+          ? "Unknown error"
+          : String(error),
+    stack: typeof fields.stack === "string" ? fields.stack : "",
+    digest: typeof fields.digest === "string" ? fields.digest : "",
   };
 }
 

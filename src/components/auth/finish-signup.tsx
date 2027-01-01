@@ -20,6 +20,21 @@ export function FinishSignup({
   const [sent, setSent] = useState<Extract<SignupResult, { status: "sent" }> | null>(null);
   const [problem, setProblem] = useState("");
   const asked = useRef(false);
+  const [leaving, setLeaving] = useState(false);
+
+  async function leaveSignup(restart: boolean) {
+    if (leaving) return;
+    setLeaving(true);
+    try {
+      // Navigating before logout succeeds would resume this same failed signup.
+      await logout();
+      if (restart) window.location.assign(signUpPath);
+    } catch {
+      setProblem("Couldn’t sign out. Check your connection and try again.");
+    } finally {
+      setLeaving(false);
+    }
+  }
 
   useEffect(() => {
     if (asked.current) return;
@@ -58,16 +73,10 @@ export function FinishSignup({
       )}
       {problem && (
         <div className="flex flex-col gap-3">
-          <Button
-            onClick={async () => {
-              // Otherwise /signup would immediately attempt to resume this same failed signup.
-              await logout();
-              window.location.assign(signUpPath);
-            }}
-          >
+          <Button disabled={leaving} onClick={() => leaveSignup(true)}>
             Go to sign up
           </Button>
-          <Button variant="ghost" onClick={() => logout()}>
+          <Button variant="ghost" disabled={leaving} onClick={() => leaveSignup(false)}>
             Sign out
           </Button>
         </div>

@@ -21,6 +21,11 @@ export function shouldRecordErrors(env: Record<string, string | undefined> = pro
   return env.NODE_ENV === "production" || Boolean(env.FIRESTORE_EMULATOR_HOST);
 }
 
+// Direct CLI deployments can have a deployment ID without any Git metadata.
+export function reportRelease(env: Record<string, string | undefined> = process.env): string {
+  return env.VERCEL_GIT_COMMIT_SHA?.slice(0, 8) || env.VERCEL_DEPLOYMENT_ID?.slice(0, 40) || "";
+}
+
 export function errorReportId(report: ErrorReportInput): string {
   return createHash("sha256").update(groupingKey(report)).digest("hex").slice(0, 32);
 }
@@ -75,7 +80,7 @@ export async function storeErrorReport(report: ErrorReportInput): Promise<void> 
     const ref = adminDb.collection(ERROR_REPORTS).doc(errorReportId(report));
     const now = new Date().toISOString();
     const today = now.slice(0, 10);
-    const release = (process.env.VERCEL_GIT_COMMIT_SHA ?? "").slice(0, 8);
+    const release = reportRelease();
     const state = await adminDb.runTransaction(async (tx) => {
       const [currentSnap, dailySnap] = await Promise.all([tx.get(ref), tx.get(DAILY_REF())]);
       const current = currentSnap.data();

@@ -4,7 +4,7 @@ import { RouteLoading } from "@/components/route-loading";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useStudentAi } from "@/contexts/student-ai-context";
 import {
   invalidateStudentPortalCache,
@@ -295,18 +295,15 @@ export default function StudentDashboard({ onLoaded }: { onLoaded?: () => void }
   // What comes after Next up, shown inside the same card (Home has no separate upcoming list).
   const laterAssignments = openAssignments.slice(1, 4);
 
-  const getGreeting = () => {
-    const hour = new Date().getHours();
-    if (hour < 12) return "Good morning";
-    if (hour < 17) return "Good afternoon";
-    return "Good evening";
-  };
+  // Server and browser may be in different time zones. Hydrate with a neutral
+  // greeting before switching to local time, including on a restored session.
+  const greeting = useSyncExternalStore(subscribeToClock, localGreeting, () => "Hello");
 
   return (
     <div className="space-y-6">
       <WorkspaceHeader
         title="Home"
-        description={`${getGreeting()}, ${profile?.displayName?.split(" ")[0] || "Student"}.`}
+        description={`${greeting}, ${profile?.displayName?.split(" ")[0] || "Student"}.`}
       >
         <RundownDialog
           triggerLabel="Help"
@@ -695,4 +692,20 @@ function NextUpCard({
       </div>
     </Card>
   );
+}
+
+function localGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+function subscribeToClock(update: () => void) {
+  const timer = window.setInterval(update, 60_000);
+  window.addEventListener("focus", update);
+  return () => {
+    window.clearInterval(timer);
+    window.removeEventListener("focus", update);
+  };
 }

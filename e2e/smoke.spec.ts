@@ -1,4 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { getAuth } from "firebase-admin/auth";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { buildInsightsReport } from "../src/lib/insights";
@@ -503,4 +504,100 @@ test("leaving a watched assignment: a moment away is ignored, a real leave gets 
   await notice.getByRole("button", { name: "Back to the assignment" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await context.close();
+});
+
+test.describe("student session in another time zone", () => {
+  test.use({ timezoneId: "Asia/Tokyo" });
+  test("the seeded page hydrates before showing the student's local greeting", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await signInOnPage(page, "student", STUDENT);
+    const greeting = page.getByText(/^Good (morning|afternoon|evening), Demo\./);
+    await expect(greeting).toBeVisible();
+    const response = await page.reload();
+    expect((await response!.text()).match(/Hello, (?:Student|Demo)\./)?.[0]).toBeTruthy();
+    await expect(greeting).toBeVisible();
+    const hour = await page.evaluate(() => new Date().getHours());
+    const period = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+    await expect(greeting).toHaveText(`Good ${period}, Demo.`);
+    expect(errors).toEqual([]);
+  });
+});
+
+test("a session timeout lets the student retry without blaming their password", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page.route("**/api/auth/session", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await route.fulfill({ status: 504, json: { error: "operation timed out" } });
+  });
+  await page.locator("#student-email").fill(STUDENT.email);
+  await page.locator("#student-password").fill(STUDENT.password);
+  await page.locator("#student-password").press("Enter");
+  await expect(page.getByText(/Sign-in timed out/)).toBeVisible();
+  await page.unroute("**/api/auth/session");
+  await page.locator("#student-password").press("Enter");
+  await page.waitForURL(/\/student(\?|$)/);
+});
+
+test("unfinished signup handles offline sign-out and restart, then recovers", async ({ page }) => {
+  if (!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIREBASE_AUTH_EMULATOR_HOST ?? ""))
+    throw new Error("Local Auth emulator only");
+  const auth = getAuth(getApps()[0] ?? initializeApp({ projectId: "demo-scorpio" }));
+  const email = `unfinished-${Date.now()}@demo.test`;
+  const partial = await auth.createUser({ email, password: STUDENT.password });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  try {
+    await page.route("**/api/auth/email-code", (route) =>
+      route.fulfill({ status: 400, json: { error: "Please restart signup." } }),
+    );
+    await page.goto("/login");
+    await page.locator("#student-email").fill(email);
+    await page.locator("#student-password").fill(STUDENT.password);
+    await page.locator("#student-password").press("Enter");
+    const restart = page.getByRole("button", { name: "Go to sign up" });
+    await expect(restart).toBeVisible();
+    let failed = 0;
+    await page.route("**/api/auth/session", async (route) => {
+      if (route.request().method() !== "DELETE") return route.continue();
+      failed++;
+      await route.abort("internetdisconnected");
+    });
+    for (const button of [restart, page.getByRole("button", { name: "Sign out" })]) {
+      const attempts = failed;
+      await button.click();
+      await expect.poll(() => failed).toBe(attempts + 1);
+      await expect(page.getByText(/Couldn’t sign out/)).toBeVisible();
+      await expect(button).toBeEnabled();
+      await expect(page).toHaveURL(/\/login$/);
+    }
+    await page.unroute("**/api/auth/session");
+    await restart.click();
+    await page.waitForURL(/\/signup/);
+    expect(errors).toEqual([]);
+  } finally {
+    await auth.deleteUser(partial.uid);
+  }
+});
+
+test("login reports empty promise rejections without collecting account data", async ({ page }) => {
+  await page.goto("/login");
+  const received = page.waitForRequest("**/api/error-report");
+  await page.route("**/api/error-report", (route) => route.fulfill({ status: 204 }));
+  await page.evaluate(() => {
+    window.dispatchEvent(new PromiseRejectionEvent("unhandledrejection", {
+      reason: undefined,
+      promise: Promise.resolve(),
+    }));
+  });
+  expect((await received).postDataJSON()).toEqual({
+    name: "Error",
+    message: "Promise rejected without a reason",
+    where: "promise",
+    path: "/login",
+    stack: "",
+    digest: "",
+  });
 });

@@ -33,7 +33,18 @@ function loginErrorText(err: unknown): string {
     return "This account has been turned off. Email rushil@scorpioedu.org for help.";
   if (code === "auth/invalid-email") return "That email address doesn't look right.";
   if (message === "Failed to create session") return "Session creation failed. Please try again.";
-  return "Invalid email or password";
+  if (
+    [
+      "auth/invalid-credential",
+      "auth/user-not-found",
+      "auth/wrong-password",
+      "auth/invalid-login-credentials",
+    ].includes(code ?? "")
+  )
+    return "Invalid email or password";
+  if (code === "auth/timeout" || /timeout|timed out/i.test(message ?? ""))
+    return "Sign-in timed out. Check your connection and try again.";
+  return "Could not finish signing in. Please try again.";
 }
 
 export default function LoginPage() {
@@ -136,7 +147,6 @@ function LoginForm() {
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Start a fresh request with the new session cookie, bypassing prefetched signed-out routes.
       window.location.assign(target);
     } catch (err: unknown) {
-      console.error("[Login] Detailed Error:", err);
       const message = errorMessage(err);
       // The password was right but sign-up is unfinished: the "Finish signing up" step that
       // appears says what to do, so don't also claim the password was wrong.

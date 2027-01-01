@@ -1,11 +1,12 @@
 import {
   allowErrorReport,
   cleanReport,
+  describeError,
   groupingKey,
   resetErrorReportLimiter,
   scrub,
 } from "./error-reports";
-import { errorReportId, shouldRecordErrors } from "./error-reports-server";
+import { errorReportId, reportRelease, shouldRecordErrors } from "./error-reports-server";
 
 describe("scrub", () => {
   it("removes emails, query strings and long ids", () => {
@@ -110,4 +111,29 @@ describe("limits", () => {
     );
     expect(shouldRecordErrors({ NODE_ENV: "production" })).toBe(true);
   });
+});
+
+it("keeps an error from another window without copying unrelated fields", () => {
+  const foreign = {
+    name: "TimeoutError",
+    message: "operation timed out",
+    stack: "at https://example.test/study/share/PRIVATE?token=secret",
+    credentials: "sensitive",
+  };
+  const fields = describeError(foreign);
+  expect(fields).toEqual({
+    name: foreign.name,
+    message: foreign.message,
+    stack: foreign.stack,
+    digest: "",
+  });
+  expect(cleanReport(fields, "client")?.stack).toBe("at https://example.test/study/share/<code>");
+  expect(describeError({ toString: () => "sensitive" }).message).toBe("Unknown error");
+});
+
+it("identifies deployments even when the Git integration is absent", () => {
+  const env = { VERCEL_DEPLOYMENT_ID: "dpl_example" };
+  expect(reportRelease(env)).toBe("dpl_example");
+  expect(reportRelease({ ...env, VERCEL_GIT_COMMIT_SHA: "123456789abc" })).toBe("12345678");
+  expect(reportRelease({})).toBe("");
 });

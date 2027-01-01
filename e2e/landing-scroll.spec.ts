@@ -63,3 +63,24 @@ test("short screens and reduced motion skip the pinned walkthrough", async ({ pa
   await expect(free.locator("> div")).toHaveCSS("animation-name", "none");
   expect(await stage.evaluate((el) => el.parentElement!.clientHeight - el.clientHeight)).toBe(0);
 });
+
+test("header and walkthrough work without toggleAttribute", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(Element.prototype, "toggleAttribute", {
+      configurable: true,
+      value: undefined,
+    });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const tabs = page.getByRole("tablist", { name: "Steps" });
+  await expect(tabs.locator("..")).toHaveCSS("--step-progress", /.+/);
+  await page.evaluate(() => window.scrollTo({ top: 540, behavior: "instant" }));
+  await expect(page.locator("html")).toHaveAttribute("data-header-hidden", "");
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await expect(page.locator("html")).not.toHaveAttribute("data-header-hidden", "");
+  expect(errors).toEqual([]);
+});
