@@ -206,6 +206,9 @@ test("a mobile warm-up request survives approval, invitation and verification re
   await expect(row).toContainText("4D");
   await expect(row).toContainText("Insufficient evidence");
   await expect(row.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+  await row.getByRole("button", { name: "Run deeper verification" }).click();
+  await expect(row).toContainText("Inconclusive evidence");
+  await expect(row).toContainText("Missing evidence is no reason to reject");
   await row.getByRole("button", { name: "Ask for clarification" }).click();
   await row.getByLabel("Clarification draft").fill("Could you confirm your current role?");
   await reviewer.setViewportSize({ width: 390, height: 844 });
@@ -487,4 +490,93 @@ test("assisted review keeps a match pending until a human confirms and reissues 
     db().collection("teacherInviteCodes").doc(updated.generatedCode).delete(),
     request.delete(),
   ]);
+});
+
+test("a strong mock lookup cannot grant access or override a human rejection", async ({
+  browser,
+  page,
+}) => {
+  const path = "/api/admin/teacher-lookup";
+  const request = db().collection("accessRequests").doc();
+  const invites = db().collection("teacherInviteCodes").where("requestId", "==", request.id);
+  const data = { requestId: request.id, refresh: false };
+  await request.set({
+    status: "pending",
+    name: "Alex Rivera",
+    email: "alex-" + request.id + "@demo.test",
+    institution: "Demo High School",
+    role: "high_school_teacher",
+    createdAt: new Date(),
+  });
+  const original = (await request.get()).data();
+  const reviewer = await signIn(browser, "admin");
+  try {
+    expect((await page.request.post(path, { data })).status()).toBe(401);
+    const teacher = await signIn(browser, "teacher");
+    try {
+      expect((await teacher.request.post(path, { data })).status()).toBe(403);
+    } finally {
+      await teacher.close();
+    }
+    const calls: unknown[] = [];
+    reviewer.on("request", (req) => {
+      if (req.url().endsWith(path)) calls.push(req.postDataJSON());
+    });
+    await reviewer.goto("/admin/access");
+    const row = reviewer.getByRole("listitem").filter({ hasText: "alex-" + request.id });
+    const run = row.getByRole("button", { name: "Run deeper verification" });
+    await expect(run).toBeVisible();
+    expect(calls).toEqual([]);
+    await run.click();
+    await expect(row).toContainText("Strong affiliation evidence");
+    await expect(row).toContainText("demo.example/staff");
+    expect(calls).toEqual([data]);
+    await expect(row.getByRole("button", { name: "Approve", exact: true })).toBeDisabled();
+    await expect(row.getByLabel("Decision reason")).toHaveValue("");
+    await reviewer.reload();
+    await run.click();
+    await expect(row).toContainText("Cached result");
+    await row.getByRole("button", { name: "Refresh verification" }).click();
+    await expect(row).not.toContainText("Cached result");
+    await expect(row).toContainText("Strong affiliation evidence");
+    expect(calls).toEqual([data, data, { ...data, refresh: true }]);
+    await expect.poll(async () => (await request.get()).data()).toEqual(original);
+    expect((await invites.get()).empty).toBe(true);
+    for (const width of [1280, 390]) {
+      await reviewer.setViewportSize({ width, height: 1600 });
+      await fits(reviewer);
+      if (process.env.SCORPIO_E2E_SHOTS) {
+        await row.evaluate((node) => node.scrollIntoView({ block: "center", behavior: "instant" }));
+        await row.screenshot({
+          path: process.env.SCORPIO_E2E_SHOTS + "/lookup-" + width + ".png",
+          animations: "disabled",
+        });
+      }
+    }
+    // A failed refresh must not clear the reviewer's work or lock the manual controls.
+    await reviewer.route("**" + path, (route) => route.fulfill({ status: 503 }), { times: 1 });
+    await row.getByLabel("Decision reason").fill("Review in progress");
+    await row.getByRole("button", { name: "Refresh verification" }).click();
+    await expect(row.getByRole("alert")).toContainText("Verification failed");
+    await expect(row.getByRole("button", { name: "Reject", exact: true })).toBeEnabled();
+    await row.getByRole("button", { name: "Retry verification" }).click();
+    await expect(row.getByRole("alert")).toHaveCount(0);
+    await expect(row).toContainText("Strong affiliation evidence");
+    await expect(row.getByLabel("Decision reason")).toHaveValue("Review in progress");
+    await row
+      .getByLabel("Decision reason")
+      .fill("Independent review identified a different applicant.");
+    await row.getByRole("button", { name: "Reject", exact: true }).click();
+    await expect(button(reviewer, "Confirm rejection")).toBeVisible();
+    expect((await request.get()).get("status")).toBe("pending");
+    await button(reviewer, "Confirm rejection").click();
+    await expect(row).toContainText("rejected");
+    await expect(run).toHaveCount(0);
+    expect((await request.get()).get("status")).toBe("rejected");
+    expect((await invites.get()).empty).toBe(true);
+    expect((await reviewer.request.post(path, { data })).status()).toBe(409);
+  } finally {
+    await reviewer.close();
+    await request.delete();
+  }
 });

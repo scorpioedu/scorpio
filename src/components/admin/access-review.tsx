@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_PILOT_BUDGET_CENTS } from "@/lib/organization-defaults";
 import { teacherEvidence, type ListingObservation } from "@/lib/teacher-evidence";
+import { TeacherLookup } from "./teacher-lookup";
 import type { AccessRequest } from "./access-requests";
 
 export type ReviewAction =
@@ -248,6 +249,10 @@ export function PendingReview({ request, busy, onReview }: ReviewProps) {
       onKeyDownCapture={noteActivity}
     >
       <EvidencePanel request={request} observation={observation} onObservation={setObservation} />
+      {process.env.NEXT_PUBLIC_TEACHER_LOOKUP === "mock" &&
+        process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true" && (
+          <TeacherLookup key={request.id} requestId={request.id} />
+        )}
       <label className="grid gap-1.5 font-medium">
         Decision reason
         <Textarea

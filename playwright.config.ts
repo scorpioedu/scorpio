@@ -48,6 +48,7 @@ export default defineConfig({
     reuseExistingServer: reuseServer,
     timeout: 900_000,
     env: {
+      NEXT_PUBLIC_TEACHER_LOOKUP: "mock",
       AI_PROVIDER: "claude",
       NEXT_PUBLIC_USE_FIREBASE_EMULATORS: "true",
       NEXT_PUBLIC_PORTAL_FRONTLOADING: "on",

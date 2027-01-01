@@ -10,7 +10,11 @@ const nextConfig = {
   distDir: process.env.SCORPIO_BUILD_DIR || ".next",
   images: {},
   // Verify the production provider and expose only the public provider name.
-  env: { NEXT_PUBLIC_AI_PROVIDER: providerEnv.publicAiProvider(process.env) },
+  env: {
+    NEXT_PUBLIC_AI_PROVIDER: providerEnv.publicAiProvider(process.env),
+    // An explicit default lets the compiler remove the simulation UI from normal builds.
+    NEXT_PUBLIC_TEACHER_LOOKUP: process.env.NEXT_PUBLIC_TEACHER_LOOKUP ?? "off",
+  },
   // Vercel disables Node's require(ESM) bridge. Bundle Admin Auth's CommonJS
   // dependency on ESM-only jose, keeping the native Google clients external.
   transpilePackages: ["firebase-admin", "jwks-rsa", "jose"],

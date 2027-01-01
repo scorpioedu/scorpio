@@ -393,6 +393,25 @@ async function account(email, password, displayName, profile) {
     batch.set(db.collection("users").doc(adminUid).collection("notifications").doc(id), data);
   }
 
+  // Opt-in examples for local admin review. Ordinary seed runs keep the original queue.
+  if (
+    process.env.NEXT_PUBLIC_TEACHER_LOOKUP === "mock" &&
+    process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true" &&
+    process.env.FIREBASE_PROJECT_ID === "demo-scorpio"
+  ) {
+    for (const name of ["Alex Rivera", "Jordan Kim", "Sam Chen", "Taylor Lee"]) {
+      const id = name.toLowerCase().replace(" ", "-");
+      batch.set(db.collection("accessRequests").doc("lookup-" + id), {
+        name,
+        email: id + "@demo.example",
+        institution: "Demo High School",
+        role: "high_school_teacher",
+        status: "pending",
+        createdAt: new Date(now),
+      });
+    }
+  }
+
   await batch.commit();
 
   console.log(
