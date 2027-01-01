@@ -17,6 +17,21 @@ jest.mock("../../src/lib/firebase-admin", () => {
   };
 });
 
+jest.mock("../../functions/src/lib/admin", () => ({
+  getFirestore: () =>
+    jest.requireActual<typeof import("./emulator-admin")>("./emulator-admin").emulatorAdmin()
+      .adminDb,
+}));
+jest.mock("../../functions/src/lib/email", () => ({
+  SES_SECRETS: [],
+  sesCredentials: () => ({}),
+  sendEmail: jest.fn(async () => true),
+}));
+import { sendEmail } from "../../functions/src/lib/email";
+import {
+  onAccessRequestApproved,
+  onAccessRequestCreated,
+} from "../../functions/src/teacher-emails";
 import { adminDb } from "../../src/lib/firebase-admin";
 import { POST } from "../../src/app/api/auth/request-access/route";
 import { POST as register } from "../../src/app/api/auth/register/route";
@@ -170,4 +185,52 @@ test("a single reissue preserves the human pilot decision, enforces the new addr
     assignmentMetricsAvailable: true,
   });
   expect(row.redeemedAt).toBeTruthy();
+});
+
+// Use the actual Functions handlers, Firestore claims and signup link. Only delivery is stubbed.
+test("confirmation and approval mail are idempotent, and a delayed approval cannot send a replaced code", async () => {
+  const dispatch = (fn: unknown, data: unknown, requestId: string) =>
+    (fn as { run(event: unknown): Promise<void> }).run({ data, params: { requestId } });
+  const doc = await pending();
+  const before = await doc.get();
+  await dispatch(onAccessRequestCreated, before, doc.id);
+  await dispatch(onAccessRequestCreated, before, doc.id);
+  expect(sendEmail).toHaveBeenCalledTimes(1);
+  expect(sendEmail).toHaveBeenCalledWith(
+    expect.objectContaining({ tag: "access_request_received", to: details.email }),
+  );
+  const { code } = await (await review({ action: "approve", id: doc.id, reason })).json();
+  const after = await doc.get();
+  await dispatch(onAccessRequestApproved, { before, after }, doc.id);
+  await dispatch(onAccessRequestApproved, { before, after }, doc.id);
+  expect(sendEmail).toHaveBeenCalledTimes(2);
+  const mail = jest.mocked(sendEmail).mock.calls[1][0];
+  expect(mail.tag).toBe("access_request_approved");
+  expect(mail.to).toBe(details.email);
+  const { action, paragraphs } = (
+    mail.react as { props: { action: { link: string }; paragraphs: string[] } }
+  ).props;
+  expect(paragraphs.join(" ")).toContain("same email address");
+  const invite = new URL(action.link).searchParams.get("teacherInvite");
+  expect(invite).toBe(code);
+  const signup = await register(
+    send({ role: "teacher", name: details.name, code: invite }, "review-applicant"),
+  );
+  expect(signup.status).toBe(200);
+
+  const late = await pending();
+  const original = await late.get();
+  const response = await review({ action: "approve", id: late.id, reason });
+  const delayed = await late.get();
+  const replacement = await review({
+    action: "reissue",
+    id: late.id,
+    reason,
+    email: "updated@school.test",
+    expectedCode: (await response.json()).code,
+  });
+  expect(replacement.status).toBe(200);
+  await dispatch(onAccessRequestApproved, { before: original, after: delayed }, late.id);
+  await dispatch(onAccessRequestApproved, { before: delayed, after: await late.get() }, late.id);
+  expect(sendEmail).toHaveBeenCalledTimes(2);
 });

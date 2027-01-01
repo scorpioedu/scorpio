@@ -84,11 +84,22 @@ export const onAccessRequestApproved = onDocumentUpdated(
   async (event) => {
     const approved = approvedRequest(event.data?.before.data(), event.data?.after.data());
     if (!approved || !event.data) return;
+    const ref = event.data.after.ref;
     await withClaim(
       getFirestore(),
-      event.data.after.ref,
+      ref,
       "approvalEmailSentAt",
       async () => {
+        // Firestore events may arrive after a manual address change or redemption.
+        const current = (await ref.get()).data();
+        if (
+          current?.status !== "approved" ||
+          current.generatedCode !== approved.code ||
+          current.email !== approved.email ||
+          current.reissuedAt ||
+          current.redeemedAt
+        )
+          return false;
         const sent = await sendEmail({
           credentials: sesCredentials(),
           replyTo: FOUNDER_REPLY_TO,
