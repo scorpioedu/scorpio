@@ -1,12 +1,8 @@
-"use client";
-
 import { RouteLoading } from "@/components/route-loading";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, RefreshCw, Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Search } from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
-import { CheckIcon as AnimatedCheck } from "@animateicons/react/lucide/check-icon";
 import { MailIcon as AnimatedMail } from "@animateicons/react/lucide/mail-icon";
-import { XIcon as AnimatedX } from "@animateicons/react/lucide/x-icon";
 import { toast } from "@/lib/toast";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import { errorMessage } from "@/lib/error-utils";
@@ -20,7 +16,11 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 
-interface AccessRequest {
+import { ReviewMetrics } from "./review-metrics";
+import { EVIDENCE_LABELS } from "@/lib/teacher-evidence";
+import { PendingReview, ReissueInvite, type ReviewAction } from "./access-review";
+
+export interface AccessRequest {
   id: string;
   name: string;
   email: string;
@@ -33,6 +33,19 @@ interface AccessRequest {
   status: "pending" | "approved" | "rejected";
   createdAt: string | null;
   reviewedAt: string | null;
+  reviewedBy?: string | null;
+  reviewReason?: string | null;
+  reviewOutcome?: keyof typeof EVIDENCE_LABELS | null;
+  reviewSeconds?: number | null;
+  evidenceCheckedAt?: string | null;
+  firstAssignmentAt?: string | null;
+  assignmentMetricsAvailable?: boolean;
+  canReissue?: boolean;
+  canShare?: boolean;
+  redeemedAt?: string | null;
+  reissuedAt?: string | null;
+  reissuedBy?: string | null;
+  reissueReason?: string | null;
   generatedCode: string | null;
   approvalEmailSentAt?: string | null;
   referredByName?: string | null;
@@ -81,13 +94,13 @@ function inviteMailto(r: AccessRequest): string {
     "",
     `Thanks for your interest in Scorpio. Your access request for ${r.institution} is approved.`,
     "",
-    "Create your teacher account here (your access code is already filled in):",
+    "Create your teacher account with this email address using the link below.",
     "",
     `    ${origin}${inviteAuthPath("signup", "network", r.generatedCode ?? "")}`,
     "",
     `If the link doesn't open, go to ${origin}/signup, choose Teacher and enter this code: ${r.generatedCode}`,
     "",
-    "The code works once and expires in 60 days. Reply to this email if anything gets in the way.",
+    "The code works once and expires 60 days after it was issued. Reply if you need help.",
     "",
   ].join("\n");
   return `mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent(
@@ -101,23 +114,21 @@ const STATUS_STYLE: Record<AccessRequest["status"], string> = {
   rejected: "border-border bg-muted text-muted-foreground",
 };
 
-function RequestRow({
+export function RequestRow({
   r,
   busy,
-  onApprove,
-  onReject,
+  onReview,
 }: {
   r: AccessRequest;
   busy: boolean;
-  onApprove: (pilot: boolean) => void;
-  onReject: () => void;
+  onReview: (action: ReviewAction) => void;
 }) {
   const [open, setOpen] = useState(r.status === "pending");
-  const [confirmReject, setConfirmReject] = useState(false);
+
   const intent = warmUpIntent(r.warmUpSlug);
 
   return (
-    <li className="px-4 py-3">
+    <li className="min-w-0 px-3 py-4 [overflow-wrap:anywhere] sm:px-5" aria-busy={busy}>
       <button
         type="button"
         className="flex w-full items-start gap-3 text-left"
@@ -126,7 +137,7 @@ function RequestRow({
       >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{r.name}</span>
+            <span className="min-w-0 font-medium">{r.name}</span>
             <Badge
               variant="outline"
               className={cn("text-[11px] capitalize", STATUS_STYLE[r.status])}
@@ -139,7 +150,7 @@ function RequestRow({
               </Badge>
             )}
           </div>
-          <div className="mt-0.5 truncate text-sm text-muted-foreground">
+          <div className="mt-0.5 text-sm text-muted-foreground">
             {r.institution} · {ROLE_LABELS[r.role] ?? r.role}
             {r.referredByName ? ` · Referred by ${r.referredByName}` : ""}
           </div>
@@ -159,23 +170,24 @@ function RequestRow({
         />
       </button>
 
-      {open && (
-        <div className="mt-3 space-y-3 pl-0 text-sm">
+      {(open || r.status === "pending") && (
+        <div hidden={!open} className="mt-3 space-y-3 pl-0 text-sm">
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
             <span>
-              Email:{" "}
-              <a
-                className="text-foreground underline-offset-2 hover:underline"
-                href={`mailto:${r.email}`}
-              >
-                {r.email}
-              </a>
+              {r.reissuedAt ? "Current invite email" : "Submitted email"}{" "}
+              <span className="font-medium text-foreground">{r.email}</span>
             </span>
-            <span>Submitted: {r.createdAt ? new Date(r.createdAt).toLocaleString() : "—"}</span>
-            {r.reviewedAt && <span>Reviewed: {new Date(r.reviewedAt).toLocaleString()}</span>}
+            <span>Submitted {r.createdAt ? new Date(r.createdAt).toLocaleString() : "—"}</span>
             {intent && <span>Requested set: AP Physics 1 · {intent.setKey}</span>}
             {r.courses && r.courses.length > 0 && <span>Teaches: {r.courses.join(", ")}</span>}
           </div>
+
+          {r.status === "pending" && (
+            <p className="text-xs text-muted-foreground">
+              Mailbox ownership is unverified at request time. The teacher must verify this address
+              at signup.
+            </p>
+          )}
 
           {r.message ? (
             <p className="whitespace-pre-wrap break-words rounded-md bg-muted/40 px-3 py-2 leading-relaxed">
@@ -185,71 +197,10 @@ function RequestRow({
             <p className="text-muted-foreground italic">No message.</p>
           )}
 
-          {r.generatedCode && (
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="rounded-md border border-border/60 px-2.5 py-1 font-mono text-sm tracking-widest">
-                {r.generatedCode}
-              </code>
-              <CopyButton
-                text={r.generatedCode}
-                iconClassName="size-3.5"
-                variant="outline"
-                size="sm"
-              />
-              <Button variant="outline" size="sm" asChild>
-                <a href={inviteMailto(r)}>
-                  <ClickIcon icon={AnimatedMail} className="size-3.5" />{" "}
-                  {r.approvalEmailSentAt ? "Email again" : "Email code"}
-                </a>
-              </Button>
-              <span className="text-xs text-muted-foreground">
-                {r.approvalEmailSentAt
-                  ? `Code emailed automatically ${ago(r.approvalEmailSentAt)}.`
-                  : justReviewed(r.reviewedAt)
-                    ? "Emailing the code now. Refresh in a minute."
-                    : "No automatic email on record. If you haven’t sent the code, use Email code."}
-              </span>
-            </div>
-          )}
-
-          {r.status === "pending" && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={() => onApprove(false)} disabled={busy}>
-                {busy ? (
-                  <RefreshCw className="size-3.5 animate-spin" />
-                ) : (
-                  <ClickIcon icon={AnimatedCheck} className="size-3.5" />
-                )}
-                Approve and create code
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => onApprove(true)} disabled={busy}>
-                Approve as pilot
-              </Button>
-              {confirmReject ? (
-                <>
-                  <Button size="sm" variant="destructive" onClick={onReject} disabled={busy}>
-                    Yes, reject
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setConfirmReject(false)}
-                    disabled={busy}
-                  >
-                    Cancel
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setConfirmReject(true)}
-                  disabled={busy}
-                >
-                  <ClickIcon icon={AnimatedX} className="size-3.5" /> Reject
-                </Button>
-              )}
-            </div>
+          {r.status === "pending" ? (
+            <PendingReview request={r} busy={busy} onReview={onReview} />
+          ) : (
+            <ReviewHistory request={r} busy={busy} onReview={onReview} />
           )}
         </div>
       )}
@@ -257,7 +208,85 @@ function RequestRow({
   );
 }
 
-export function AccessRequests() {
+export function ReviewHistory({
+  request: r,
+  busy,
+  onReview,
+}: {
+  request: AccessRequest;
+  busy: boolean;
+  onReview: (action: ReviewAction) => void;
+}) {
+  return (
+    <>
+      <div className="space-y-1 rounded-xl border bg-muted/20 px-3 py-2 text-sm">
+        <p className="text-xs text-muted-foreground">
+          {r.status === "approved" ? "Approved" : "Rejected"}
+          {r.reviewedBy && ` by ${r.reviewedBy}`}
+          {r.reviewedAt && ` · ${new Date(r.reviewedAt).toLocaleString()}`}
+        </p>
+        <p>{r.reviewReason || "No decision reason recorded."}</p>
+        {r.reviewOutcome && (
+          <p className="text-xs text-muted-foreground">
+            {EVIDENCE_LABELS[r.reviewOutcome]}
+            {r.evidenceCheckedAt && ` · Checked ${new Date(r.evidenceCheckedAt).toLocaleString()}`}
+          </p>
+        )}
+        {r.reissuedAt && (
+          <>
+            <p className="mt-2 border-t pt-2 text-xs text-muted-foreground">
+              Invite replaced{r.reissuedBy && ` by ${r.reissuedBy}`} ·{" "}
+              {new Date(r.reissuedAt).toLocaleString()}
+            </p>
+            <p>{r.reissueReason}</p>
+          </>
+        )}
+      </div>
+      {r.status === "approved" && (
+        <>
+          {r.redeemedAt ? (
+            <p className="text-xs text-muted-foreground">
+              Invite redeemed {new Date(r.redeemedAt).toLocaleString()}
+            </p>
+          ) : r.generatedCode && r.canShare ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="rounded-md border border-border/60 px-2.5 py-1 font-mono text-sm tracking-widest">
+                {r.generatedCode}
+              </code>
+              <CopyButton text={r.generatedCode} label="Copy code" variant="outline" size="sm" />
+              <Button variant="outline" size="sm" asChild>
+                <a href={inviteMailto(r)}>
+                  <ClickIcon icon={AnimatedMail} className="size-3.5" />
+                  Open email draft
+                </a>
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                {r.reissuedAt
+                  ? "Share the replacement with this address manually. No automatic email was sent."
+                  : r.approvalEmailSentAt
+                    ? `Automatic email sent ${ago(r.approvalEmailSentAt)}.`
+                    : justReviewed(r.reviewedAt)
+                      ? "Automatic email pending. Refresh to check."
+                      : "No automatic email on record. Check before resending."}
+              </span>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">No active invite to share.</p>
+          )}
+          <ReissueInvite key={r.generatedCode} request={r} busy={busy} onReview={onReview} />
+        </>
+      )}
+    </>
+  );
+}
+
+export function AccessRequests({
+  revision,
+  onCodesChanged,
+}: {
+  revision: number;
+  onCodesChanged: () => void;
+}) {
   const overview = useAdminOverview();
   const [requests, setRequests] = useState<AccessRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -277,60 +306,48 @@ export function AccessRequests() {
     return data;
   }, []);
 
+  const latestLoad = useRef(0);
   const fetchRequests = useCallback(async () => {
+    const load = ++latestLoad.current;
     setLoading(true);
     setError(null);
     try {
       const data = await call({ action: "list" });
-      setRequests(data.requests ?? []);
+      if (load === latestLoad.current) setRequests(data.requests ?? []);
     } catch (e: unknown) {
+      if (load !== latestLoad.current) return;
+      setRequests([]); // A stale row can expose a code just replaced or revoked.
       setError(errorMessage(e) ?? "Failed to load requests");
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
   }, [call]);
 
   useEffect(() => {
-    // Initial load; the setState calls happen after the fetch resolves.
+    // Initial load or a linked code revoked in the adjacent table.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void fetchRequests();
-  }, [fetchRequests]);
+  }, [fetchRequests, revision]);
 
-  const act = async (r: AccessRequest, action: "approve" | "reject", pilot = false) => {
+  const act = async (r: AccessRequest, decision: ReviewAction) => {
+    if (processing || loading) return;
     setProcessing(r.id);
     setError(null);
     try {
-      const data = await call(
-        action === "approve" && pilot ? { action, id: r.id, pilot: true } : { action, id: r.id },
+      await call({ id: r.id, ...decision });
+      setTouched((s) => new Set(s).add(r.id));
+      toast.success(
+        decision.action === "approve"
+          ? `Approved ${r.name}${decision.pilot ? " as a pilot" : ""}.`
+          : decision.action === "reject"
+            ? `Rejected ${r.name}.`
+            : "Replacement ready. Share it manually.",
       );
-      if (action === "approve") {
-        // Keep the approved row on screen so the code can be copied or emailed right away.
-        setRequests((prev) =>
-          prev.map((p) =>
-            p.id === r.id
-              ? {
-                  ...p,
-                  status: "approved",
-                  generatedCode: data.code,
-                  reviewedAt: new Date().toISOString(),
-                }
-              : p,
-          ),
-        );
-        toast.success(
-          `Approved ${r.name}${pilot ? " as a pilot" : ""}. Code ${data.code} is ready to send.`,
-        );
-      } else {
-        setRequests((prev) =>
-          prev.map((p) =>
-            p.id === r.id ? { ...p, status: "rejected", reviewedAt: new Date().toISOString() } : p,
-          ),
-        );
-        toast.success(`Rejected ${r.name}`);
-      }
-      overview.reload(); // the sidebar's waiting count
+      if (decision.action !== "reject") onCodesChanged();
+      overview.reload();
+      await fetchRequests();
     } catch (e: unknown) {
-      setError(errorMessage(e) ?? `Failed to ${action} request`);
+      setError(errorMessage(e) ?? "Could not save the review. Refresh to check its status.");
     } finally {
       setProcessing(null);
     }
@@ -368,6 +385,7 @@ export function AccessRequests() {
 
   return (
     <section className="space-y-3">
+      <ReviewMetrics requests={requests} />
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1" role="group" aria-label="Status">
           {FILTERS.map((f) => (
@@ -396,7 +414,7 @@ export function AccessRequests() {
           </div>
           <RefreshButton
             iconOnly
-            loading={loading}
+            loading={loading || processing !== null}
             failed={!!error}
             onClick={() => {
               setTouched(new Set());
@@ -418,7 +436,7 @@ export function AccessRequests() {
       <div className="rounded-lg border border-border/60 bg-card">
         {loading && requests.length === 0 ? (
           <RouteLoading layout="rows" label="Loading requests…" />
-        ) : visible.length === 0 ? (
+        ) : error && !requests.length ? null : visible.length === 0 ? (
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">
             {search
               ? "Nothing matches that search."
@@ -432,14 +450,9 @@ export function AccessRequests() {
               <RequestRow
                 key={r.id}
                 r={r}
-                busy={processing === r.id}
-                onApprove={(pilot) => {
-                  setTouched((s) => new Set(s).add(r.id));
-                  void act(r, "approve", pilot);
-                }}
-                onReject={() => {
-                  setTouched((s) => new Set(s).add(r.id));
-                  void act(r, "reject");
+                busy={processing !== null || loading}
+                onReview={(decision) => {
+                  void act(r, decision);
                 }}
               />
             ))}
@@ -447,8 +460,8 @@ export function AccessRequests() {
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Approving creates a single-use teacher code that lasts 60 days. &ldquo;Email code&rdquo;
-        opens your mail app with a ready message; nothing is sent until you send it.
+        Only an administrator can decide. Approval emails a single-use invite valid for 60 days.
+        Clarification drafts stay here until you copy them.
       </p>
     </section>
   );

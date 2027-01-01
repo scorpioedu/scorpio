@@ -1,8 +1,6 @@
-"use client";
-
 import { RouteLoading } from "@/components/route-loading";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RefreshButton } from "@/components/ui/refresh-button";
@@ -46,9 +44,17 @@ interface InviteCode {
   usedAt: string | null;
   usedByEmail: string | null;
   isPilot?: boolean;
+  requestLinked?: boolean;
+  revokedAt?: string | null;
 }
 
-export function TeacherInviteCodes() {
+export function TeacherInviteCodes({
+  revision,
+  onRevoked,
+}: {
+  revision: number;
+  onRevoked: () => void;
+}) {
   const [codes, setCodes] = useState<InviteCode[]>([]);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -59,7 +65,9 @@ export function TeacherInviteCodes() {
   const [error, setError] = useState<string | null>(null);
   const [lastGenerated, setLastGenerated] = useState<string | null>(null);
 
+  const latestLoad = useRef(0);
   const fetchCodes = useCallback(async () => {
+    const load = ++latestLoad.current;
     setLoading(true);
     setError(null);
     try {
@@ -72,18 +80,20 @@ export function TeacherInviteCodes() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to load codes");
-      setCodes(data.codes ?? []);
+      if (load === latestLoad.current) setCodes(data.codes ?? []);
     } catch (e: unknown) {
-      setError(errorMessage(e) ?? null);
+      if (load !== latestLoad.current) return;
+      setCodes([]);
+      setError(errorMessage(e) ?? "Failed to load codes.");
     } finally {
-      setLoading(false);
+      if (load === latestLoad.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads from the server when its inputs change; state is set as the request starts and finishes
     fetchCodes();
-  }, [fetchCodes]);
+  }, [fetchCodes, revision]);
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -123,6 +133,8 @@ export function TeacherInviteCodes() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed to revoke code");
+      setLastGenerated((current) => (current === code ? null : current));
+      onRevoked();
       await fetchCodes();
     } catch (e: unknown) {
       setError(errorMessage(e) ?? null);
@@ -145,8 +157,8 @@ export function TeacherInviteCodes() {
     return new Date(expiresAt) < new Date();
   };
 
-  const activeCodes = codes.filter((c) => !c.isUsed && !isExpired(c.expiresAt));
-  const usedOrExpiredCodes = codes.filter((c) => c.isUsed || isExpired(c.expiresAt));
+  const activeCodes = codes.filter((c) => !c.isUsed && !c.revokedAt && !isExpired(c.expiresAt));
+  const usedOrExpiredCodes = codes.filter((c) => c.isUsed || c.revokedAt || isExpired(c.expiresAt));
 
   return (
     <Card className="border-border/60 shadow-none">
@@ -158,7 +170,8 @@ export function TeacherInviteCodes() {
             <div className="min-w-0">
               <CardTitle className="text-lg">Teacher Invite Codes</CardTitle>
               <CardDescription className="mt-0.5">
-                Generate single-use codes to give teachers access. Each code expires in 30 days.
+                New codes are generic and expire in 30 days. Manage request-linked invites in the
+                review above.
               </CardDescription>
             </div>
           </div>
@@ -175,8 +188,8 @@ export function TeacherInviteCodes() {
                 <DialogHeader>
                   <DialogTitle>Generate Teacher Invite Code</DialogTitle>
                   <DialogDescription>
-                    Add an optional label (e.g. the teacher&apos;s name or school) to keep track of
-                    who you gave this to.
+                    Anyone with this code can redeem it once. To require a specific email address,
+                    approve the teacher’s access request instead.
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 mt-2">
@@ -246,9 +259,9 @@ export function TeacherInviteCodes() {
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="flex items-center justify-between rounded-lg bg-primary/10 border border-primary/20 px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-primary/10 border border-primary/20 px-4 py-3"
             >
-              <div className="flex items-center gap-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
                 <Check className="h-4 w-4 text-primary" />
                 <span className="font-medium text-primary">New code generated:</span>
                 <code className="font-mono font-bold tracking-widest">{lastGenerated}</code>
@@ -317,6 +330,11 @@ export function TeacherInviteCodes() {
                         {c.label ?? (
                           <span className="italic text-muted-foreground/50">No label</span>
                         )}
+                        {c.requestLinked && (
+                          <Badge variant="outline" className="ml-2 text-[10px]">
+                            Request-linked
+                          </Badge>
+                        )}
                         {c.isPilot && (
                           <Badge
                             variant="outline"
@@ -331,26 +349,29 @@ export function TeacherInviteCodes() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <CopyButton
-                                text={c.code}
-                                label="Copy code"
-                                iconOnly
-                                iconClassName="size-3.5"
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 w-7 p-0"
-                              />
-                            </TooltipTrigger>
-                            <TooltipContent>Copy code</TooltipContent>
-                          </Tooltip>
+                          {!c.requestLinked && (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <CopyButton
+                                  text={c.code}
+                                  label="Copy code"
+                                  iconOnly
+                                  iconClassName="size-3.5"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 w-7 p-0"
+                                />
+                              </TooltipTrigger>
+                              <TooltipContent>Copy code</TooltipContent>
+                            </Tooltip>
+                          )}
                           <Tooltip>
                             <TooltipTrigger asChild>
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 className="h-7 w-7 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                aria-label={`Revoke code ${c.code}`}
                                 onClick={() => handleRevoke(c.code)}
                                 disabled={revoking === c.code}
                               >
@@ -373,7 +394,7 @@ export function TeacherInviteCodes() {
         {usedOrExpiredCodes.length > 0 && (
           <div className="space-y-2">
             <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-              Used / Expired
+              Used / Expired / Revoked
             </p>
             <div className="rounded-lg border border-border/50 overflow-hidden">
               <Table>
@@ -412,7 +433,11 @@ export function TeacherInviteCodes() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="secondary" className="text-xs">
-                          {isExpired(c.expiresAt) && !c.usedAt ? "Expired" : "Used"}
+                          {c.revokedAt
+                            ? "Revoked"
+                            : isExpired(c.expiresAt) && !c.usedAt
+                              ? "Expired"
+                              : "Used"}
                         </Badge>
                       </TableCell>
                     </TableRow>
@@ -425,7 +450,7 @@ export function TeacherInviteCodes() {
 
         {loading && codes.length === 0 && <RouteLoading layout="records" label="Loading codes…" />}
 
-        {!loading && codes.length === 0 && (
+        {!loading && !error && codes.length === 0 && (
           <div className="flex flex-col items-center justify-center py-12 text-center gap-2">
             <KeyRound className="h-8 w-8 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">No invite codes yet.</p>
