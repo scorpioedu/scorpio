@@ -1,3 +1,4 @@
+import { readActionRequest } from "@/lib/action-request";
 import { NextRequest, NextResponse } from "next/server";
 import { adminDb, adminFieldWithValue as FieldValue } from "@/lib/firebase-admin";
 import { randomBytes } from "crypto";
@@ -150,13 +151,8 @@ const adminTeacherCode = withAuthorizedRequest(handleTeacherCode, {
   rateLimit: "write",
 });
 
-export async function POST(req: NextRequest) {
-  let action: unknown;
-  try {
-    action = (await req.clone().json())?.action;
-  } catch {
-    action = undefined;
-  }
+export async function POST(incoming: NextRequest) {
+  const { action, req } = await readActionRequest(incoming);
   if (typeof action === "string" && ADMIN_ACTIONS.has(action)) return adminTeacherCode(req);
   // The public actions are unauthenticated, so they are keyed by the trusted client IP (RT-11).
   const limited = await enforceRateLimit(req, "teacherCode");

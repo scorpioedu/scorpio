@@ -93,3 +93,16 @@ describe('public actions stay public', () => {
     expect(res.status).toBe(200);
   });
 });
+
+test.each([
+  ['/api/auth/request-access', requestAccessPost],
+  ['/api/auth/teacher-code', teacherCodePost],
+] as const)('admin list on %s reads the incoming body once and audits the same action', async (url, post) => {
+  asAdmin();
+  const req = call(url, bearer, { action: 'list' });
+  const clone = jest.spyOn(req, 'clone').mockImplementation(() => { throw new TypeError('unusable'); });
+  const result = await post(req);
+  expect(result.status).toBe(200);
+  expect(clone).not.toHaveBeenCalled();
+  expect(audits).toContainEqual(expect.objectContaining({ action: 'list', uid: 'root', outcome: 'allowed' }));
+});

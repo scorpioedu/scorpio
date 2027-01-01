@@ -37,10 +37,15 @@ function hashIp(req: NextRequest): string {
 }
 
 /** Records an admin call (RT-06). Throws if the record cannot be written so callers fail closed. */
-async function writeAdminAudit(req: NextRequest, uid: string, outcome: "allowed" | "denied") {
+async function writeAdminAudit(
+  req: NextRequest,
+  uid: string,
+  outcome: "allowed" | "denied",
+  raw: string,
+) {
   let body: { action?: unknown; collectionName?: unknown } = {};
   try {
-    body = JSON.parse(await req.clone().text()) ?? {};
+    body = JSON.parse(raw) ?? {};
   } catch {
     /* audit still records route and caller */
   }
@@ -84,10 +89,10 @@ function internalError(requestId: string, error: unknown, what: string): NextRes
 /** Handlers that call req.json() themselves must see `{}` rather than throw on an empty body. */
 function withBody(req: NextRequest, raw: string): NextRequest {
   // GET/HEAD requests cannot carry a body; their handlers read the query string instead.
-  if (raw.trim() || req.method === "GET" || req.method === "HEAD") return req;
+  if (req.method === "GET" || req.method === "HEAD" || (raw.trim() && !req.bodyUsed)) return req;
   const headers = new Headers(req.headers);
   headers.delete("content-length");
-  return new NextRequest(req.url, { method: req.method, headers, body: "{}" });
+  return new NextRequest(req.url, { method: req.method, headers, body: raw.trim() ? raw : "{}" });
 }
 
 export function withAuthorizedRequest(
@@ -112,10 +117,13 @@ export function withAuthorizedRequest(
       const limited = await enforceRateLimit(req, options.rateLimit, caller.uid);
       if (limited) return limited;
     }
+    let adminBody: string | undefined;
     if (options.admin) {
       const isAdmin = caller.admin === true;
       try {
-        await writeAdminAudit(req, caller.uid, isAdmin ? "allowed" : "denied");
+        // Audit and validate the same bytes. Never clone again after an asynchronous audit.
+        adminBody = await req.text();
+        await writeAdminAudit(req, caller.uid, isAdmin ? "allowed" : "denied", adminBody);
       } catch {
         return NextResponse.json({ error: "Unable to record audit entry" }, { status: 500 });
       }
@@ -125,7 +133,7 @@ export function withAuthorizedRequest(
     let context: AuthorizedContext;
     let handlerReq: NextRequest;
     try {
-      const raw = await req.clone().text();
+      const raw = adminBody ?? (await req.clone().text());
       if (Buffer.byteLength(raw) > 500000)
         return NextResponse.json({ error: "Request too large" }, { status: 413 });
       let parsed: unknown = {};
