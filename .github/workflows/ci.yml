@@ -141,6 +141,8 @@ jobs:
       - run: npm ci
         working-directory: functions
       - run: npm run build
+      - name: Check production auth routes without require(ESM)
+        run: node tools/check-auth-runtime.cjs
       - run: npm run build
         working-directory: functions
 

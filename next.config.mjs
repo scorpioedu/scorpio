@@ -11,6 +11,10 @@ const nextConfig = {
   images: {},
   // Verify the production provider and expose only the public provider name.
   env: { NEXT_PUBLIC_AI_PROVIDER: providerEnv.publicAiProvider(process.env) },
+  // Vercel disables Node's require(ESM) bridge. Bundle Admin Auth's CommonJS
+  // dependency on ESM-only jose, keeping the native Google clients external.
+  transpilePackages: ["firebase-admin", "jwks-rsa", "jose"],
+  serverExternalPackages: ["@google-cloud/firestore", "@google-cloud/storage"],
   output: "standalone",
   async headers() {
     return [
