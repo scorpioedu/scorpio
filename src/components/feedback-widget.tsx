@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { MessageSquarePlusIcon as AnimatedMessageSquarePlus } from "@animateicons/react/lucide/message-square-plus-icon";
 import { useAuth } from "@/contexts/auth-context";
-import { authenticatedFetch } from "@/lib/authenticated-fetch";
 import {
   buildFeedbackPayload,
   feedbackAreaForPath,
@@ -67,6 +66,9 @@ export function FeedbackWidget() {
     setSubmitting(true);
     setError(null);
     try {
+      // The root layout imports this widget even for public 404 pages.
+      // Avoid starting Firebase App Check just to import the feedback button.
+      const { authenticatedFetch } = await import("@/lib/authenticated-fetch");
       const res = await authenticatedFetch("/api/support/report", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

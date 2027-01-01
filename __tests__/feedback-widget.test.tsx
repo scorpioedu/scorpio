@@ -4,7 +4,11 @@ let mockUser: { uid: string } | null = { uid: "u1" };
 let mockPath = "/admin";
 jest.mock("next/navigation", () => ({ usePathname: () => mockPath }));
 jest.mock("@/contexts/auth-context", () => ({ useAuth: () => ({ user: mockUser }) }));
-jest.mock("@/lib/authenticated-fetch", () => ({ authenticatedFetch: jest.fn() }));
+// Public layouts import the widget too. Loading this dependency during import
+// or render would start Firebase before an invalid share link renders its 404.
+jest.mock("@/lib/authenticated-fetch", () => {
+  throw new Error("Feedback must load authenticated fetch only on submit");
+});
 
 import { FeedbackWidget } from "@/components/feedback-widget";
 
