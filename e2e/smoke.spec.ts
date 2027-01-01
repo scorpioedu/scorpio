@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { getAuth } from "firebase-admin/auth";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { withLoginReport } from "./login-verification";
 import { buildInsightsReport } from "../src/lib/insights";
 
 // The one flow that must never break: a teacher assigns work, a student in the class turns it in,
@@ -45,14 +46,17 @@ async function signIn(
 }
 
 async function signInOnPage(page: Page, role: "teacher" | "student", who: typeof TEACHER) {
-  await page.goto("/login");
-  if (role === "teacher") await page.getByRole("tab", { name: "Teacher" }).click();
-  await page.locator(`#${role}-email`).fill(who.email);
-  await page.locator(`#${role}-password`).fill(who.password);
-  // The form may still be waiting for Firebase when autofill finishes.
-  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
-  await page.locator(`#${role}-password`).press("Enter");
-  await page.waitForURL(new RegExp(`/${role}(\\?|$)`));
+  const report = await withLoginReport(page, role, async () => {
+    await page.goto("/login");
+    if (role === "teacher") await page.getByRole("tab", { name: "Teacher" }).click();
+    await page.locator(`#${role}-email`).fill(who.email);
+    await page.locator(`#${role}-password`).fill(who.password);
+    // The form may still be waiting for Firebase when autofill finishes.
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+    await page.locator(`#${role}-password`).press("Enter");
+    await page.waitForURL(new RegExp(`/${role}(\\?|$)`));
+  });
+  expect(report.signIn.success, "password, session and role portal").toBe(true);
 }
 
 test("teacher assigns, student turns in, teacher sees the result", async ({ browser }) => {
@@ -540,30 +544,40 @@ test("sign-in starts the live profile listener in the portal", async ({ page }) 
 test("a session timeout lets the student retry without blaming their password", async ({
   page,
 }) => {
-  await page.goto("/login");
-  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
-  let timeoutSent = false;
-  await page.route("**/api/auth/session", async (route) => {
-    if (route.request().method() !== "POST" || timeoutSent) return route.continue();
-    timeoutSent = true;
-    await route.fulfill({ status: 504, json: { error: "operation timed out" } });
-  });
-  await page.locator("#student-email").fill(STUDENT.email);
-  await page.locator("#student-password").fill(STUDENT.password);
-  await signIn.click();
-  await expect(page.getByText(/Sign-in timed out/)).toBeVisible();
+  const report = await withLoginReport(page, "student", async (login) => {
+    await page.goto("/login");
+    const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+    let timeoutSent = false;
+    await page.route("**/api/auth/session", async (route) => {
+      if (route.request().method() !== "POST" || timeoutSent) return route.continue();
+      timeoutSent = true;
+      await route.fulfill({ status: 504, json: { error: "operation timed out" } });
+    });
+    await page.locator("#student-email").fill(STUDENT.email);
+    await page.locator("#student-password").fill(STUDENT.password);
+    await signIn.click();
+    await expect(page.getByText(/Sign-in timed out/)).toBeVisible();
 
-  // The timeout can appear while Firebase is still loading the profile.
-  // A keypress during that window is ignored by the form.
-  await expect(signIn).toBeEnabled();
-  const retry = page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === "/api/auth/session" &&
-      response.request().method() === "POST",
-  );
-  await signIn.click();
-  expect((await retry).status()).toBe(200);
-  await expect(page).toHaveURL(/\/student(\?|$)/);
+    const first = login.snapshot().signIn;
+    expect(first.success).toBe(false);
+    expect(first.attempts.map((attempt) => attempt.session?.status)).toEqual([504]);
+
+    // The timeout can appear while Firebase is still loading the profile.
+    // A keypress during that window is ignored by the form.
+    await expect(signIn).toBeEnabled();
+    const retry = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/auth/session" &&
+        response.request().method() === "POST",
+    );
+    await signIn.click();
+    expect((await retry).status()).toBe(200);
+    await expect(page).toHaveURL(/\/student(\?|$)/);
+    expect(login.snapshot().signIn.attempts.map((attempt) => attempt.session?.status)).toEqual([
+      504, 200,
+    ]);
+  });
+  expect(report.signIn.success, "password, session and role portal").toBe(true);
 });
 
 test("admin feedback loads the authenticated request on submit", async ({ page }) => {
