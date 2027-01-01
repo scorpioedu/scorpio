@@ -626,7 +626,10 @@ test("unfinished signup handles offline sign-out and restart, then recovers", as
 });
 
 test("login reports empty promise rejections without collecting account data", async ({ page }) => {
-  await page.goto("/login");
+  await page.goto("/login?next=PRIVATE");
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
+  await page.locator("#student-email").fill(STUDENT.email);
+  await page.locator("#student-password").fill(STUDENT.password);
   const received = page.waitForRequest("**/api/error-report");
   await page.route("**/api/error-report", (route) => route.fulfill({ status: 204 }));
   await page.evaluate(() => {
@@ -638,9 +641,39 @@ test("login reports empty promise rejections without collecting account data", a
   expect((await received).postDataJSON()).toEqual({
     name: "Error",
     message: "Promise rejected without a reason",
-    where: "promise",
+    where: "promise (undefined) · form · App Check warmup not started",
     path: "/login",
     stack: "",
     digest: "",
   });
+});
+
+test("login reports distinguish Firebase Auth from session creation", async ({ page }) => {
+  const locations: string[] = [];
+  await page.route("**/api/error-report", (route) => {
+    locations.push(route.request().postDataJSON().where);
+    return route.fulfill({ status: 204 });
+  });
+  async function rejectDuring(message: string) {
+    await page.evaluate((reason) => {
+      window.dispatchEvent(
+        new PromiseRejectionEvent("unhandledrejection", { reason, promise: Promise.resolve() }),
+      );
+    }, message);
+  }
+  await page.route("**/accounts:signInWithPassword?*", async (route) => {
+    if (route.request().method() === "POST") await rejectDuring("auth probe");
+    await route.continue();
+  });
+  await page.route("**/api/auth/session", async (route) => {
+    if (route.request().method() === "POST" && new URL(page.url()).pathname === "/login") {
+      await rejectDuring("session probe");
+    }
+    await route.continue();
+  });
+  await signInOnPage(page, "student", STUDENT);
+  await expect.poll(() => locations).toEqual([
+    "promise (string) · Firebase Auth · App Check warmup not started",
+    "promise (string) · session · App Check warmup not started",
+  ]);
 });

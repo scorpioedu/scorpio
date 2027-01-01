@@ -29,6 +29,7 @@ import {
 } from "firebase/storage";
 import { UserProfile } from "./types";
 import { clearPortalCache } from "./portal-cache";
+import { setAppCheckWarmup } from "./login-diagnostics";
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
@@ -75,16 +76,20 @@ if (typeof window !== "undefined" && useEmulators !== "true") {
       });
 
       // Immediately request token to warm up App Check and register executes in Google Cloud Console
+      setAppCheckWarmup("pending");
       getToken(appCheck, false)
         .then((tok) => {
+          setAppCheckWarmup(tok?.token ? "ready" : "failed");
           if (tok?.token) {
             console.log("[Firebase App Check] Token generated successfully.");
           }
         })
         .catch((e) => {
+          setAppCheckWarmup("failed");
           console.warn("[Firebase App Check] Initial token fetch error:", e);
         });
     } catch (e) {
+      setAppCheckWarmup("failed");
       console.warn("[Firebase App Check] Initialization failed:", e);
     }
   }

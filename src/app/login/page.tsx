@@ -2,7 +2,7 @@
 
 import { AccountTabs, SecretInput } from "@/components/auth/account-form";
 import { FormSkeleton } from "@/components/auth/form-skeleton";
-import { Suspense, useCallback, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   classInvitePath,
@@ -11,6 +11,7 @@ import {
   selectAccountTab,
 } from "@/lib/onboarding-links";
 import { login } from "@/lib/firebase";
+import { observeLoginForm, type LoginStep } from "@/lib/login-diagnostics";
 import { confettiOnArrival } from "@/lib/confetti";
 import { FinishSignup } from "@/components/auth/finish-signup";
 import { useAuth, useDeferLoginProfile } from "@/contexts/auth-context";
@@ -84,6 +85,8 @@ function LoginForm() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   useDeferLoginProfile(loading);
+  const loginStep = useRef<LoginStep>("form");
+  useEffect(() => observeLoginForm(loginStep), []);
   const finishSignup = useCallback(
     (joined: "teacher" | "student") => {
       window.location.href =
@@ -107,10 +110,13 @@ function LoginForm() {
     setError("");
 
     try {
+      loginStep.current = "Firebase Auth";
       const userCredential = await login(trimmedEmail, password);
+      loginStep.current = "ID token";
       const idToken = await userCredential.user.getIdToken();
 
       // Set session cookie
+      loginStep.current = "session";
       const response = await fetch("/api/auth/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -135,6 +141,7 @@ function LoginForm() {
       // "Sign in and join" joins here. Anything the join can't settle on its own (a bad code, or
       // already being in another class) falls through to the invite page, which explains it.
       if (sessionData.role === "student" && classCode) {
+        loginStep.current = "class enrollment";
         const joined = await fetch("/api/student/enrollment", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
@@ -145,9 +152,11 @@ function LoginForm() {
           target = "/student";
         }
       }
+      loginStep.current = "redirect";
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Start a fresh request with the new session cookie, bypassing prefetched signed-out routes.
       window.location.assign(target);
     } catch (err: unknown) {
+      loginStep.current = "after sign-in failure";
       const message = errorMessage(err);
       // The password was right but sign-up is unfinished: the "Finish signing up" step that
       // appears says what to do, so don't also claim the password was wrong.
