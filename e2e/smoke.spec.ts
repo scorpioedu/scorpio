@@ -528,17 +528,46 @@ test("a session timeout lets the student retry without blaming their password", 
   page,
 }) => {
   await page.goto("/login");
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  let timeoutSent = false;
   await page.route("**/api/auth/session", async (route) => {
-    if (route.request().method() !== "POST") return route.continue();
+    if (route.request().method() !== "POST" || timeoutSent) return route.continue();
+    timeoutSent = true;
     await route.fulfill({ status: 504, json: { error: "operation timed out" } });
   });
   await page.locator("#student-email").fill(STUDENT.email);
   await page.locator("#student-password").fill(STUDENT.password);
-  await page.locator("#student-password").press("Enter");
+  await signIn.click();
   await expect(page.getByText(/Sign-in timed out/)).toBeVisible();
-  await page.unroute("**/api/auth/session");
-  await page.locator("#student-password").press("Enter");
-  await page.waitForURL(/\/student(\?|$)/);
+
+  // The timeout can appear while Firebase is still loading the profile.
+  // A keypress during that window is ignored by the form.
+  await expect(signIn).toBeEnabled();
+  const retry = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/auth/session" &&
+      response.request().method() === "POST",
+  );
+  await signIn.click();
+  expect((await retry).status()).toBe(200);
+  await expect(page).toHaveURL(/\/student(\?|$)/);
+});
+
+test("admin feedback loads the authenticated request on submit", async ({ page }) => {
+  await signInOnPage(page, "teacher", ADMIN);
+  await page.goto("/admin/errors");
+  let authenticated = false;
+  await page.route("**/api/support/report", async (route) => {
+    const request = route.request();
+    authenticated = /^Bearer .+/.test(request.headers().authorization ?? "");
+    await route.fulfill({ json: { success: true, ticketId: "demo-feedback" } });
+  });
+  await page.getByRole("button", { name: "Feedback", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Send feedback" });
+  await dialog.getByLabel("What would you like to see?").fill("Test suggestion");
+  await dialog.getByRole("button", { name: "Send feedback" }).click();
+  await expect(dialog.getByText("demo-feedback")).toBeVisible();
+  expect(authenticated).toBe(true);
 });
 
 test("unfinished signup handles offline sign-out and restart, then recovers", async ({ page }) => {
