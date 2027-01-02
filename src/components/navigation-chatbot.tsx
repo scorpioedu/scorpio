@@ -1,4 +1,7 @@
 "use client";
+import { createPortal } from "react-dom";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useTopBarSlot } from "@/components/top-bar-slot";
 import { authenticatedFetch } from "@/lib/authenticated-fetch";
 
 import { useState, useRef, useEffect, useId, useCallback } from "react";
@@ -80,6 +83,8 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
   const { user, profile } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const slot = useTopBarSlot();
+  const mobileSlot = useIsMobile() && pathname === "/" + userRole ? slot?.mobileSupport : null;
   const supportFieldId = useId();
   const reduce = useReducedMotion() ?? false;
 
@@ -396,93 +401,96 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, isExpanded, closePanel]);
 
+  const trigger = (
+    <motion.button
+      ref={triggerButtonRef}
+      type="button"
+      whileTap={reduce ? undefined : { scale: 0.95 }}
+      transition={reduce ? { duration: 0.1 } : SPRING_SWAP}
+      onClick={() => {
+        if (!isOpen) {
+          setActiveTab(supportOnly ? "support" : "nav");
+          setIsOpen(true);
+        } else {
+          closePanel();
+        }
+      }}
+      title="Support & Help"
+      className={cn(
+        "flex items-center justify-center gap-1.5 rounded-full cursor-pointer select-none transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        mobileSlot
+          ? "size-11 text-muted-foreground hover:text-foreground"
+          : "fixed bottom-5 right-4 sm:right-6 size-11 sm:size-auto sm:h-9 sm:px-3.5 shadow-lg border border-border/80 bg-card/90 text-foreground backdrop-blur-md",
+        isOpen && isExpanded ? "pointer-events-none opacity-0 z-30" : isOpen ? "z-50" : "z-30",
+      )}
+      aria-hidden={isOpen && isExpanded}
+      tabIndex={isOpen && isExpanded ? -1 : undefined}
+      aria-label={isOpen ? "Close support" : "Support & Help"}
+      aria-expanded={isOpen}
+    >
+      <span className="relative inline-grid size-4 shrink-0 place-items-center overflow-hidden">
+        <motion.span
+          aria-hidden={isOpen}
+          initial={false}
+          animate={
+            reduce
+              ? { opacity: isOpen ? 0 : 1 }
+              : { y: isOpen ? "-110%" : "0%", opacity: isOpen ? 0 : 1 }
+          }
+          transition={reduce ? { duration: 0.1 } : SPRING_SWAP}
+          className="col-start-1 row-start-1 flex items-center justify-center"
+        >
+          <ClickIcon icon={AnimatedLifeBuoy} className="size-4 shrink-0" />
+        </motion.span>
+        <motion.span
+          aria-hidden={!isOpen}
+          initial={false}
+          animate={
+            reduce
+              ? { opacity: isOpen ? 1 : 0 }
+              : { y: isOpen ? "0%" : "110%", opacity: isOpen ? 1 : 0 }
+          }
+          transition={reduce ? { duration: 0.1 } : SPRING_SWAP}
+          className="col-start-1 row-start-1 flex items-center justify-center"
+        >
+          <ClickIcon icon={AnimatedX} className="size-3.5 shrink-0" />
+        </motion.span>
+      </span>
+
+      <span className="relative hidden h-4 items-center overflow-hidden text-xs font-semibold leading-4 tracking-tight md:inline-grid">
+        <motion.span
+          aria-hidden={isOpen}
+          initial={false}
+          animate={
+            reduce
+              ? { opacity: isOpen ? 0 : 1 }
+              : { y: isOpen ? "-100%" : "0%", opacity: isOpen ? 0 : 1 }
+          }
+          transition={reduce ? { duration: 0.1 } : SPRING_SWAP}
+          className="col-start-1 row-start-1 flex items-center justify-center"
+        >
+          Support
+        </motion.span>
+        <motion.span
+          aria-hidden={!isOpen}
+          initial={false}
+          animate={
+            reduce
+              ? { opacity: isOpen ? 1 : 0 }
+              : { y: isOpen ? "0%" : "100%", opacity: isOpen ? 1 : 0 }
+          }
+          transition={reduce ? { duration: 0.1 } : SPRING_SWAP}
+          className="col-start-1 row-start-1 flex items-center justify-center"
+        >
+          Close
+        </motion.span>
+      </span>
+    </motion.button>
+  );
+
   return (
     <>
-      <motion.button
-        ref={triggerButtonRef}
-        type="button"
-        whileTap={reduce ? undefined : { scale: 0.95 }}
-        transition={reduce ? { duration: 0.1 } : SPRING_SWAP}
-        onClick={() => {
-          if (!isOpen) {
-            setActiveTab(supportOnly ? "support" : "nav");
-            setIsOpen(true);
-          } else {
-            closePanel();
-          }
-        }}
-        title="Support & Help"
-        className={cn(
-          // On phones it is a round icon button: the labelled pill covered the Start and Open buttons
-          // that sit at the right edge of lists. The aria-label still names it.
-          "fixed bottom-5 right-4 sm:right-6 flex items-center justify-center gap-1.5 size-11 sm:size-auto sm:h-9 sm:px-3.5 rounded-full cursor-pointer shadow-lg select-none",
-          "border border-border/80 bg-card/90 text-foreground backdrop-blur-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          isOpen && isExpanded ? "pointer-events-none opacity-0 z-30" : isOpen ? "z-50" : "z-30",
-        )}
-        aria-hidden={isOpen && isExpanded}
-        tabIndex={isOpen && isExpanded ? -1 : undefined}
-        aria-label={isOpen ? "Close support" : "Support & Help"}
-        aria-expanded={isOpen}
-      >
-        <span className="relative inline-grid size-4 shrink-0 place-items-center overflow-hidden">
-          <motion.span
-            aria-hidden={isOpen}
-            initial={false}
-            animate={
-              reduce
-                ? { opacity: isOpen ? 0 : 1 }
-                : { y: isOpen ? "-110%" : "0%", opacity: isOpen ? 0 : 1 }
-            }
-            transition={reduce ? { duration: 0.1 } : SPRING_SWAP}
-            className="col-start-1 row-start-1 flex items-center justify-center"
-          >
-            <ClickIcon icon={AnimatedLifeBuoy} className="size-4 shrink-0" />
-          </motion.span>
-          <motion.span
-            aria-hidden={!isOpen}
-            initial={false}
-            animate={
-              reduce
-                ? { opacity: isOpen ? 1 : 0 }
-                : { y: isOpen ? "0%" : "110%", opacity: isOpen ? 1 : 0 }
-            }
-            transition={reduce ? { duration: 0.1 } : SPRING_SWAP}
-            className="col-start-1 row-start-1 flex items-center justify-center"
-          >
-            <ClickIcon icon={AnimatedX} className="size-3.5 shrink-0" />
-          </motion.span>
-        </span>
-
-        <span className="relative hidden h-4 items-center overflow-hidden text-xs font-semibold leading-4 tracking-tight sm:inline-grid">
-          <motion.span
-            aria-hidden={isOpen}
-            initial={false}
-            animate={
-              reduce
-                ? { opacity: isOpen ? 0 : 1 }
-                : { y: isOpen ? "-100%" : "0%", opacity: isOpen ? 0 : 1 }
-            }
-            transition={reduce ? { duration: 0.1 } : SPRING_SWAP}
-            className="col-start-1 row-start-1 flex items-center justify-center"
-          >
-            Support
-          </motion.span>
-          <motion.span
-            aria-hidden={!isOpen}
-            initial={false}
-            animate={
-              reduce
-                ? { opacity: isOpen ? 1 : 0 }
-                : { y: isOpen ? "0%" : "100%", opacity: isOpen ? 1 : 0 }
-            }
-            transition={reduce ? { duration: 0.1 } : SPRING_SWAP}
-            className="col-start-1 row-start-1 flex items-center justify-center"
-          >
-            Close
-          </motion.span>
-        </span>
-      </motion.button>
-
+      {mobileSlot ? createPortal(trigger, mobileSlot) : trigger}
       <AnimatePresence>
         {isOpen && (
           <>
@@ -518,7 +526,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                 "z-50 flex flex-col bg-background border border-border rounded-2xl shadow-2xl overflow-hidden origin-bottom-right dark:ring-1 dark:ring-white/10",
                 isExpanded
                   ? "fixed inset-3 sm:inset-6 md:inset-8 w-auto h-auto max-w-4xl mx-auto my-auto"
-                  : "fixed bottom-[74px] sm:bottom-[68px] right-4 sm:right-6 w-[calc(100vw-2rem)] sm:w-[480px] h-[560px] max-h-[calc(100dvh-6.5rem)]",
+                  : "fixed inset-x-3 top-3 mx-auto h-[min(560px,calc(100dvh-1.5rem))] max-w-[480px] md:inset-auto md:bottom-[68px] md:right-6 md:w-[480px] md:max-h-[calc(100dvh-6.5rem)]",
               )}
             >
               {/* Header */}
@@ -535,7 +543,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                       type="button"
                       onClick={() => setActiveTab("nav")}
                       className={cn(
-                        "px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5",
+                        "px-2 sm:px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ",
                         activeTab === "nav"
                           ? "bg-background text-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground",
@@ -548,14 +556,15 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                       type="button"
                       onClick={() => setActiveTab("support")}
                       className={cn(
-                        "px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5",
+                        "px-2 sm:px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ",
                         activeTab === "support"
                           ? "bg-background text-foreground shadow-xs"
                           : "text-muted-foreground hover:text-foreground",
                       )}
                     >
                       <ClickIcon icon={AnimatedLifeBuoy} className="h-3.5 w-3.5" />
-                      <span>Feedback &amp; support</span>
+                      <span className="max-sm:hidden">Feedback &amp; support</span>
+                      <span className="sm:hidden">Support</span>
                     </button>
                   </div>
                 )}
@@ -564,7 +573,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                   <button
                     type="button"
                     onClick={() => setIsExpanded(!isExpanded)}
-                    className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                    className="p-1.5 max-md:p-2.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                     aria-label={isExpanded ? "Collapse dialog" : "Expand to fullscreen"}
                     title={isExpanded ? "Collapse" : "Expand"}
                   >
@@ -577,7 +586,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                   <button
                     type="button"
                     onClick={closePanel}
-                    className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                    className="p-1.5 max-md:p-2.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                     aria-label="Close dialog"
                   >
                     <ClickIcon icon={AnimatedX} className="h-4 w-4" />
@@ -800,7 +809,7 @@ export function NavigationChatbot({ userRole }: NavigationChatbotProps) {
                             required
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
-                            placeholder="Describe what happened or what you need help with... (Paste screenshots directly with Cmd+V)"
+                            placeholder="Describe what happened or what you need help with."
                             className="w-full min-h-[110px] sm:min-h-[130px] p-3 text-xs bg-card resize-none rounded-xl border border-border text-foreground placeholder:text-muted-foreground outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20 leading-relaxed"
                           />
                         </div>

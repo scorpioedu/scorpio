@@ -10,6 +10,8 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 interface TopBarSlot {
   element: HTMLElement | null;
   setElement: (element: HTMLElement | null) => void;
+  mobileSupport: HTMLElement | null;
+  setMobileSupport: (element: HTMLElement | null) => void;
   claimed: number;
   setClaimed: (update: (count: number) => number) => void;
 }
@@ -18,9 +20,12 @@ const TopBarSlotContext = createContext<TopBarSlot | null>(null);
 
 export function TopBarSlotProvider({ children }: { children: ReactNode }) {
   const [element, setElement] = useState<HTMLElement | null>(null);
+  const [mobileSupport, setMobileSupport] = useState<HTMLElement | null>(null);
   const [claimed, setClaimed] = useState(0);
   return (
-    <TopBarSlotContext.Provider value={{ element, setElement, claimed, setClaimed }}>
+    <TopBarSlotContext.Provider
+      value={{ element, setElement, mobileSupport, setMobileSupport, claimed, setClaimed }}
+    >
       {children}
     </TopBarSlotContext.Provider>
   );

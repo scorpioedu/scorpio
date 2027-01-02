@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useTopBarSlot } from "@/components/top-bar-slot";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -391,6 +392,7 @@ export function AppSidebar({
   clear,
 }: AppSidebarProps) {
   const pathname = usePathname();
+  const slot = useTopBarSlot();
   const currentPath = sample ? sample.activeHref : pathname;
   const reduce = useSidebarReducedMotion();
   const { notifications, loading, refresh, setRead, markAllRead } = useNotifications({
@@ -421,7 +423,8 @@ export function AppSidebar({
             </span>
           )}
         </div>
-        <div className="-mr-2 flex shrink-0 items-center">
+        <div className="-mr-2 flex shrink-0 items-center gap-1">
+          {!sample && <div ref={slot?.setMobileSupport} />}
           {!sample && (
             <NotificationsInbox
               notifications={notifications}

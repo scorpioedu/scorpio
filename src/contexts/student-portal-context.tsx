@@ -178,7 +178,11 @@ async function fetchTeacherInfo(teacherId: string): Promise<StudentTeacherInfo> 
     getDoc(doc(db, "teachers", teacherId)).catch(() => null),
     getDoc(doc(db, "users", teacherId)).catch(() => null),
   ]);
-  const teacherName = teacherDoc?.data()?.name;
+  const teacherName = [
+    teacherDoc?.data()?.name,
+    teacherUser?.data()?.displayName,
+    teacherUser?.data()?.name,
+  ].find((value) => typeof value === "string" && value.trim());
   const teacherAvatar = teacherUser?.data()?.avatar;
   return {
     name: typeof teacherName === "string" && teacherName ? teacherName : null,

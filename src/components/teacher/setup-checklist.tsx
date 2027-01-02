@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
 import { EASE_OUT } from "@/lib/ease";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +50,6 @@ export function SetupChecklist({
   onCreateClass,
   onCopyLink,
   onCopyCode,
-  onDismiss,
 }: {
   progress: SetupProgress;
   /** The first class's name, once there is one. */
@@ -59,11 +58,9 @@ export function SetupChecklist({
   onCreateClass: () => void;
   onCopyLink: () => Promise<boolean>;
   onCopyCode: () => Promise<boolean>;
-  /** Shown only when every step is done. */
-  onDismiss: () => void;
 }) {
   const { done, next, completed } = setupSteps(progress);
-  const allDone = next === null;
+
   const reduce = useReducedMotion() ?? false;
 
   const steps: Array<{
@@ -140,115 +137,70 @@ export function SetupChecklist({
     },
     {
       key: "results",
-      title: "See the first results",
+      title: "Wait for the first submission",
       detail: done.results
         ? "Work has been turned in and graded for you."
-        : "Nothing to do here. Scores and common mistakes appear as students turn work in.",
+        : "Your grading queue and activity calendar will appear here when students turn in work.",
     },
   ];
 
+  const current = steps.find((step) => step.key === next);
+  if (!current) return null;
   return (
-    <Card className="shadow-none" aria-labelledby="setup-heading">
-      <CardHeader className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <CardTitle id="setup-heading" className="break-words">
-            {allDone
-              ? "You’re set up"
-              : done.class && className
-                ? `Get ${className} ready`
-                : "Get your first class ready"}
-          </CardTitle>
-          <span className="text-xs font-medium tabular-nums text-muted-foreground">
-            {completed} of 4 done
-          </span>
-        </div>
-        {allDone ? (
-          <CardDescription>
-            Your class is running on Scorpio. The Gradebook has the scores, and Misconceptions shows
-            what to reteach.
-          </CardDescription>
-        ) : (
-          <ol
-            className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
-            aria-label="Setup steps"
-          >
-            {steps.map((step, i) => {
-              const isDone = done[step.key];
-              const isNext = step.key === next;
-              return (
-                <li
-                  key={step.key}
-                  className={cn(
-                    "flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors",
-                    isDone
-                      ? "border-border/60 bg-muted/30 text-muted-foreground"
-                      : isNext
-                        ? "border-primary/40 bg-primary/5 font-medium text-foreground"
-                        : "border-border/50 text-muted-foreground/75",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex size-4.5 shrink-0 items-center justify-center rounded-full text-[10px] font-medium tabular-nums",
-                      isDone
-                        ? "bg-green-600 text-white"
-                        : isNext
-                          ? "border border-foreground text-foreground"
-                          : "border border-border text-muted-foreground",
-                    )}
-                  >
-                    {isDone ? <Check className="size-3" aria-hidden /> : i + 1}
-                  </span>
-                  <span className="truncate">
-                    {step.title}
-                    <span className="sr-only">{isDone ? " (done)" : isNext ? " (next)" : ""}</span>
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </CardHeader>
-      <CardContent>
+    <section
+      aria-label="Classroom setup"
+      className="grid gap-7 rounded-[22px] bg-card/95 p-5 sm:p-7 lg:grid-cols-[1.23fr_1fr] lg:gap-10"
+    >
+      <div className="self-center">
+        <p className="text-sm font-medium text-muted-foreground">
+          Classroom setup · {completed} of 4 complete
+        </p>
         <AnimatePresence mode="wait" initial={false}>
-          {allDone ? (
-            <motion.div
-              key="setup-done"
-              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={{ duration: reduce ? 0.1 : 0.18, ease: EASE_OUT }}
-              className="flex flex-wrap gap-2"
-            >
-              <Button asChild size="sm">
-                <Link href="/teacher/grades">Open Gradebook</Link>
-              </Button>
-              <Button size="sm" variant="outline" onClick={onDismiss}>
-                Hide this
-              </Button>
-            </motion.div>
-          ) : (
-            steps
-              .filter((step) => step.key === next)
-              .map((step) => (
-                <motion.div
-                  key={step.key}
-                  initial={reduce ? { opacity: 0 } : { opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                  transition={{ duration: reduce ? 0.1 : 0.18, ease: EASE_OUT }}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/20 px-4 py-3"
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="text-sm font-medium text-foreground">Next: {step.title}</p>
-                    <p className="break-words text-sm text-muted-foreground">{step.detail}</p>
-                  </div>
-                  {step.actions && <div className="flex flex-wrap gap-2">{step.actions}</div>}
-                </motion.div>
-              ))
-          )}
+          <motion.div
+            key={current.key}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduce ? 0 : 0.15, ease: EASE_OUT }}
+          >
+            <h2 className="mt-3 text-2xl font-semibold tracking-tight">{current.title}</h2>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+              {current.detail}
+            </p>
+            {current.actions && (
+              <div className="mt-5 flex flex-wrap gap-2 max-sm:[&>*]:min-h-10 max-sm:[&>*]:flex-auto">
+                {current.actions}
+              </div>
+            )}
+          </motion.div>
         </AnimatePresence>
-      </CardContent>
-    </Card>
+      </div>
+      <ol className="grid gap-3 border-t pt-5 lg:border-t-0 lg:border-l lg:py-2 lg:pl-8">
+        {steps.map(({ key, title }, i) => (
+          <li
+            key={key}
+            aria-current={key === next ? "step" : undefined}
+            className={cn(
+              "flex items-center gap-3 text-sm",
+              key === next ? "font-semibold" : "text-muted-foreground",
+            )}
+          >
+            <span
+              className={cn(
+                "grid size-7 shrink-0 place-items-center rounded-full text-xs",
+                done[key]
+                  ? "bg-accent text-accent-foreground"
+                  : key === next
+                    ? "bg-primary text-primary-foreground"
+                    : "border",
+              )}
+            >
+              {done[key] ? <Check className="size-4" aria-label="Completed" /> : i + 1}
+            </span>
+            {title}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

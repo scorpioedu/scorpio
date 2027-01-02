@@ -27,7 +27,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { AssignmentDefaultsFields } from "@/components/teacher/assignment-defaults-fields";
 import { BASE_ASSIGNMENT_DEFAULTS, type AssignmentDefaults } from "@/lib/assignment-defaults";
@@ -79,8 +78,8 @@ function newClassCode() {
  * so a class made or changed on one shows the same way on the other.
  *
  * The caller owns the class list (it loads it with its other data) and renders the pieces:
- * `createButton` (the New class button and its dialog), `rows` (one <li> per class, plus the
- * archived toggle) and `dialogs` (class settings).
+ * `createButton` (the New class button), `rows` (one <li> per class, plus the
+ * archived toggle) and `dialogs` (creation and class settings).
  */
 export function useClassManager({
   classes,
@@ -162,15 +161,23 @@ export function useClassManager({
   }
 
   const createButton = (
+    <Button
+      size="sm"
+      className="h-8 text-xs max-md:h-10"
+      disabled={!canCreate}
+      onClick={() => changeDialog(true)}
+      aria-haspopup="dialog"
+    >
+      <ClickIcon icon={AnimatedCirclePlus} className="size-3.5" />
+      New class
+    </Button>
+  );
+
+  // The setup checklist can open this dialog while the Classes tab is unmounted.
+  const createDialog = (
     <Dialog open={dialogOpen} onOpenChange={changeDialog}>
-      <DialogTrigger asChild>
-        <Button size="sm" className="h-7 text-xs" disabled={!canCreate}>
-          <ClickIcon icon={AnimatedCirclePlus} className="size-3.5" />
-          New class
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <DialogHeader className="shrink-0 border-b px-5 py-4 pr-12 text-left sm:pl-6">
           <DialogTitle>New class</DialogTitle>
           <DialogDescription>
             {onPaper
@@ -178,7 +185,7 @@ export function useClassManager({
               : "Students join with the class code or the invite link."}
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-4">
+        <div className="min-h-0 space-y-5 overflow-y-auto overscroll-contain p-5 sm:p-6">
           <div className="space-y-2">
             <Label>How students do the work</Label>
             <ClassModeChoice id="new-class-mode" onPaper={onPaper} onChange={setOnPaper} />
@@ -259,11 +266,11 @@ export function useClassManager({
           </div>
         </div>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="max-h-20 overflow-y-auto px-5 pb-3 text-sm text-destructive">
             {error}
           </p>
         )}
-        <DialogFooter>
+        <DialogFooter className="shrink-0 border-t px-5 py-3 sm:px-6">
           <StatefulButton
             onClick={create}
             disabled={creating || !name.trim() || (!onPaper && !code.trim())}
@@ -285,7 +292,7 @@ export function useClassManager({
       .map((c) => (
         <li
           key={c.id}
-          className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-muted/30"
+          className="flex items-center justify-between gap-2 rounded-xl px-1 py-3 transition-colors hover:bg-muted/30 sm:px-3"
         >
           <div className="min-w-0">
             <p className="break-words text-sm font-medium text-foreground">
@@ -301,10 +308,12 @@ export function useClassManager({
               className={
                 c.onPaper
                   ? "hidden"
-                  : "mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground"
+                  : "mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground"
               }
             >
-              <span className="font-mono font-medium text-foreground/80">{c.code}</span>
+              <span className="min-w-0 select-all break-all font-mono font-medium text-foreground/80">
+                {c.code}
+              </span>
               <CopyButton
                 onCopy={() => copyClassInvite(c, false)}
                 label={`Copy class code for ${c.name}`}
@@ -313,7 +322,7 @@ export function useClassManager({
                 iconClassName="size-3"
                 variant="ghost"
                 size="icon-sm"
-                className="size-6 text-muted-foreground hover:text-foreground"
+                className="size-8 max-md:size-10 text-muted-foreground hover:text-foreground"
               />
               <CopyButton
                 onCopy={() => copyClassInvite(c, true)}
@@ -324,18 +333,18 @@ export function useClassManager({
                 iconClassName="size-3"
                 variant="ghost"
                 size="icon-sm"
-                className="size-6 text-muted-foreground hover:text-foreground"
+                className="size-8 max-md:size-10 text-muted-foreground hover:text-foreground"
               />
             </div>
           </div>
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 text-xs text-muted-foreground hover:text-foreground"
+            className="h-9 max-md:size-11 max-md:p-0 text-xs text-muted-foreground hover:text-foreground"
             aria-label={`Settings for ${c.name}`}
             onClick={() => setSettingsFor(c.id)}
           >
-            <Settings2 className="size-3.5" /> Settings
+            <Settings2 className="size-4" /> <span className="max-md:sr-only">Settings</span>
           </Button>
         </li>
       )),
@@ -355,7 +364,7 @@ export function useClassManager({
   ];
 
   const editing = classes.find((c) => c.id === settingsFor);
-  const dialogs = editing ? (
+  const settingsDialog = editing ? (
     <ClassSettingsDialog
       key={editing.id}
       value={{ ...editing, archived: !!editing.archivedAt }}
@@ -384,5 +393,11 @@ export function useClassManager({
     />
   ) : null;
 
+  const dialogs = (
+    <>
+      {createDialog}
+      {settingsDialog}
+    </>
+  );
   return { createButton, rows, dialogs, openCreate: () => changeDialog(true) };
 }

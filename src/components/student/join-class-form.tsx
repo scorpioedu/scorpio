@@ -39,9 +39,12 @@ export function JoinClassForm({ onJoined }: { onJoined?: () => void }) {
         invalidateStudentPortalCache(user.uid);
       }
       setCode("");
-      toast.success("You’re in. Your class is loading.");
-      confetti(from);
-      onJoined?.();
+      // Home has its own welcome dialog. Avoid a second burst and toast over its text.
+      if (onJoined) onJoined();
+      else {
+        toast.success("You’re in. Your class is loading.");
+        confetti(from);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not join. Try again.");
     } finally {

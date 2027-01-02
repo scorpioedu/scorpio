@@ -1,5 +1,6 @@
 "use client";
 
+import { StudentHomeSkeleton } from "./student/home-skeleton";
 import { TeacherTableLoading } from "./teacher/table-loading";
 import { Skeleton } from "./ui/skeleton";
 import { usePathname } from "next/navigation";
@@ -58,7 +59,9 @@ export function PortalLoading({
         ? "list"
         : (layouts[section === "study" && detail ? detail : section || portal] ?? "list");
   const body =
-    portal === "teacher" && !detail && (section === "grades" || section === "assignments") ? (
+    portal === "student" && !section ? (
+      <StudentHomeSkeleton />
+    ) : portal === "teacher" && !detail && (section === "grades" || section === "assignments") ? (
       <TeacherTableLoading gradebook={section === "grades"} />
     ) : (
       <RouteLoading

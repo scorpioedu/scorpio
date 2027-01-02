@@ -172,7 +172,7 @@ export function NotificationsInbox({
           onCloseAutoFocus={(event) => {
             if (activeItem) event.preventDefault();
           }}
-          className="w-[min(25rem,calc(100vw-1rem))] overflow-hidden rounded-2xl border border-border bg-popover p-0 text-popover-foreground shadow-2xl dark:ring-1 dark:ring-white/10"
+          className="w-[min(25rem,calc(100vw-1rem))] overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-0 text-popover-foreground shadow-2xl dark:ring-1 dark:ring-white/10"
         >
           <Tabs
             value={filter}
@@ -374,11 +374,13 @@ export function NotificationsInbox({
       </Popover>
 
       <Dialog open={activeItem !== null} onOpenChange={(next) => !next && setActiveItem(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain [overflow-wrap:anywhere] sm:max-w-md">
           {activeItem && (
             <>
               <DialogHeader>
-                <DialogTitle className="text-base">{activeItem.title}</DialogTitle>
+                <DialogTitle className="px-4 text-base leading-snug sm:pl-0">
+                  {activeItem.title}
+                </DialogTitle>
                 <DialogDescription className="text-xs">
                   {activeItem.kind === "support_reply"
                     ? `The Scorpio team · ${formatNotificationTime(activeItem.createdAt)}`

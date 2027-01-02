@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { TeacherSidebar } from "@/components/teacher-sidebar";
-import { TeacherDashboardContent } from "@/components/teacher/dashboard-content";
+import { submissionActivity } from "@/lib/submission-activity";
+import { SubmissionAvatar, TeacherDashboardContent } from "@/components/teacher/dashboard-content";
 import { TeacherPageHeader } from "@/components/teacher/workspace";
 import { SectionTabs, sectionForPath } from "@/components/teacher/section-tabs";
 import { Badge } from "@/components/ui/badge";
@@ -359,7 +360,7 @@ export function WorkspacePreview() {
                 <div className="space-y-6">
                   <TeacherPageHeader
                     title="Home"
-                    description="Review submissions, manage physics sections, and track assignment progress."
+                    description={`${courses.length} classes · ${students.length} students · ${assignments.length} assignments`}
                   >
                     <RundownDialog
                       title="Teacher Portal Guide"
@@ -402,6 +403,10 @@ export function WorkspacePreview() {
                   </TeacherPageHeader>
 
                   <TeacherDashboardContent
+                    sample={submissionActivity(
+                      submissions,
+                      Math.max(...submissions.map((s) => Date.parse(s.submittedAt)), 0),
+                    )}
                     stats={{
                       totalAssignments: assignments.length,
                       totalStudents: students.length,
@@ -428,9 +433,10 @@ export function WorkspacePreview() {
                         return (
                           <li
                             key={sub.id}
-                            className="flex items-center justify-between gap-3 px-5 py-3 text-sm"
+                            className="flex items-center justify-between gap-3 py-4 text-sm"
                           >
-                            <div className="min-w-0">
+                            <SubmissionAvatar name={st?.name || "Student"} />
+                            <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2">
                                 <p className="font-medium truncate">{st?.name || "Student"}</p>
                                 {(sub.unfocusCount ?? 0) > 0 && (
@@ -444,7 +450,7 @@ export function WorkspacePreview() {
                               </p>
                             </div>
                             <Button
-                              variant="outline"
+                              variant="ghost"
                               size="sm"
                               className="h-8 shrink-0 text-xs cursor-pointer"
                               onClick={() => openSubmissionInTerminal(sub.id)}
@@ -467,12 +473,12 @@ export function WorkspacePreview() {
                           View all
                         </Button>
                       ),
-                      rows: assignments.slice(0, 4).map((assignment) => (
+                      rows: assignments.slice(0, 3).map((assignment) => (
                         <li key={assignment.id}>
                           <button
                             type="button"
                             onClick={() => openAssignmentDetails(assignment.id)}
-                            className="w-full text-left flex items-center justify-between gap-3 px-5 py-3 text-sm hover:bg-muted/50 transition-colors cursor-pointer"
+                            className="w-full text-left flex items-center justify-between gap-3 py-4 text-sm hover:bg-muted/50 transition-colors cursor-pointer"
                           >
                             <div className="min-w-0">
                               <p className="font-medium truncate">{assignment.title}</p>

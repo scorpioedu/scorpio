@@ -346,11 +346,13 @@ export function ClassSettingsDialog({
     <>
       <Dialog open={open} onOpenChange={reset}>
         <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 p-0 sm:max-w-xl">
-          <DialogHeader className="border-b px-6 py-4">
+          <DialogHeader className="border-b px-5 py-4 pr-12 text-left">
             <DialogTitle>Class settings</DialogTitle>
-            <DialogDescription>{value.name}</DialogDescription>
+            <DialogDescription className="line-clamp-2 [overflow-wrap:anywhere]">
+              {value.name}
+            </DialogDescription>
           </DialogHeader>
-          <div className="min-h-0 flex-1 divide-y overflow-y-auto px-6">
+          <div className="min-h-0 flex-1 divide-y overflow-y-auto overscroll-contain px-4 sm:px-6">
             <Section title="Details">
               <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
                 <div className="space-y-1.5">
@@ -483,7 +485,9 @@ export function ClassSettingsDialog({
               description="Students join the class with this code. A new code stops the old one working; students already in the class stay in it."
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-mono text-sm font-semibold tracking-wide">{value.code}</p>
+                <p className="min-w-0 break-all font-mono text-sm font-semibold tracking-wide">
+                  {value.code}
+                </p>
                 <Button
                   variant="outline"
                   size="sm"
@@ -536,7 +540,7 @@ export function ClassSettingsDialog({
               </div>
             </Section>
           </div>
-          <DialogFooter className="border-t px-6 py-4">
+          <DialogFooter className="shrink-0 flex-row justify-end border-t px-4 py-3 sm:px-6">
             <Button variant="outline" onClick={() => reset(false)}>
               Close
             </Button>
@@ -551,32 +555,36 @@ export function ClassSettingsDialog({
         </DialogContent>
       </Dialog>
       <Dialog open={confirm === "ai"} onOpenChange={(o) => !o && setConfirm("")}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Turn on Raise for this class?</DialogTitle>
-            <DialogDescription>
-              Students in &ldquo;{value.name}&rdquo; will be able to ask an AI assistant for hints
-              and explanations. Before you turn it on:
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="space-y-2.5 text-sm">
-            {RAISE_CAUTIONS.map(({ title, text }) => (
-              <li key={title} className="flex gap-2.5">
-                <span
-                  aria-hidden
-                  className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/60"
-                />
-                <span>
-                  <span className="font-medium text-foreground">{title}</span>{" "}
-                  <span className="text-muted-foreground">{text}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="text-xs text-muted-foreground">
-            Raise stays optional for students, and you can turn it off here at any time.
-          </p>
-          <DialogFooter>
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-5 [overflow-wrap:anywhere]">
+            <DialogHeader>
+              <DialogTitle className="px-4 leading-snug sm:pl-0">
+                Turn on Raise for this class?
+              </DialogTitle>
+              <DialogDescription>
+                Students in &ldquo;{value.name}&rdquo; will be able to ask an AI assistant for hints
+                and explanations. Before you turn it on:
+              </DialogDescription>
+            </DialogHeader>
+            <ul className="space-y-2.5 text-sm">
+              {RAISE_CAUTIONS.map(({ title, text }) => (
+                <li key={title} className="flex gap-2.5">
+                  <span
+                    aria-hidden
+                    className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/60"
+                  />
+                  <span>
+                    <span className="font-medium text-foreground">{title}</span>{" "}
+                    <span className="text-muted-foreground">{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-xs text-muted-foreground">
+              Raise stays optional for students, and you can turn it off here at any time.
+            </p>
+          </div>
+          <DialogFooter className="shrink-0 border-t px-4 py-3">
             <Button variant="outline" onClick={() => setConfirm("")}>
               Keep it off
             </Button>
@@ -592,28 +600,32 @@ export function ClassSettingsDialog({
         </DialogContent>
       </Dialog>
       <Dialog open={confirm === "paper"} onOpenChange={(o) => !o && setConfirm("")}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Switch this class to paper?</DialogTitle>
-            <DialogDescription>
-              &ldquo;{value.name}&rdquo; will be locked to worksheets until you switch it back.
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="space-y-2.5 text-sm">
-            {PAPER_SWITCH_POINTS.map(({ title, text }) => (
-              <li key={title} className="flex gap-2.5">
-                <span
-                  aria-hidden
-                  className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/60"
-                />
-                <span>
-                  <span className="font-medium text-foreground">{title}</span>{" "}
-                  <span className="text-muted-foreground">{text}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          <DialogFooter>
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-5 [overflow-wrap:anywhere]">
+            <DialogHeader>
+              <DialogTitle className="px-4 leading-snug sm:pl-0">
+                Switch this class to paper?
+              </DialogTitle>
+              <DialogDescription>
+                &ldquo;{value.name}&rdquo; will be locked to worksheets until you switch it back.
+              </DialogDescription>
+            </DialogHeader>
+            <ul className="space-y-2.5 text-sm">
+              {PAPER_SWITCH_POINTS.map(({ title, text }) => (
+                <li key={title} className="flex gap-2.5">
+                  <span
+                    aria-hidden
+                    className="mt-2 size-1.5 shrink-0 rounded-full bg-muted-foreground/60"
+                  />
+                  <span>
+                    <span className="font-medium text-foreground">{title}</span>{" "}
+                    <span className="text-muted-foreground">{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <DialogFooter className="shrink-0 border-t px-4 py-3">
             <Button variant="outline" onClick={() => setConfirm("")}>
               Keep it online
             </Button>

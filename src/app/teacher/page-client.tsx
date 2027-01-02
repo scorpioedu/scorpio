@@ -14,6 +14,7 @@ import {
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { db, updateUserProfile } from "@/lib/firebase";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/contexts/auth-context";
 import {
   useSelectedClass,
@@ -25,11 +26,22 @@ import {
   loadTeacherNetwork,
 } from "@/lib/teacher-portal-cache";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, Upload, PackageCheck, ShieldCheck } from "lucide-react";
+import {
+  PlusCircle,
+  Upload,
+  PackageCheck,
+  ShieldCheck,
+  FileText,
+  ChevronRight,
+  CheckCircle2,
+  X,
+  ArrowUpRight,
+} from "lucide-react";
 import { ClickIcon } from "@/components/ui/click-icon";
 import { ArrowRightIcon as AnimatedArrowRight } from "@animateicons/react/lucide/arrow-right-icon";
 import { CirclePlusIcon as AnimatedCirclePlus } from "@animateicons/react/lucide/circle-plus-icon";
 import Link from "next/link";
+import { homeRowLink } from "@/components/dashboard/home-row";
 import { NAV_ICONS } from "@/components/nav-icons";
 import { useRouter } from "next/navigation";
 import { isCurrentAssignment, timeOf } from "@/lib/assignment-listing";
@@ -42,7 +54,7 @@ import {
   type SetupProgress,
 } from "@/components/teacher/setup-checklist";
 import { TeacherPageHeader } from "@/components/teacher/workspace";
-import { InviteColleagueCard } from "@/components/teacher/invite-colleague-card";
+
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   chunk,
@@ -52,6 +64,7 @@ import {
 } from "@/lib/count-math";
 import {
   TeacherDashboardContent,
+  SubmissionAvatar,
   type TeacherDashboardStats,
 } from "@/components/teacher/dashboard-content";
 import {
@@ -115,10 +128,7 @@ async function firstPendingSubmissions(chunks: string[][], wanted: number): Prom
   for (const ids of chunks) {
     let cursor: QueryDocumentSnapshot | undefined;
     while (found.length < wanted) {
-      const base = [
-        collection(db, "submissions"),
-        where("assignmentId", "in", ids),
-      ] as const;
+      const base = [collection(db, "submissions"), where("assignmentId", "in", ids)] as const;
       const snap = await getDocs(
         cursor
           ? query(...base, startAfter(cursor), limit(pageSize))
@@ -435,7 +445,10 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
     setRetry((value) => value + 1);
   }
 
-  const firstClass = activeCourses[0];
+  const firstClass =
+    activeCourses.find((c) => !c.onPaper && classAssignmentIds.includes(c.id)) ??
+    activeCourses.find((c) => !c.onPaper) ??
+    activeCourses[0];
   const hasClassAssignment = activeCourses.some((course) => classAssignmentIds.includes(course.id));
   const networkName = network?.id === networkId ? network?.name : null;
 
@@ -449,7 +462,7 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
   };
   const setupState = setupOverride ?? profile?.preferences?.setupChecklist;
   const setupUnfinished = setupSteps(setupProgress).next !== null;
-  const showSetup = setupUnfinished || setupState === "started";
+  const showCompletion = !setupUnfinished && setupState === "started" && !firstClass?.onPaper;
 
   // Remember that this teacher saw the card unfinished, so they get its finished state later.
   const uid = user?.uid;
@@ -475,11 +488,68 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
     });
   }
 
+  const mobile = useIsMobile();
+  const greeting =
+    "Welcome, " +
+    ((profile?.displayName || user?.displayName || "").trim().split(/\s+/)[0] || "teacher");
+  const summary = dataReady
+    ? `${activeCourses.length} ${activeCourses.length === 1 ? "class" : "classes"} · ${stats.totalStudents} ${stats.totalStudents === 1 ? "student" : "students"} · ${stats.totalAssignments} ${stats.totalAssignments === 1 ? "assignment" : "assignments"}`
+    : undefined;
+  const error = setupError || networkError || classesError;
+  if (!error && (!profile || !dataReady || (networkId && !networkName))) {
+    return <RouteLoading layout="dashboard" heading label="Loading teacher home…" />;
+  }
+  const setupPanel = error ? (
+    <Card className="shadow-none">
+      <CardHeader>
+        <CardTitle>Couldn’t load your setup</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Button variant="outline" onClick={retrySetup}>
+          Try again
+        </Button>
+      </CardContent>
+    </Card>
+  ) : !networkId ? (
+    <Card className="shadow-none">
+      <CardHeader>
+        <CardTitle>Set up your Network</CardTitle>
+        <CardDescription>
+          Create or join a Network to start teaching and share resources with colleagues.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <Button asChild>
+          <Link href="/teacher/network">Set up your Network</Link>
+        </Button>
+      </CardContent>
+    </Card>
+  ) : setupUnfinished && !firstClass?.onPaper ? (
+    <SetupChecklist
+      progress={setupProgress}
+      className={firstClass?.name}
+      classId={firstClass?.id}
+      onCreateClass={classManager.openCreate}
+      onCopyLink={async () => !!firstClass && copyClassInvite(firstClass, true)}
+      onCopyCode={async () => !!firstClass && copyClassInvite(firstClass, false)}
+    />
+  ) : null;
+  const completionNotice = !error && networkId && showCompletion && (
+    <button
+      type="button"
+      onClick={() => saveSetupState("done")}
+      aria-label="Dismiss setup complete"
+      className="inline-flex items-center gap-1.5 text-xs transition-colors hover:text-foreground"
+    >
+      <CheckCircle2 className="size-4 text-accent-foreground" /> Setup complete{" "}
+      <X className="size-3.5" />
+    </button>
+  );
   return (
     <div className="space-y-6">
       <TeacherPageHeader
-        title="Home"
-        description={`Welcome, ${(profile?.displayName || user?.displayName || "").trim().split(/\s+/)[0] || "teacher"}.`}
+        title={mobile ? greeting : "Home"}
+        description={mobile ? summary : undefined}
       >
         <RundownDialog
           triggerLabel="Guide"
@@ -488,7 +558,7 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
             {
               title: "1. Home",
               description:
-                "What needs you today: work waiting to be graded, recent assignments, your classes and their join codes, and the setup steps for a new term.",
+                "Grade submissions, open recent assignments, or choose My classes to copy a join code and manage class settings.",
               icon: NAV_ICONS.home,
             },
             {
@@ -553,165 +623,132 @@ export default function TeacherDashboard({ onLoaded }: { onLoaded?: () => void }
           </Link>
         </Button>
       </TeacherPageHeader>
-
-      {setupError || networkError || classesError ? (
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle>Couldn’t load your setup</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Button variant="outline" onClick={retrySetup}>
-              Try again
-            </Button>
-          </CardContent>
-        </Card>
-      ) : !profile || (networkId && (!networkName || !dataReady)) ? (
-        <RouteLoading layout="compact" label="Loading your classroom setup…" />
-      ) : !networkId ? (
-        <Card className="shadow-none">
-          <CardHeader>
-            <CardTitle>Set up your Network</CardTitle>
-            <CardDescription>
-              Create or join a Network to start teaching and share resources with colleagues.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild>
-              <Link href="/teacher/network">Set up your Network</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      ) : showSetup && !firstClass?.onPaper ? (
-        <SetupChecklist
-          progress={setupProgress}
-          className={firstClass?.name}
-          classId={firstClass?.id}
-          onCreateClass={classManager.openCreate}
-          onCopyLink={async () => !!firstClass && copyClassInvite(firstClass, true)}
-          onCopyCode={async () => !!firstClass && copyClassInvite(firstClass, false)}
-          onDismiss={() => saveSetupState("done")}
-        />
-      ) : null}
-
-      {networkId && profile && dataReady && !setupError ? <InviteColleagueCard /> : null}
-
-      <TeacherDashboardContent
-        stats={stats}
-        aside={
-          networkName ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-3">
-              <div className="min-w-0">
-                <p className="break-words text-sm font-medium">{networkName}</p>
-                <p className="text-sm text-muted-foreground">
-                  Share teaching resources and collaborate with colleagues.
-                </p>
-              </div>
-              <Button asChild variant="outline" size="sm">
-                <Link href="/teacher/network">Open Department</Link>
-              </Button>
-            </div>
-          ) : undefined
-        }
-        dataReady={dataReady}
-        pending={{
-          action: (
-            <div className="flex items-center gap-2">
-              {stats.pendingSubmissions > 0 && (
-                <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-                  {stats.pendingSubmissions} waiting
-                </span>
-              )}
-              <Button
-                variant="ghost"
-                size="sm"
-                asChild
-                className="h-7 text-xs text-muted-foreground"
-              >
-                <Link href="/teacher/grades?class=all&pending=1">
-                  View in Gradebook <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
-                </Link>
-              </Button>
-            </div>
-          ),
-          rows: pendingGrading.map((submission) => (
-            <li
-              key={submission.id}
-              className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-muted/30 transition-colors"
-            >
-              <div className="min-w-0">
-                <p className="break-words text-sm font-medium text-foreground">
-                  {submission.assignmentTitle}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {submission.studentName || "Student submission"}
-                </p>
-              </div>
-              <Button asChild size="sm" className="h-8 text-xs">
-                <Link
-                  href={`/teacher/submission/grade?id=${submission.id}`}
-                  aria-label={`Grade ${submission.assignmentTitle}`}
-                >
-                  Grade <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
-                </Link>
-              </Button>
-            </li>
-          )),
-        }}
-        assignments={{
-          action: (
-            <Button
-              variant="ghost"
-              size="sm"
-              asChild
-              className="h-7 text-xs text-muted-foreground hover:text-foreground"
-            >
-              <Link href="/teacher/assignments">
-                All Assignments <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
-              </Link>
-            </Button>
-          ),
-          rows: recentAssignments.map((assignment) => (
-            <li key={assignment.id}>
+      {!mobile && (
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:px-1">
+          <div className="min-w-0 [overflow-wrap:anywhere]">
+            <h2 className="text-3xl font-semibold tracking-tight">{greeting}</h2>
+            {summary && <p className="mt-1 text-sm text-muted-foreground">{summary}</p>}
+          </div>
+          {networkName && dataReady && !setupError && (
+            <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+              {completionNotice}
               <Link
-                href={`/teacher/assignment-view?id=${assignment.id}`}
-                className="group flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-muted/30 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                href="/teacher/network"
+                className="inline-flex min-w-0 items-center gap-1.5 [overflow-wrap:anywhere] hover:text-foreground"
+                aria-label={`Open Department: ${networkName}`}
               >
-                <div className="min-w-0">
-                  <span className="block break-words text-sm font-medium text-foreground transition-colors group-hover:text-primary">
-                    {assignment.title || "Untitled"}
-                  </span>
-                  <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {assignmentDueLabel(assignment.dueDate)}
-                  </span>
-                </div>
-                <ClickIcon
-                  icon={AnimatedArrowRight}
-                  aria-hidden="true"
-                  className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
-                />
+                {networkName}
+                <ArrowUpRight className="size-4 shrink-0" />
               </Link>
-            </li>
-          )),
-        }}
-        classes={{
-          action: (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                asChild
-                className="h-7 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <Link href="/teacher/students">
-                  Manage <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
-                </Link>
-              </Button>
-              {classManager.createButton}
             </div>
-          ),
-          rows: classManager.rows,
-        }}
-      />
+          )}
+        </div>
+      )}
+      {mobile && completionNotice}
+      {setupPanel}
+      {!setupError &&
+        !classesError &&
+        (activeCourses.length > 0 || stats.totalAssignments > 0 || archivedClasses.length > 0) && (
+          <TeacherDashboardContent
+            uid={user?.uid}
+            stats={stats}
+            dataReady={dataReady}
+            pending={{
+              action: (
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    asChild
+                    className="h-8 !px-1 text-[13px] max-md:h-10 text-muted-foreground"
+                  >
+                    <Link href="/teacher/grades?class=all&pending=1">
+                      View all <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              ),
+              rows: pendingGrading.map((submission) => (
+                <li key={submission.id}>
+                  <Link
+                    href={`/teacher/submission/grade?id=${submission.id}`}
+                    aria-label={`Grade ${submission.assignmentTitle} for ${submission.studentName || "student"}`}
+                    className={`${homeRowLink} min-h-[72px] gap-3.5 py-3`}
+                  >
+                    <SubmissionAvatar name={submission.studentName || "Student"} />
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 [overflow-wrap:anywhere] text-[15px] font-semibold">
+                        {submission.studentName || "Student submission"}
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 [overflow-wrap:anywhere] text-[13px] text-muted-foreground">
+                        {submission.assignmentTitle}
+                      </p>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-accent-foreground">
+                      Grade <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
+                    </span>
+                  </Link>
+                </li>
+              )),
+            }}
+            assignments={{
+              action: (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  asChild
+                  className="h-8 !px-1 text-[13px] max-md:h-10 text-muted-foreground hover:text-foreground"
+                >
+                  <Link href="/teacher/assignments">
+                    View all <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
+                  </Link>
+                </Button>
+              ),
+              rows: recentAssignments.map((assignment) => (
+                <li key={assignment.id}>
+                  <Link
+                    href={`/teacher/assignment-view?id=${assignment.id}`}
+                    className={`${homeRowLink} min-h-[72px] gap-3.5 py-3`}
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-border/80 bg-card text-muted-foreground transition-colors group-hover:text-accent-foreground">
+                      <FileText aria-hidden className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <span className="line-clamp-2 [overflow-wrap:anywhere] text-[15px] font-medium">
+                        {assignment.title || "Untitled"}
+                      </span>
+                      <span className="mt-0.5 block text-[13px] text-muted-foreground">
+                        {assignmentDueLabel(assignment.dueDate)}
+                      </span>
+                    </div>
+                    <ChevronRight
+                      aria-hidden
+                      className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
+                    />
+                  </Link>
+                </li>
+              )),
+            }}
+            classes={{
+              action: (
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    asChild
+                    className="h-8 !px-1 text-[13px] max-md:h-10 text-muted-foreground hover:text-foreground"
+                  >
+                    <Link href="/teacher/students">
+                      Manage <ClickIcon icon={AnimatedArrowRight} className="size-3.5" />
+                    </Link>
+                  </Button>
+                  {classManager.createButton}
+                </div>
+              ),
+              rows: classManager.rows,
+            }}
+          />
+        )}
 
       {classManager.dialogs}
     </div>

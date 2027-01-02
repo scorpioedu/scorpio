@@ -84,21 +84,24 @@ export function CelebrationDialog({
     <>
       {open && <Confetti />}
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent showCloseButton={false} className="sm:max-w-md overflow-hidden p-0 gap-0">
+        <DialogContent
+          showCloseButton={false}
+          className="z-[301] max-h-[calc(100dvh-2rem)] overflow-x-hidden overflow-y-auto overscroll-contain p-0 gap-0 sm:max-w-md"
+        >
           <div className="h-1 w-full bg-primary" />
-          <div className="px-8 pt-10 pb-8 text-center">
+          <div className="min-w-0 px-5 py-6 text-center [overflow-wrap:anywhere] sm:px-8 sm:pt-10 sm:pb-8">
             <motion.div
               initial={{ scale: 0.6, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ type: "spring", stiffness: 260, damping: 18, delay: 0.1 }}
-              className="mx-auto mb-6 flex size-16 items-center justify-center rounded-full border border-primary/20 bg-accent"
+              className="mx-auto mb-4 flex size-14 sm:mb-6 sm:size-16 items-center justify-center rounded-full border border-primary/20 bg-accent"
             >
               <Logo size={30} className="text-primary" />
             </motion.div>
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-primary">
               {eyebrow}
             </p>
-            <DialogTitle className="mt-3 text-2xl font-semibold tracking-tight">
+            <DialogTitle className="mt-3 text-xl leading-tight sm:text-2xl font-semibold tracking-tight">
               {title}
             </DialogTitle>
             <DialogDescription className="mx-auto mt-3 max-w-xs text-sm leading-relaxed text-muted-foreground">

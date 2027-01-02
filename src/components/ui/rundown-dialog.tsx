@@ -1,28 +1,21 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState, type ElementType } from "react";
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
-  DialogTrigger,
   DialogTitle,
   DialogDescription,
+  DialogTrigger,
   DialogClose,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Sparkles } from "lucide-react";
-import { ClickIcon } from "@/components/ui/click-icon";
-import { ChevronLeftIcon as AnimatedChevronLeft } from "@animateicons/react/lucide/chevron-left-icon";
-import { ChevronRightIcon as AnimatedChevronRight } from "@animateicons/react/lucide/chevron-right-icon";
-import { InfoIcon as AnimatedInfo } from "@animateicons/react/lucide/info-icon";
-import { motion, AnimatePresence } from "framer-motion";
-import { cn } from "@/lib/utils";
+import { ChevronLeft, ChevronRight, Info } from "lucide-react";
 
 interface RundownStep {
   title: string;
   description: string;
-  icon: React.ElementType;
+  icon: ElementType;
   color?: string;
   isSpecial?: boolean;
 }
@@ -38,142 +31,68 @@ export function RundownDialog({
   title,
   triggerLabel = "How Scorpio Works",
 }: RundownDialogProps) {
-  const [currentStep, setCurrentStep] = useState(0);
-  const [open, setOpen] = useState(false);
-
-  const nextStep = () => {
-    if (currentStep < steps.length - 1) {
-      setCurrentStep(currentStep + 1);
-    }
-  };
-
-  const prevStep = () => {
-    if (currentStep > 0) {
-      setCurrentStep(currentStep - 1);
-    }
-  };
-
-  const handleOpenChange = (newOpen: boolean) => {
-    setOpen(newOpen);
-    if (newOpen) setCurrentStep(0);
-  };
-
-  const step = steps[currentStep];
-
+  const [index, setIndex] = useState(0);
+  const current = Math.min(index, steps.length - 1);
+  const step = steps[current];
+  if (!step) return null;
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog
+      onOpenChange={(open) => {
+        if (open) setIndex(0);
+      }}
+    >
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          className="gap-2 cursor-pointer shadow-sm hover:bg-primary/5 transition-all"
-        >
-          <ClickIcon icon={AnimatedInfo} className="h-4 w-4" />
+        <Button variant="outline">
+          <Info aria-hidden />
           {triggerLabel}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-xl p-0 overflow-hidden sm:rounded-3xl border-none shadow-2xl">
-        <DialogTitle className="sr-only">{title}</DialogTitle>
-        <DialogDescription className="sr-only">
-          Step {currentStep + 1} of {steps.length}. {step.title}
-        </DialogDescription>
-        <div className="relative">
-          {/* Progress Bar */}
-          <div className="absolute top-0 left-0 w-full h-1.5 bg-muted/30 z-50">
-            <motion.div
-              className="h-full bg-primary"
-              initial={{ width: 0 }}
-              animate={{ width: `${((currentStep + 1) / steps.length) * 100}%` }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            />
-          </div>
-
-          <div className="p-8 pt-10">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={currentStep}
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -20 }}
-                transition={{ duration: 0.3, ease: "easeInOut" }}
-                className="space-y-6"
-              >
-                <div className="flex items-center justify-between">
-                  <div
-                    className={cn(
-                      "p-3 rounded-2xl bg-primary/10 flex items-center justify-center",
-                      step.isSpecial &&
-                        "bg-primary text-primary-foreground shadow-lg shadow-primary/20",
-                    )}
-                  >
-                    <step.icon className={cn("h-8 w-8", !step.isSpecial && "text-primary")} />
-                  </div>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-muted-foreground/60">
-                    Step {currentStep + 1} of {steps.length}
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <h2
-                    className={cn(
-                      "text-3xl font-black tracking-tight",
-                      step.isSpecial &&
-                        "bg-gradient-to-br from-primary to-primary/60 bg-clip-text text-transparent",
-                    )}
-                  >
-                    {step.title}
-                  </h2>
-                  <p className="text-lg text-muted-foreground leading-relaxed font-medium">
-                    {step.description}
-                  </p>
-                </div>
-
-                {step.isSpecial && (
-                  <div className="p-4 rounded-2xl bg-primary/5 border border-primary/10 flex items-start gap-3">
-                    <Sparkles className="h-5 w-5 text-primary shrink-0 mt-0.5" />
-                    <p className="text-sm text-primary/80 font-semibold italic">
-                      This is what makes Scorpio different from any other platform.
-                    </p>
-                  </div>
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-
-          <DialogFooter className="p-6 pt-0 flex sm:justify-between items-center gap-4">
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+        <div className="flex items-center gap-2 px-5 pt-5 pr-12 text-[13px] text-muted-foreground sm:px-6 sm:pt-6">
+          <step.icon aria-hidden className="size-4 shrink-0 text-accent-foreground" />
+          <DialogTitle className="text-[13px] font-normal">{title}</DialogTitle>
+        </div>
+        <div
+          key={current}
+          aria-live="polite"
+          className="min-h-0 overflow-y-auto overscroll-contain px-5 pt-3 pb-5 sm:px-6"
+        >
+          <h3
+            aria-label={step.title}
+            className="text-xl font-semibold leading-tight tracking-tight"
+          >
+            {step.title.replace(/^\d+\.\s*/, "")}
+          </h3>
+          <DialogDescription className="mt-2 leading-relaxed">{step.description}</DialogDescription>
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t p-4 sm:px-6">
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {current + 1} of {steps.length}
+          </span>
+          <div className="flex gap-1.5">
             <Button
+              size="sm"
               variant="ghost"
-              onClick={prevStep}
-              disabled={currentStep === 0}
-              className="px-4 font-bold rounded-full group transition-all"
+              className="max-md:h-10"
+              disabled={current === 0}
+              onClick={() => setIndex(current - 1)}
             >
-              <ClickIcon
-                icon={AnimatedChevronLeft}
-                className="h-4 w-4 mr-2 group-hover:-translate-x-1 transition-transform"
-              />
+              <ChevronLeft aria-hidden />
               Previous
             </Button>
-
-            <div className="flex-1" />
-
-            {currentStep < steps.length - 1 ? (
-              <Button
-                onClick={nextStep}
-                className="px-6 font-bold rounded-full shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-[0.98] transition-all"
-              >
+            {current < steps.length - 1 ? (
+              <Button size="sm" className="max-md:h-10" onClick={() => setIndex(current + 1)}>
                 Next
-                <ClickIcon
-                  icon={AnimatedChevronRight}
-                  className="h-4 w-4 ml-2 group-hover:translate-x-1 transition-transform"
-                />
+                <ChevronRight aria-hidden />
               </Button>
             ) : (
               <DialogClose asChild>
-                <Button className="px-8 font-black rounded-full shadow-lg shadow-primary/30 hover:scale-[1.05] active:scale-[0.95] transition-all bg-primary">
-                  Start Exploring
+                <Button size="sm" className="max-md:h-10">
+                  Done
                 </Button>
               </DialogClose>
             )}
-          </DialogFooter>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

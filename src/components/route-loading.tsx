@@ -1,3 +1,4 @@
+import { HomeSkeleton, GradingSkeleton } from "@/components/teacher/home-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -118,38 +119,9 @@ function Content({ layout }: { layout: LoadingLayout }) {
         </Panel>
       );
     case "grading":
-      return (
-        <div className="space-y-3 p-5">
-          <div className="flex justify-between">
-            <Skeleton className="h-4 w-1/4" />
-            <Skeleton className="h-4 w-1/5" />
-          </div>
-          <Skeleton className="h-2.5 w-full rounded-full" />
-          <Skeleton className="h-4 w-2/5" />
-        </div>
-      );
+      return <GradingSkeleton />;
     case "dashboard":
-      return (
-        <>
-          <Metrics />
-          <Panel>
-            <Content layout="grading" />
-          </Panel>
-          <div className="grid items-start gap-5 lg:grid-cols-[3fr_2fr]">
-            <div className="grid gap-5">
-              <Panel>
-                <Rows count={2} />
-              </Panel>
-              <Panel>
-                <Rows count={3} />
-              </Panel>
-            </div>
-            <Panel>
-              <Rows count={3} />
-            </Panel>
-          </div>
-        </>
-      );
+      return <HomeSkeleton />;
     case "report":
       return (
         <>
