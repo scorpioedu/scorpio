@@ -11,6 +11,8 @@ export interface RoadmapAssignment {
   curriculumSetKey?: unknown;
   /** The course the set came from. Set keys repeat between courses, so other courses are ignored. */
   curriculumId?: unknown;
+  /** Older sets carry only the AP course, so use it when there is no curriculum id. */
+  apCourse?: unknown;
 }
 
 export interface RoadmapSubmission {
@@ -69,7 +71,9 @@ export function buildStudentRoadmap(
   const byKey = new Map<string, RoadmapAssignment>();
   for (const a of assignments)
     if (
-      (a.curriculumId === undefined || a.curriculumId === curriculum.id) &&
+      (typeof a.curriculumId === "string"
+        ? a.curriculumId === curriculum.id
+        : typeof a.apCourse !== "string" || a.apCourse === curriculum.apCourse) &&
       typeof a.curriculumSetKey === "string" &&
       position.has(a.curriculumSetKey) &&
       !byKey.has(a.curriculumSetKey)

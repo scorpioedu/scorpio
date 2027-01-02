@@ -111,13 +111,13 @@ const SET_LABEL: Record<SetStatus, string> = {
 };
 
 const SET_TONE: Record<SetStatus, string> = {
-  upNext: "text-muted-foreground",
+  upNext: "text-foreground/85",
   assigned: "text-primary",
   needsYou: "text-amber-700 dark:text-amber-400",
   done: "text-green-700 dark:text-green-300",
-  skipped: "text-muted-foreground",
-  unpublished: "text-muted-foreground",
-  planned: "text-muted-foreground",
+  skipped: "text-foreground/85",
+  unpublished: "text-foreground/85",
+  planned: "text-foreground/85",
 };
 
 function UnitPill({ state }: { state: UnitState }) {
@@ -224,7 +224,7 @@ function SetRow({
           )}
           <TopicChips topics={s.set.topics} course={course} />
           {hasClass && (
-            <span className={cn("text-xs font-medium", SET_TONE[status])}>
+            <span className={cn("text-sm font-medium", SET_TONE[status])}>
               {s.paper ? "Done on paper" : canPrint ? "Not printed yet" : SET_LABEL[status]}
             </span>
           )}
@@ -241,7 +241,7 @@ function SetRow({
       </div>
       <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5 text-sm text-foreground/85">
             {s.assigned ? (
               actions.onChangeDue ? (
                 <DueDateChip due={s.dueDate} onChange={(d) => actions.onChangeDue!(s, d)} />

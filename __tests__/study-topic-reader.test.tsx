@@ -76,7 +76,7 @@ describe("GuideReader with Study", () => {
     const out = html(<GuideReader {...props} topicStatus={topicStatus} />);
     // A level meter per topic with a status (its label is for screen readers).
     expect(out).toContain('<span class="sr-only">Strong</span>');
-    expect(out).toContain('<span class="sr-only">New</span>');
+    expect(out).toContain('<span class="sr-only">Not practised</span>');
     // 4.2 is read on the server; this device has no marks.
     expect(out).toMatch(/href="#topic-4-2"[\s\S]*?aria-label="Read"/);
     expect(out).toContain("1 of 4 read");

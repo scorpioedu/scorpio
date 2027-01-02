@@ -150,7 +150,7 @@ function ChipFace({
       <span className="block break-words text-[13px] font-medium leading-snug">
         {setDisplayTitle(ctx.curriculumId, item.s)}
       </span>
-      <span className="block text-[11px] opacity-80">{shortStanding(item, ctx.students)}</span>
+      <span className="block text-[11px] opacity-90">{shortStanding(item, ctx.students)}</span>
     </span>
   );
 }
@@ -568,6 +568,38 @@ export function CourseCalendar({
         </div>
       </div>
 
+      {(actions.onChangeDue || actions.onAssignOn) && (
+        <div className="hidden flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground md:flex">
+          <span className="font-medium text-foreground">Drag to a school day</span>
+          {actions.onChangeDue && <span>Assigned sets move their due date.</span>}
+          {actions.onAssignOn && <span>Planned sets are assigned for that day.</span>}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-5 rounded border border-dashed border-foreground/70" aria-hidden />
+          Planned
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className="h-3 w-5 rounded border border-foreground/70 bg-foreground/20"
+            aria-hidden
+          />
+          Assigned
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <StatusMark status="needsYou" label={false} className="size-3.5" /> Needs you
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <StatusMark status="done" label={false} className="size-3.5" /> Done
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className={cn("h-3 w-5 rounded border border-foreground/70", HATCH)} aria-hidden />{" "}
+          No school
+        </span>
+        <span className="text-foreground/80">Colour indicates the unit.</span>
+      </div>
+
       <DndContext
         sensors={sensors}
         collisionDetection={pointerWithin}
@@ -697,7 +729,10 @@ export function CourseCalendar({
                 "w-40 cursor-grabbing bg-card shadow-xl ring-2 ring-primary",
               )}
             >
-              <ChipFace item={dragging} ctx={ctx} />
+              <div className="min-w-0 space-y-1">
+                <p className="font-semibold">{dragging.key}</p>
+                <p>{dragging.status === "planned" ? "Drop to assign" : "Drop to move due date"}</p>
+              </div>
             </div>
           )}
         </DragOverlay>
@@ -764,7 +799,7 @@ export function CourseCalendar({
                 type="button"
                 onClick={() => setCursor(unitFirstDay(everything, u.unit)!)}
                 className={cn(
-                  "inline-flex max-w-full items-center gap-1.5 rounded-full border border-border py-0.5 pl-1 pr-2.5 transition-colors hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-ring",
+                  "inline-flex max-w-full items-center gap-1.5 rounded-full border border-border py-1 pl-1 pr-2.5 transition-colors hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-ring",
                   shownUnit !== null && shownUnit !== u.unit && "opacity-50",
                 )}
               >
@@ -782,37 +817,6 @@ export function CourseCalendar({
           })}
         </div>
       )}
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            className="h-3 w-5 rounded border border-dashed border-muted-foreground"
-            aria-hidden
-          />
-          Planned
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            className="h-3 w-5 rounded border border-muted-foreground/60 bg-muted-foreground/25"
-            aria-hidden
-          />
-          Assigned
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <StatusMark status="needsYou" label={false} className="size-3.5" /> Needs you
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <StatusMark status="done" label={false} className="size-3.5" /> Done
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className={cn("h-3 w-5 rounded border border-border", HATCH)} aria-hidden /> No
-          school
-        </span>
-        <span className="hidden md:inline">
-          Colour is the unit. Drag a set to another school day: an assigned set moves its due date,
-          a planned one is assigned for that day.
-        </span>
-      </div>
 
       {items.undated.length > 0 && (
         <p className="text-sm text-muted-foreground">

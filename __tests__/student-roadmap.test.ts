@@ -99,6 +99,19 @@ describe("student roadmap", () => {
     expect(r.units[0].state).toBe("current");
   });
 
+  test("other-course sets, including legacy tagged sets, do not count towards the plan", () => {
+    const other = { ...a("1A", "other"), curriculumId: "ap-physics-c-mech" };
+    const legacyOther = { ...a("1B", "legacy"), apCourse: "physics-c-mech" };
+    const own = { ...a("1C", "mine"), apCourse: "physics-1" };
+    const r = buildStudentRoadmap(
+      ID,
+      null,
+      [other, legacyOther, own],
+      [s("other"), s("legacy"), s("mine")],
+    )!;
+    expect(r.units[0]).toMatchObject({ assigned: 1, done: 1 });
+  });
+
   test("a second copy of a set and unknown keys are ignored", () => {
     const r = buildStudentRoadmap(ID, null, [a("1A"), a("1A", "again"), a("9Z")], [s("again")])!;
     expect(r.units[0]).toMatchObject({ assigned: 1, done: 0 });

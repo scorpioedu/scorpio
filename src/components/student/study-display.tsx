@@ -10,7 +10,7 @@ import type { StudyCourse, StudyTopic } from "@/lib/study/catalog";
 import { cn } from "@/lib/utils";
 
 export const LEVEL_LABEL: Record<StudyTopic["level"], string> = {
-  new: "New",
+  new: "Not practised",
   learning: "Learning",
   practised: "Practised",
   strong: "Strong",
@@ -35,7 +35,10 @@ export function LevelMeter({
 }) {
   const filled = LEVEL_BARS[level];
   return (
-    <span className={cn("inline-flex items-center gap-1.5", className)}>
+    <span
+      className={cn("inline-flex items-center gap-1.5", className)}
+      title={showLabel ? undefined : LEVEL_LABEL[level]}
+    >
       <span aria-hidden className="flex items-end gap-0.5">
         {[0, 1, 2].map((i) => (
           <span

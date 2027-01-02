@@ -161,6 +161,7 @@ async function main() {
   if (seed) {
     console.log("[dev:local] Seeding demo accounts and notifications...");
     await runOnce(process.execPath, ["tools/seed-emulator-demo.cjs"], emulatorEnv);
+    await runOnce(process.execPath, ["tools/seed-teacher-demo.cjs"], emulatorEnv);
   }
 
   console.log(`[dev:local] Starting Next.js dev server at http://localhost:${port} ...`);
