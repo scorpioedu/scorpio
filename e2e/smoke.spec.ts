@@ -518,19 +518,36 @@ test("leaving a watched assignment: a moment away is ignored, a real leave gets 
 
 test.describe("student session in another time zone", () => {
   test.use({ timezoneId: "Asia/Tokyo" });
-  test("the seeded page hydrates before showing the student's local greeting", async ({ page }) => {
+  test("student Home hydrates before showing a deadline in the student's time zone", async ({
+    page,
+  }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await signInOnPage(page, "student", STUDENT);
-    const greeting = page.getByText(/^Good (morning|afternoon|evening), Demo\./);
-    await expect(greeting).toBeVisible();
-    const response = await page.reload();
-    expect((await response!.text()).match(/Hello, (?:Student|Demo)\./)?.[0]).toBeTruthy();
-    await expect(greeting).toBeVisible();
-    const hour = await page.evaluate(() => new Date().getHours());
-    const period = hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
-    await expect(greeting).toHaveText(`Good ${period}, Demo.`);
-    expect(errors).toEqual([]);
+    const assignment = emulatorDb().doc("assignments/demo-kinematics-raise");
+    const original = (await assignment.get()).get("dueDate");
+    // 18:00 UTC is already the following day in Tokyo.
+    const due = new Date();
+    due.setUTCDate(due.getUTCDate() + 5);
+    due.setUTCHours(18, 0, 0, 0);
+    const date = due.toLocaleDateString("en-US", {
+      timeZone: "Asia/Tokyo",
+      month: "short",
+      day: "numeric",
+    });
+    const deadline = page.locator("[data-student-home]").getByText("Due " + date, { exact: true });
+    await assignment.update({ dueDate: due });
+    try {
+      await signInOnPage(page, "student", STUDENT);
+      await expect(deadline).toBeVisible();
+      const response = await page.reload();
+      const html = await response!.text();
+      expect(html).toContain("Loading student home");
+      expect(html).not.toContain("Due " + date);
+      await expect(deadline).toBeVisible();
+      expect(errors).toEqual([]);
+    } finally {
+      await assignment.update({ dueDate: original });
+    }
   });
 });
 
