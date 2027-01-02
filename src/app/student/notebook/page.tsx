@@ -166,6 +166,11 @@ function formatUpdatedAt(ts: Timestamp | null): string {
 
 export default function NotebookPage() {
   const { user } = useAuth();
+  return <NotebookWorkspace key={user?.uid ?? "signed-out"} />;
+}
+
+function NotebookWorkspace() {
+  const { user } = useAuth();
   // Raise help shows only where the teacher has turned Raise on for the class.
   const aiOn = useStudentAi() === true;
 
@@ -185,6 +190,8 @@ export default function NotebookPage() {
   const [isLocked, setIsLocked] = useState(false);
   const [orgData, setOrgData] = useState<Partial<Organization> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [studentUsage, setStudentUsage] = useState<number>(0);
   const [showCopilot, setShowCopilot] = useState(false);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -225,6 +232,16 @@ export default function NotebookPage() {
     if (!user) return;
 
     let cancelled = false;
+    let settingUp = false;
+    let listFound = false;
+    const firstNotebookId = defaultNotebookId(user.uid);
+    const timeout = window.setTimeout(() => {
+      if (cancelled) return;
+      setLoading(false);
+      setLoadError(
+        "Your notebook is taking longer than expected to load. Check your connection and try again.",
+      );
+    }, 12_000);
     const unsubscribers: Array<() => void> = [];
 
     async function fetchOrgSettings() {
@@ -262,82 +279,89 @@ export default function NotebookPage() {
           // A local create appears in the list before the server can authorize a direct
           // document listener. Wait for the write acknowledgement before selecting it.
           if (cancelled || snapshot.metadata.hasPendingWrites) return;
-          if (snapshot.empty && snapshot.metadata.fromCache) return;
-          const handleSnapshot = async () => {
-            const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as Notebook);
+          const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }) as Notebook);
 
-            if (list.length === 0) {
+          if (!list.length) {
+            // An empty offline cache is not evidence that the student has no notebooks.
+            if (snapshot.metadata.fromCache || settingUp) return;
+            if (listFound) {
+              listFound = false;
+              setNotebooks([]);
+              setActiveNotebookId(null);
+            }
+            settingUp = true;
+            void (async () => {
               try {
-                const oldRef = doc(db, "notebooks", user.uid);
-                const oldSnap = await getDoc(oldRef);
-
-                if (oldSnap.exists()) {
-                  const oldData = oldSnap.data();
-                  if (!oldData.studentId) {
-                    const newRef = doc(collection(db, "notebooks"));
-                    await setDoc(newRef, {
-                      title: "Initial Notebook",
-                      content: oldData.content || "",
-                      studentId: user.uid,
-                      createdAt: oldData.createdAt || serverTimestamp(),
-                      updatedAt: oldData.updatedAt || serverTimestamp(),
-                    });
-                    await updateDoc(oldRef, {
-                      studentId: user.uid,
-                      title: "Initial Notebook Migration",
-                    });
-                    return;
-                  }
-                } else {
-                  const newRef = doc(db, "notebooks", defaultNotebookId(user.uid));
-                  await setDoc(newRef, {
-                    title: "My Research Notebook",
-                    content: "",
-                    studentId: user.uid,
-                    createdAt: serverTimestamp(),
-                    updatedAt: serverTimestamp(),
-                  });
+                const oldSnap = await getDoc(doc(db, "notebooks", user.uid));
+                if (cancelled || listFound) return;
+                const oldData = oldSnap.data();
+                if (oldData?.studentId) {
+                  setLoading(false);
+                  setLoadError("Your notebook could not be opened. Try loading it again.");
+                  window.clearTimeout(timeout);
                   return;
                 }
+                // The rules prohibit updating createdAt. A server timestamp here makes this
+                // create fail safely if a concurrent attempt has already created the stable id.
+                // The legacy document (including its original timestamps) is left intact.
+                await setDoc(doc(db, "notebooks", firstNotebookId), {
+                  title: oldSnap.exists() ? "Initial Notebook" : "My Research Notebook",
+                  content: oldData?.content || "",
+                  studentId: user.uid,
+                  createdAt: serverTimestamp(),
+                  updatedAt: serverTimestamp(),
+                });
               } catch (err) {
-                console.error("Migration/Setup error:", err);
+                if (cancelled || listFound) return;
+                console.error("Notebook setup failed:", err);
+                window.clearTimeout(timeout);
                 setLoading(false);
+                setLoadError("We could not set up your notebook. Try again.");
+              } finally {
+                settingUp = false;
               }
-            } else {
-              list.sort((a, b) => {
-                const aMs = a.updatedAt?.toMillis?.() ?? 0;
-                const bMs = b.updatedAt?.toMillis?.() ?? 0;
-                return bMs - aMs;
-              });
-              setNotebooks(list);
+            })();
+            return;
+          }
 
-              if (list.length > 0) {
-                setActiveNotebookId((prev) => prev ?? list[0].id);
-              }
-              setLoading(false);
-            }
-          };
-
-          handleSnapshot();
+          listFound = true;
+          list.sort((a, b) => (b.updatedAt?.toMillis?.() ?? 0) - (a.updatedAt?.toMillis?.() ?? 0));
+          setNotebooks(list);
+          setActiveNotebookId((prev) => (list.some((nb) => nb.id === prev) ? prev : list[0].id));
+          window.clearTimeout(timeout);
+          setLoadError(null);
+          setLoading(false);
         },
         (error) => {
+          if (cancelled) return;
           console.error("Snapshot error:", error);
+          window.clearTimeout(timeout);
           setLoading(false);
-          toast.error("Cloud synchronization error.");
+          setLoadError("Couldn’t load your notebooks. Check your connection and try again.");
         },
       ),
     );
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timeout);
       unsubscribers.forEach((unsub) => unsub());
     };
-  }, [user]);
+  }, [user, loadAttempt]);
 
-  const hasUnsavedChangesRef = useRef(false);
-  useEffect(() => {
-    hasUnsavedChangesRef.current = hasUnsavedChanges;
-  }, [hasUnsavedChanges]);
+  const retryNotebooks = () => {
+    setLoadError(null);
+    setLoading(true);
+    setLoadAttempt((attempt) => attempt + 1);
+  };
+
+  // A write can be acknowledged after more typing, especially on reconnect.
+  // Only the exact edit we sent may clear the unsaved indicator and autosave timer.
+  const pendingEdit = useRef<{ notebookId: string | null } | null>(null);
+  const markEdited = () => {
+    pendingEdit.current = { notebookId: activeNotebookId };
+    setHasUnsavedChanges(true);
+  };
 
   // Sync content and message history with active notebook
   useEffect(() => {
@@ -347,7 +371,9 @@ export default function NotebookPage() {
     const unsubscribe = onSnapshot(docRef, (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
-        if (!hasUnsavedChangesRef.current) {
+        if (pendingEdit.current?.notebookId !== activeNotebookId) {
+          pendingEdit.current = null;
+          setHasUnsavedChanges(false);
           setContent(data.content || "");
           setTitle(data.title || "Untitled");
           setLastSavedAt(data.updatedAt?.toDate() || null);
@@ -366,7 +392,9 @@ export default function NotebookPage() {
   const saved = useSavedFlash(isSaving, hasUnsavedChanges);
 
   const saveNotebook = useCallback(async () => {
-    if (!user || !activeNotebookId || !hasUnsavedChanges) return;
+    const edit = pendingEdit.current;
+    if (!user || !activeNotebookId || !hasUnsavedChanges || edit?.notebookId !== activeNotebookId)
+      return;
 
     setIsSaving(true);
     try {
@@ -376,6 +404,8 @@ export default function NotebookPage() {
         title,
         updatedAt: serverTimestamp(),
       });
+      if (pendingEdit.current !== edit) return;
+      pendingEdit.current = null;
       setLastSavedAt(new Date());
       setHasUnsavedChanges(false);
     } catch (error) {
@@ -415,7 +445,7 @@ export default function NotebookPage() {
   }, [hasUnsavedChanges, isSaving, saveNotebook, isFullScreen]);
 
   const createNewNotebook = async () => {
-    if (!user || !orgData) return;
+    if (!user) return;
 
     const limit = orgData?.notebookLimitPerStudent || 1;
     if (notebooks.length >= limit) {
@@ -426,6 +456,7 @@ export default function NotebookPage() {
     try {
       if (hasUnsavedChanges) {
         await saveNotebook();
+        if (pendingEdit.current) return;
       }
       const newRef = doc(collection(db, "notebooks"));
       await setDoc(newRef, {
@@ -435,7 +466,7 @@ export default function NotebookPage() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      setHasUnsavedChanges(false);
+      if (pendingEdit.current) return;
       setContent("");
       setTitle("New Notebook");
       setMessages([]);
@@ -476,14 +507,14 @@ export default function NotebookPage() {
     const val = e.target.value;
     if (val !== content) {
       setContent(val);
-      setHasUnsavedChanges(true);
+      markEdited();
     }
   };
 
   const handleRichTextChange = (md: string) => {
     if (md !== content) {
       setContent(md);
-      setHasUnsavedChanges(true);
+      markEdited();
     }
   };
 
@@ -492,7 +523,7 @@ export default function NotebookPage() {
       ? `${content.trimEnd()}\n\n---\n\n${templateBody}`
       : templateBody;
     setContent(nextContent);
-    setHasUnsavedChanges(true);
+    markEdited();
     setIsEditing(true);
     toast.success(`Added ${templateLabel} template.`);
   };
@@ -527,7 +558,7 @@ export default function NotebookPage() {
       ? `${content.trimEnd()}\n\n---\n\n${aiText.trim()}`
       : aiText.trim();
     setContent(nextContent);
-    setHasUnsavedChanges(true);
+    markEdited();
     toast.success("Added to your notes.");
   };
 
@@ -658,8 +689,48 @@ export default function NotebookPage() {
     );
   }
 
+  if (!activeNotebookId) {
+    return (
+      <div className="space-y-4">
+        <WorkspaceHeader
+          title="Notebook"
+          description="Keep class notes, study guides, and questions in one place."
+        />
+        {loading ? (
+          <RouteLoading layout="reader" label="Opening your notebook…" />
+        ) : (
+          <div
+            role={loadError ? "alert" : undefined}
+            className="space-y-3 rounded-2xl border border-border bg-card p-5"
+          >
+            <h2 className="font-semibold">
+              {loadError ? "Notebook unavailable" : "Open your notebook"}
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              {loadError ?? "Your first notebook is created automatically when you open this page."}
+            </p>
+            <Button onClick={retryNotebooks} variant="outline">
+              Try again
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {loadError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/30 p-3 text-sm"
+        >
+          <span>{loadError}</span>
+          <Button variant="outline" onClick={retryNotebooks}>
+            Try again
+          </Button>
+        </div>
+      )}
       {/* FULL-SCREEN FOCUS / ZEN MODE (supports both Edit and Preview) */}
       {isFullScreen && (
         <div className="fixed inset-0 z-[100] flex flex-col overflow-hidden bg-background text-foreground">
@@ -951,7 +1022,7 @@ export default function NotebookPage() {
             <div className="max-h-40 flex-1 overflow-y-auto p-2 lg:max-h-none">
               {filteredNotebooks.length === 0 ? (
                 <p className="px-2 py-6 text-center text-xs text-muted-foreground">
-                  No matching notebooks.
+                  {searchQuery ? "No matching notebooks." : "Your notebooks will appear here."}
                 </p>
               ) : (
                 <div className="space-y-1">
@@ -1011,17 +1082,17 @@ export default function NotebookPage() {
                               type="button"
                               className="min-w-0 flex-1 rounded-sm py-0.5 text-left focus-visible:outline-2 focus-visible:outline-ring"
                               aria-current={isActive ? "true" : undefined}
-                              onClick={() => {
+                              onClick={async () => {
                                 if (activeNotebookId === nb.id) return;
-                                if (hasUnsavedChanges) saveNotebook();
-                                setActiveNotebookId(nb.id);
+                                if (hasUnsavedChanges) await saveNotebook();
+                                if (!pendingEdit.current) setActiveNotebookId(nb.id);
                               }}
                             >
                               <div className="truncate text-sm font-medium leading-snug">
                                 {nb.title || "Untitled"}
                               </div>
                               {updatedLabel && (
-                                <div className="truncate text-[11px] text-muted-foreground">
+                                <div className="truncate text-xs text-muted-foreground">
                                   {updatedLabel}
                                 </div>
                               )}
@@ -1079,11 +1150,11 @@ export default function NotebookPage() {
 
             <div className="border-t border-border bg-muted/30 px-3.5 py-2.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+                <span className="text-sm font-medium text-muted-foreground tabular-nums">
                   {notebooks.length} / {notebookLimit} notebooks
                 </span>
                 {orgData?.subscriptionStatus === "none" && (
-                  <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-semibold">
+                  <Badge variant="outline" className="px-1.5 py-0 text-xs font-semibold">
                     FREE
                   </Badge>
                 )}
@@ -1127,7 +1198,7 @@ export default function NotebookPage() {
                 value={title}
                 onChange={(event) => {
                   setTitle(event.target.value);
-                  setHasUnsavedChanges(true);
+                  markEdited();
                 }}
                 placeholder="Untitled Notebook"
                 className="min-w-0 flex-1 rounded-md bg-transparent px-1 py-0.5 text-base font-semibold tracking-tight text-foreground outline-none placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-ring sm:text-lg"
@@ -1143,7 +1214,7 @@ export default function NotebookPage() {
               {(lastSavedAt || hasUnsavedChanges || isSaving) && (
                 <span
                   role="status"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-0.5 text-sm font-medium text-muted-foreground"
                 >
                   <span
                     className={cn(
@@ -1186,9 +1257,7 @@ export default function NotebookPage() {
                         <FileText className="size-3.5 text-primary" />
                         {tpl.label}
                       </span>
-                      <span className="pl-5 text-[11px] text-muted-foreground">
-                        {tpl.description}
-                      </span>
+                      <span className="pl-5 text-xs text-muted-foreground">{tpl.description}</span>
                     </DropdownMenuItem>
                   ))}
                   <DropdownMenuSeparator />
@@ -1392,7 +1461,7 @@ export default function NotebookPage() {
                         <button
                           type="button"
                           onClick={() => handleCopyMessage(m.content, idx)}
-                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
                         >
                           {copiedIdx === idx ? (
                             <>
@@ -1409,7 +1478,7 @@ export default function NotebookPage() {
                         <button
                           type="button"
                           onClick={() => handleAppendAiToNotes(m.content)}
-                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
+                          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
                         >
                           <ListPlus className="size-3" />
                           Add to notes

@@ -7,7 +7,7 @@ test("notebook preserves Markdown, math and rapid edits across save and reload",
     throw new Error("Local emulator required");
 
   await page.goto("/login");
-  await expect(page.getByRole("button", { name: "Preparing..." })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
   await page.locator("#student-email").fill("student@demo.test");
   await page.locator("#student-password").fill("demo-student-pass");
   await page.locator("#student-password").press("Enter");
