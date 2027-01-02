@@ -13,10 +13,10 @@ for (const { role, trigger, title } of [
       );
     }
     await page.goto("/login");
-    await expect(page.getByRole("button", { name: "Preparing..." })).toBeHidden();
     if (role === "teacher") await page.getByRole("tab", { name: "Teacher" }).click();
     await page.locator(`#${role}-email`).fill(`${role}@demo.test`);
     await page.locator(`#${role}-password`).fill(`demo-${role}-pass`);
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
     await page.locator(`#${role}-password`).press("Enter");
     await page.waitForURL((url) => url.pathname === "/" + role);
 

@@ -233,7 +233,10 @@ test("new assignments load linked class defaults and reset them on a class chang
     await expect(page.locator("#grading-manual")).toBeChecked();
     await expect(page.locator("#allowCalculator")).toBeChecked();
     await picker.click();
-    await page.getByRole("option", { name: /^AP Physics 1/ }).first().click();
+    await page
+      .getByRole("option", { name: /^AP Physics 1/ })
+      .first()
+      .click();
     await expect(page.locator("#timeLimit")).toHaveValue("");
     await expect(page.locator("#grading-ai")).toBeChecked();
     await expect(page.locator("#allowCalculator")).not.toBeChecked();
@@ -365,11 +368,13 @@ test("student Home warms Grades and Study and stale Study renders during refresh
     await Promise.all([study, olderGrade]);
     await expect(page).toHaveURL(/\/student(\?|$)/);
 
-    await page.getByRole("link", { name: "Assignments", exact: true }).first().click();
+    const sidebar = page.getByRole("complementary", { name: "Student workspace" });
+    await sidebar.getByRole("link", { name: "Assignments", exact: true }).click();
+    await expect(page).toHaveURL(/\/student\/assignments(?:\?|$)/);
     await expect(
       page.getByText("Kinematics & Free Fall Practice", { exact: true }).first(),
     ).toBeVisible();
-    await page.getByRole("link", { name: "Grades", exact: true }).click();
+    await sidebar.getByRole("link", { name: "Grades", exact: true }).click();
     // The latest assignment also appears in the full grade history.
     await expect(
       page.getByRole("heading", { name: "Archived grade from cache", exact: true }),
@@ -647,10 +652,12 @@ test("login reports empty promise rejections without collecting account data", a
   const received = page.waitForRequest("**/api/error-report");
   await page.route("**/api/error-report", (route) => route.fulfill({ status: 204 }));
   await page.evaluate(() => {
-    window.dispatchEvent(new PromiseRejectionEvent("unhandledrejection", {
-      reason: undefined,
-      promise: Promise.resolve(),
-    }));
+    window.dispatchEvent(
+      new PromiseRejectionEvent("unhandledrejection", {
+        reason: undefined,
+        promise: Promise.resolve(),
+      }),
+    );
   });
   expect((await received).postDataJSON()).toEqual({
     name: "Error",
@@ -686,8 +693,10 @@ test("login reports distinguish Firebase Auth from session creation", async ({ p
     await route.continue();
   });
   await signInOnPage(page, "student", STUDENT);
-  await expect.poll(() => locations).toEqual([
-    "promise (string) · Firebase Auth · App Check warmup not started",
-    "promise (string) · session · App Check warmup not started",
-  ]);
+  await expect
+    .poll(() => locations)
+    .toEqual([
+      "promise (string) · Firebase Auth · App Check warmup not started",
+      "promise (string) · session · App Check warmup not started",
+    ]);
 });

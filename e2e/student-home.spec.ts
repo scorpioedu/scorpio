@@ -45,6 +45,7 @@ test("student Home from first class through drafts, review and completion", asyn
     await page.goto("/login");
     await page.locator("#student-email").fill(email);
     await page.locator("#student-password").fill(password);
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
     await page.locator("#student-password").press("Enter");
     await expect(page.getByLabel("Class code", { exact: true })).toBeVisible();
     await expect(main.locator("[data-heat-cell]")).toHaveCount(0);

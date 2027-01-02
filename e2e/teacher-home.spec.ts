@@ -38,6 +38,7 @@ test("teacher Home progresses from skipped setup to a fully graded classroom", a
     await page.getByRole("tab", { name: "Teacher" }).click();
     await page.locator("#teacher-email").fill(email);
     await page.locator("#teacher-password").fill(password);
+    await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeEnabled();
     await page.locator("#teacher-password").press("Enter");
     await page.getByRole("button", { name: "Skip for now" }).click();
     await step("Create a class");
