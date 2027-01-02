@@ -131,8 +131,10 @@ test("an empty offline cache offers retry without creating a second notebook", a
   await page.getByRole("link", { name: "Notebook", exact: true }).click();
   await expect(page.getByText("Notebook unavailable")).toBeVisible();
   expect((await db.collection("notebooks").doc(defaultNotebookId(uid)).get()).exists).toBe(false);
-  await page.unroute(firestore);
+  // Keep the outage in place until the click. Otherwise Firestore can reconnect
+  // automatically and replace the retry button before Playwright can press it.
   await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await page.unroute(firestore);
   await expect(editor(page)).toContainText(content);
   expect((await db.collection("notebooks").where("studentId", "==", uid).get()).size).toBe(1);
 });
